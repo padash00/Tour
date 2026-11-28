@@ -317,10 +317,19 @@ export function CupBracket({ cup, isHost, busy, run, code }: { cup: ViewCup; isH
                     ) : (
                       isHost &&
                       m.state === "cancelled" &&
-                      cup.state === "playing" && (
-                        <Button size="sm" variant="secondary" disabled={busy} onClick={() => run(() => A.restartCupMatchAction(code, m.id))}>
-                          {t("Запустить заново")}
-                        </Button>
+                      !m.skipped &&
+                      cup.state === "playing" &&
+                      !cup.rounds.some((r) => r.matches.some((x) => x.final)) && (
+                        <span className="flex items-center gap-1.5">
+                          {cup.format === "round" && (
+                            <Button size="sm" variant="quiet" disabled={busy} onClick={() => run(() => A.skipCupMatchAction(code, m.id))}>
+                              {t("Не играть")}
+                            </Button>
+                          )}
+                          <Button size="sm" variant="secondary" disabled={busy} onClick={() => run(() => A.restartCupMatchAction(code, m.id))}>
+                            {t("Запустить заново")}
+                          </Button>
+                        </span>
                       )
                     )}
                   </div>

@@ -138,6 +138,23 @@ try {
     assert.ok(c.state === "done" && c.champion === 0, "the champion is the winner of the final");
     assert.deepEqual(core.placements(c).map((r) => r.team), [0, 1, 2], "the final decides first place");
     assert.deepEqual(core.standings(c).map((r) => [r.played, r.points]), [[2, 3], [2, 3], [2, 3]], "the final does not count in the table: a win is 3 points");
+    // матч, который не сыграют: организатор снимает его — круг закрывается без него, первые двое играют финал
+    c = core.buildCup("round", ["a", "b", "c", "d"], []);
+    win(0, 1, 13, 5);
+    win(0, 2, 13, 5);
+    win(0, 3, 13, 5);
+    win(1, 2, 13, 5);
+    win(1, 3, 13, 5);
+    const idle = c.matches.find((q) => q.state !== "done")!;
+    assert.ok(c.state === "playing" && !c.matches.some((q) => q.final), "an unplayed match holds the final");
+    c = core.markCancelled({ ...c, matches: c.matches.map((q) => (q.id === idle.id ? { ...q, state: "playing" as const, code: "X" } : q)) }, idle.id);
+    assert.ok(!c.matches.some((q) => q.final), "a cancelled match still waits for the organiser: it can be restarted");
+    c = core.skipMatch(c, idle.id);
+    const f2 = c.matches.find((q) => q.final)!;
+    assert.deepEqual([f2.a, f2.b], [0, 1], "skipping the last unplayed match opens the final");
+    assert.deepEqual(core.standings(c).map((r) => r.played), [3, 3, 2, 2], "a skipped match is not in the table");
+    c = core.recordResult(c, f2.id, 1, [2, 0], [26, 10]);
+    assert.ok(c.state === "done" && c.champion === 0, "the cup ends after the final even with a skipped match");
     // равны и очки, и разница раундов у двух команд — выше победитель личной встречи
     c = core.buildCup("round", ["a", "b", "c", "d"], []);
     win(1, 0, 13, 10);

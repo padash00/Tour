@@ -124,7 +124,7 @@ export type ViewCup = {
   state: Cup["state"];
   names: string[];
   champion: number | null;
-  rounds: { round: number; title: string; matches: (Pick<CupMatch, "id" | "a" | "b" | "state" | "winner" | "score"> & { code: string | null; mine: boolean; maps: CupMapScore[] })[] }[];
+  rounds: { round: number; title: string; matches: (Pick<CupMatch, "id" | "a" | "b" | "state" | "winner" | "score"> & { skipped: boolean; final: boolean } & { code: string | null; mine: boolean; maps: CupMapScore[] })[] }[];
   /** таблица круговой */
   table: import("./cup-core").CupRow[] | null;
   /** комната матча, в котором сейчас играет зритель */
@@ -175,7 +175,7 @@ function viewCup(lobby: Lobby, viewerId: string | null, canOpen: boolean, mapSco
         // идущий матч: счёт серии — по уже сыгранным картам
         const played = maps.filter((x) => !x.live);
         const score = m.score ?? (m.state === "playing" && maps.length ? ([played.filter((x) => x.a > x.b).length, played.filter((x) => x.b > x.a).length] as [number, number]) : null);
-        return { id: m.id, a: m.a, b: m.b, state: m.state, winner: m.winner, score, maps, code: m.state === "playing" && (mine || canOpen) ? m.code : null, mine };
+        return { id: m.id, a: m.a, b: m.b, state: m.state, winner: m.winner, score, skipped: !!m.skipped, final: !!m.final, maps, code: m.state === "playing" && (mine || canOpen) ? m.code : null, mine };
       }),
   }));
   return { format: cup.format, state: cup.state, names: cup.names, champion: cup.champion, rounds: view, table: cup.format === "round" ? standings(cup) : null, myRoom, out: teamOut(cup, team) };

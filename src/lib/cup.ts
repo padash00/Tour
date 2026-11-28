@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "./supabase";
-import { ROUND_FINAL_BEST_OF, buildCup, cupTeams, markCancelled, placements, readyMatches, recordResult, requeue, roundTitle, type Cup, type CupMatch } from "./cup-core";
+import { ROUND_FINAL_BEST_OF, buildCup, cupTeams, markCancelled, placements, readyMatches, recordResult, requeue, roundTitle, skipMatch, type Cup, type CupMatch } from "./cup-core";
 import { closeLobby, createGame, getLobby, getLobbyByCode, getMembers, hashPassword, newCode, newToken, systemMessage, type Lobby, type LobbyGame } from "./lobby";
 import { normalizeSettings, potBank } from "./lobby-settings";
 import type { Json } from "./database.types";
@@ -234,8 +234,31 @@ export async function restartCupMatch(parent: Lobby, matchId: string): Promise<s
   const cup = cupOf(parent);
   if (!cup || parent.status !== "playing") return "Матчи сейчас не идут";
   if (cup.matches.find((m) => m.id === matchId)?.state !== "cancelled") return "Этот матч не отменён";
+  if (cup.matches.some((m) => m.final)) return "Финал уже открыт — круг закрыт";
   await mutateCup(parent.id, (c) => requeue(c, matchId));
   await launchReady(parent.id);
+  return null;
+}
+
+/** Организатор снимает отменённый матч круга: его не играют, круг закрывается без него (когда остальное сыграно — финал) */
+export async function skipCupMatch(parent: Lobby, matchId: string): Promise<string | null> {
+  const cup = cupOf(parent);
+  if (!cup || parent.status !== "playing") return "Матчи сейчас не идут";
+  if (cup.format !== "round") return "Снять матч можно только в круговой";
+  const m = cup.matches.find((x) => x.id === matchId);
+  if (!m || m.final || m.state !== "cancelled") return "Этот матч не отменён";
+  if (m.skipped) return null;
+  const done = await mutateCup(parent.id, (c) => {
+    const next = skipMatch(c, matchId);
+    return next === c ? null : next;
+  });
+  if (!done) return "Этот матч не отменён";
+  await systemMessage(parent.id, `Матч ${cup.names[m.a!]} — ${cup.names[m.b!]} снят: его не играют, в таблицу он не идёт.`);
+  const final = done.cup.matches.find((x) => x.final);
+  if (final && final.state === "pending") {
+    await systemMessage(parent.id, `Круг сыгран. Финал BO${ROUND_FINAL_BEST_OF}: ${done.cup.names[final.a!]} (1-е место) — ${done.cup.names[final.b!]} (2-е место).`);
+    await launchReady(parent.id);
+  }
   return null;
 }
 

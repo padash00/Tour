@@ -35,6 +35,8 @@ export type CupMatch = {
   rounds?: [number, number] | null;
   /** финал круговой: первое и второе место таблицы, серия BO3; в таблицу не идёт */
   final?: boolean;
+  /** отменённый матч круга, который организатор решил не играть: круг закрывается без него */
+  skipped?: boolean;
 };
 
 export type Cup = {
@@ -226,23 +228,43 @@ export function recordResult(cup: Cup, matchId: string, side: 1 | 2, score: [num
     if (next.fb === m.id) next.b = m.winner;
   }
   const next: Cup = { ...cup, matches };
+  if (cup.format === "round") {
+    // чемпион круговой — победитель финала; до финала — проверяем, не сыгран ли круг
+    if (!m.final) return openRoundFinal(next);
+    next.state = "done";
+    next.champion = m.winner;
+    return next;
+  }
   if (matches.every((x) => x.state === "done")) {
-    if (cup.format === "round" && !matches.some((x) => x.final)) {
-      // круг сыгран: первое и второе место таблицы играют финал, чемпион — его победитель
-      const [first, second] = standings(next);
-      // номер как у обычного матча («r6m1»): по нему комната финала возвращает итог в сетку
-      const round = Math.max(...matches.map((x) => x.round)) + 1;
-      const final = blank(`r${round}m1`, round);
-      final.a = first.team;
-      final.b = second.team;
-      final.final = true;
-      next.matches = [...matches, final];
-      return next;
-    }
     next.state = "done";
     next.champion = m.winner;
   }
   return next;
+}
+
+/**
+ * Круг сыгран — первое и второе место таблицы играют финал. Круг считается сыгранным, когда все его матчи
+ * сыграны или сняты организатором (skipped). Возвращает сетку с финалом или исходную, если ещё рано.
+ */
+export function openRoundFinal(cup: Cup): Cup {
+  if (cup.format !== "round" || cup.state !== "playing" || cup.matches.some((x) => x.final)) return cup;
+  if (cup.matches.some((x) => x.state !== "done" && !(x.state === "cancelled" && x.skipped))) return cup;
+  if (!cup.matches.some((x) => x.state === "done")) return cup;
+  const [first, second] = standings(cup);
+  // номер как у обычного матча («r6m1»): по нему комната финала возвращает итог в сетку
+  const round = Math.max(...cup.matches.map((x) => x.round)) + 1;
+  const final = blank(`r${round}m1`, round);
+  final.a = first.team;
+  final.b = second.team;
+  final.final = true;
+  return { ...cup, matches: [...cup.matches, final] };
+}
+
+/** Организатор решил не играть отменённый матч круга: круг закрывается без него (в таблицу матч не идёт) */
+export function skipMatch(cup: Cup, matchId: string): Cup {
+  const m = cup.matches.find((x) => x.id === matchId);
+  if (!m || m.final || m.state !== "cancelled" || cup.format !== "round") return cup;
+  return openRoundFinal({ ...cup, matches: cup.matches.map((x) => (x.id === matchId ? { ...x, skipped: true } : x)) });
 }
 
 /** Места круговой: таблица круга, но первое место — победитель финала (когда он сыгран) */
@@ -260,7 +282,7 @@ export function markCancelled(cup: Cup, matchId: string): Cup {
 
 /** Отменённый матч — снова в очередь на запуск */
 export function requeue(cup: Cup, matchId: string): Cup {
-  return { ...cup, matches: cup.matches.map((m) => (m.id === matchId && m.state === "cancelled" ? { ...m, state: "pending" as const, code: null } : m)) };
+  return { ...cup, matches: cup.matches.map((m) => (m.id === matchId && m.state === "cancelled" ? { ...m, state: "pending" as const, code: null, skipped: false } : m)) };
 }
 
 /**

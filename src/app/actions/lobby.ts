@@ -48,7 +48,7 @@ import {
 } from "@/lib/lobby";
 import { DEFAULT_SETTINGS, MAP_RE, normalizeSettings, playersNeeded, POT_FEE_MAX, POT_MAPS, type LobbySettings } from "@/lib/lobby-settings";
 import { cupTeams, playerOut, type Cup } from "@/lib/cup-core";
-import { cancelCup, cupOf, restartCupMatch, startCup } from "@/lib/cup";
+import { cancelCup, cupOf, restartCupMatch, skipCupMatch, startCup } from "@/lib/cup";
 import { fetchFaceitLastKnown } from "@/lib/faceit";
 import { normalizeTiers, TIERS } from "@/lib/tiers";
 import type { Player } from "@/lib/types";
@@ -948,6 +948,17 @@ export async function restartCupMatchAction(code: string, match: string): Promis
   const ctx = await asHost(code);
   if ("error" in ctx) return ctx;
   const problem = await restartCupMatch(ctx.lobby, match);
+  return problem ? { error: t(problem) } : { ok: true };
+}
+
+/** Организатор снимает отменённый матч круга: его не играют, круг закрывается без него */
+export async function skipCupMatchAction(code: string, match: string): Promise<LobbyResult> {
+  const t = await getT();
+  const bad = invalid([Code, code], [MatchArg, match]);
+  if (bad) return bad;
+  const ctx = await asHost(code);
+  if ("error" in ctx) return ctx;
+  const problem = await skipCupMatch(ctx.lobby, match);
   return problem ? { error: t(problem) } : { ok: true };
 }
 
