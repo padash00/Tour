@@ -6,7 +6,7 @@ import * as A from "@/app/actions/lobby";
 import type { LobbyView, ViewCup, ViewMember } from "@/lib/lobby-view";
 import { playersNeeded } from "@/lib/lobby-settings";
 import { mapLabel } from "@/lib/maps";
-import { Button, Dialog, buttonClass as btnClass, cn } from "@/components/ds";
+import { Avatar, Button, Dialog, buttonClass as btnClass, cn } from "@/components/ds";
 import { useT } from "@/lib/i18n/client";
 import { Icon } from "./ui";
 import { EmptySlot, PlayerLine } from "./team-card";
@@ -262,6 +262,77 @@ export function CupBoard({ view, isHost, busy, run, code, actions, below, onJoin
       </div>
       {column(half, view.teams.length)}
     </div>
+  );
+}
+
+/**
+ * Итог сыгранной сетки: победитель и его состав, счёт финала по картам, банк. Стоит над сеткой, пока лобби не закрыто
+ * или организатор не начал новый сбор, — чтобы результат видели все, кто остался в лобби.
+ */
+export function CupResult({ cup, code, bank, isHost, busy, run }: { cup: ViewCup; code: string; bank: number; isHost: boolean; busy: boolean; run: Run }) {
+  const t = useT();
+  if (cup.state !== "done" || cup.champion === null) return null;
+  const all = cup.rounds.flatMap((r) => r.matches);
+  const final = all.find((m) => m.final) ?? cup.rounds[cup.rounds.length - 1]?.matches.find((m) => m.state === "done" && m.winner === cup.champion) ?? null;
+  const loser = final ? (final.a === cup.champion ? final.b : final.a) : null;
+  const flip = final ? final.b === cup.champion : false;
+  const score = final?.score ? (flip ? [final.score[1], final.score[0]] : final.score) : null;
+  return (
+    <section aria-label={t("Итог")} className="rounded-surface border border-accent/60 bg-surface p-5 sm:p-6">
+      <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2 text-micro font-semibold uppercase tracking-[0.12em] text-accent">
+            {Icon.crown("size-4")}
+            {t("Победитель")}
+          </div>
+          <h2 className="mt-1 truncate text-[28px] font-extrabold leading-tight text-fg">{cup.names[cup.champion]}</h2>
+          {final && loser !== null && score && (
+            <p className="mt-1 text-[15px] text-fg-2">
+              {t("Финал")}: <span className="num font-semibold text-fg">{score[0]}:{score[1]}</span> — {cup.names[loser]}
+            </p>
+          )}
+          {final && final.maps.length > 0 && (
+            <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-meta text-fg-3">
+              {final.maps.map((x, i) => (
+                <span key={i} className="num whitespace-nowrap">
+                  {mapLabel(x.map)} {flip ? x.b : x.a}:{flip ? x.a : x.b}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+        {bank > 0 && (
+          <div className="shrink-0 text-right">
+            <div className="text-micro font-semibold uppercase tracking-[0.12em] text-fg-3">{t("Банк")}</div>
+            <div className="num text-[24px] font-extrabold text-fg">{bank.toLocaleString("ru-RU")} ₸</div>
+            <div className="text-meta text-fg-3">{t("делит организатор")}</div>
+          </div>
+        )}
+      </div>
+      {cup.winners.length > 0 && (
+        <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-2 border-t border-line-subtle pt-4">
+          {cup.winners.map((p) => (
+            <li key={p.steam_id}>
+              <Link href={`/players/${p.steam_id}`} className="flex items-center gap-2 text-[15px] font-medium text-fg hover:text-accent">
+                <Avatar src={p.avatar_url} name={p.nickname} size="sm" />
+                {p.nickname}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <Link href={`/twenty?lobby=${code}`} className={btnClass("secondary", "sm")}>
+          {t("Рейтинг игроков вечера")}
+        </Link>
+        {isHost && (
+          <Button size="sm" variant="quiet" disabled={busy} onClick={() => run(() => A.closeLobbyAction(code))}>
+            {t("Закрыть лобби")}
+          </Button>
+        )}
+        {isHost && <span className="text-meta text-fg-3">{t("Новый сбор начнётся, как только вы снова запустите выбор капитанов.")}</span>}
+      </div>
+    </section>
   );
 }
 

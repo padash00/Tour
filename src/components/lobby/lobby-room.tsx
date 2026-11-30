@@ -19,8 +19,8 @@ import { Countdown, LobbyClock } from "./countdown";
 import { Gate, JoinGate } from "./join-gate";
 import { EmptySlot, Panel, PlayerLine, TeamCard } from "./team-card";
 import { BalanceStrip } from "./balance";
-import { CupBoard, CupBracket, CupRoomBanner, CupTeams, MyMatchBanner } from "./cup";
-import { playersNeeded } from "@/lib/lobby-settings";
+import { CupBoard, CupBracket, CupResult, CupRoomBanner, CupTeams, MyMatchBanner } from "./cup";
+import { playersNeeded, potBank } from "@/lib/lobby-settings";
 import { phaseOf, useLobbyView, type Run } from "./use-lobby-view";
 import { useT } from "@/lib/i18n/client";
 import { useSetNavSection } from "@/components/shell/section";
@@ -295,6 +295,7 @@ export function LobbyRoom({
 
             {many && (
               <>
+                {view.cup && <CupResult cup={view.cup} code={code} bank={s.pot ? potBank(s) : 0} isHost={isHost} busy={busy} run={run} />}
                 {view.cup && <CupBracket cup={view.cup} isHost={isHost} busy={busy} run={run} code={code} />}
                 {board ? (
                   <CupBoard

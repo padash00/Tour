@@ -131,7 +131,24 @@ export type ViewCup = {
   myRoom: string | null;
   /** команда зрителя выбыла из сетки: он может выйти из лобби или открыть другое */
   out: boolean;
+  /** состав победителя — когда сетка сыграна (игроки могли уже выйти из лобби, поэтому не из участников) */
+  winners: CupWinner[];
 };
+export type CupWinner = { steam_id: string; nickname: string; avatar_url: string | null };
+
+/** Игроки команды-победителя сыгранной сетки, в порядке состава */
+async function cupWinners(lobby: Lobby): Promise<CupWinner[]> {
+  const cup = lobby.bracket as Cup | null;
+  if (!cup || cup.state !== "done" || cup.champion === null) return [];
+  const ids = cup.rosters?.[cup.champion] ?? [];
+  if (!ids.length) return [];
+  const { data } = await db().from("players").select("id, steam_id, nickname, avatar_url").in("id", ids);
+  const by = new Map((data ?? []).map((x) => [x.id, x]));
+  return ids.flatMap((id) => {
+    const x = by.get(id);
+    return x ? [{ steam_id: x.steam_id, nickname: x.nickname, avatar_url: x.avatar_url }] : [];
+  });
+}
 
 /** Карта матча сетки: счёт по раундам (a — первая команда матча); live — карта идёт сейчас */
 export type CupMapScore = { map: string; a: number; b: number; live: boolean };
@@ -156,7 +173,7 @@ async function cupMapScores(lobby: Lobby): Promise<Map<string, CupMapScore[]>> {
   return out;
 }
 
-function viewCup(lobby: Lobby, viewerId: string | null, canOpen: boolean, mapScores: Map<string, CupMapScore[]>): ViewCup | null {
+function viewCup(lobby: Lobby, viewerId: string | null, canOpen: boolean, mapScores: Map<string, CupMapScore[]>, winners: CupWinner[]): ViewCup | null {
   const cup = lobby.bracket as Cup | null;
   if (!cup || !cup.matches?.length) return null;
   const team = viewerId ? cup.rosters.findIndex((r) => r.includes(viewerId)) : -1;
@@ -178,7 +195,7 @@ function viewCup(lobby: Lobby, viewerId: string | null, canOpen: boolean, mapSco
         return { id: m.id, a: m.a, b: m.b, state: m.state, winner: m.winner, score, skipped: !!m.skipped, final: !!m.final, maps, code: m.state === "playing" && (mine || canOpen) ? m.code : null, mine };
       }),
   }));
-  return { format: cup.format, state: cup.state, names: cup.names, champion: cup.champion, rounds: view, table: cup.format === "round" ? standings(cup) : null, myRoom, out: teamOut(cup, team) };
+  return { format: cup.format, state: cup.state, names: cup.names, champion: cup.champion, rounds: view, table: cup.format === "round" ? standings(cup) : null, myRoom, out: teamOut(cup, team), winners };
 }
 
 /** Служебные пометки игры хранятся по-русски; игроку показываем на его языке (динамические — по шаблону) */
@@ -326,7 +343,7 @@ export async function buildLobbyView(code: string, viewer: Player | null, opts: 
       slot,
       name: cupTeams(lobby.settings.players) > 0 ? ((lobby.bracket as Cup | null)?.names?.[i] ?? `Команда ${i + 1}`) : i === 0 ? lobby.team1_name : lobby.team2_name,
     })),
-    cup: access === "ok" ? viewCup(lobby, viewer?.id ?? null, isHost || opts.admin, await cupMapScores(lobby).catch(() => new Map())) : null,
+    cup: access === "ok" ? viewCup(lobby, viewer?.id ?? null, isHost || opts.admin, await cupMapScores(lobby).catch(() => new Map()), await cupWinners(lobby).catch(() => [])) : null,
     members: hidden
       ? []
       : members.map((m) => {
