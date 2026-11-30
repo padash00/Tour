@@ -1,15 +1,19 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getCurrentPlayer, isAdmin } from "@/lib/auth";
+import { audit } from "@/lib/audit";
+import { CHECK_FILE, canViewChecks, checkViewers, getCheck, listChecks } from "@/lib/checks";
 import { cupTeams } from "@/lib/cup-core";
 import { formatDateTime } from "@/lib/format";
 import { getT } from "@/lib/i18n/server";
 import { listOpenLobbies, playerLobby } from "@/lib/lobby";
 import { getMapImages } from "@/lib/settings";
+import { db } from "@/lib/supabase";
 import { SEASON_PRIZES, TWENTY_MIN_MAPS, currentSeason, getTwenty, nextSeason, seasonMinMaps } from "@/lib/twenty";
 import { Button, Container, ContextNav, EmptyState, PageTitle, Section } from "@/components/ds";
 import { CreatePotButton } from "@/components/lobby/pot";
 import { SelectNav } from "@/components/public/select-nav";
+import { CheckTab, type CheckGame } from "@/components/twenty/check";
 import { GamesTab } from "@/components/twenty/games";
 import { LiveGames } from "@/components/twenty/live-games";
 import { Nominations, Podium, RecordsTab, SectionHead } from "@/components/twenty/panels";
@@ -24,7 +28,7 @@ const CODE = /^[A-Z0-9]{4,10}$/;
 const STEAM = /^\d{17}$/;
 const MAP = /^[a-z0-9_]{3,40}$/;
 const SEASON = /^\d{4}-(0[1-9]|1[0-2])$/;
-const TABS = ["rating", "games", "maps", "style", "weapons", "records", "awards"] as const;
+const TABS = ["rating", "games", "maps", "style", "weapons", "records", "awards", "check"] as const;
 type Tab = (typeof TABS)[number];
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -46,7 +50,7 @@ export default async function TwentyPage(props: PageProps<"/twenty">) {
   const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
   const rawCode = str(sp.lobby).toUpperCase();
   const code = CODE.test(rawCode) ? rawCode : undefined;
-  const tab: Tab = (TABS as readonly string[]).includes(str(sp.tab)) ? (str(sp.tab) as Tab) : "rating";
+  const askedTab: Tab = (TABS as readonly string[]).includes(str(sp.tab)) ? (str(sp.tab) as Tab) : "rating";
   const map = MAP.test(str(sp.map)) ? str(sp.map) : null;
   const a = STEAM.test(str(sp.a)) ? str(sp.a) : null;
   const b = STEAM.test(str(sp.b)) ? str(sp.b) : null;
@@ -61,6 +65,10 @@ export default async function TwentyPage(props: PageProps<"/twenty">) {
   const needNext = season === nowSeason && seasonMinMaps(nextSeason(nowSeason)) !== need ? seasonMinMaps(nextSeason(nowSeason)) : null;
 
   const player = await getCurrentPlayer();
+  // «Проверка» — только админам и тем, кому админ открыл доступ; остальным вкладки нет вовсе
+  const canCheck = await canViewChecks(player);
+  const tab: Tab = askedTab === "check" && !canCheck ? "rating" : askedTab;
+  const check = tab === "check" ? await loadCheck(str(sp.demo), str(sp.p), player!) : null;
   const [twenty, lobbies, mine, images] = await Promise.all([getTwenty({ code, season }), listOpenLobbies(), player ? playerLobby(player.id) : null, getMapImages()]);
   const { rows, evenings, matches } = twenty;
   const who = whoOf(twenty.players);
@@ -133,6 +141,7 @@ export default async function TwentyPage(props: PageProps<"/twenty">) {
             { key: "weapons", label: t("Оружие"), href: href("weapons") },
             { key: "records", label: t("Рекорды"), href: href("records") },
             { key: "awards", label: t("Достижения"), href: href("awards") },
+            ...(canCheck ? [{ key: "check", label: "Проверка", href: "/twenty?tab=check" }] : []),
           ]}
         />
       )}
@@ -172,6 +181,8 @@ export default async function TwentyPage(props: PageProps<"/twenty">) {
         </>
       )}
 
+      {check && <CheckTab {...check} href={(params = {}) => `/twenty?${new URLSearchParams({ tab: "check", ...params })}`} />}
+
       {tab === "games" && <GamesTab games={twenty.games} total={matches} who={who} t={t} evening={!!code} />}
 
       {king && tab === "maps" && <MapsTab boards={twenty.boards} rows={rows} who={who} t={t} images={images} selected={map} href={(params) => href("maps", params)} meSteamId={player?.steam_id ?? null} />}
@@ -190,7 +201,7 @@ export default async function TwentyPage(props: PageProps<"/twenty">) {
 
       {tab === "awards" && twenty.records.length > 0 && <AchievementsTab board={twenty.achievementBoard()} who={who} t={t} players={Object.keys(twenty.players).length} />}
 
-      {!king && (tab === "rating" || tab === "maps" || tab === "style" || tab === "weapons" || twenty.records.length === 0) && (
+      {!king && tab !== "check" && (tab === "rating" || tab === "maps" || tab === "style" || tab === "weapons" || twenty.records.length === 0) && (
         <>
           <EmptyState
             title={code ? t("В этом лобби ещё нет сыгранных матчей") : season ? t("В этом сезоне ещё не играли") : t("Рейтинга пока нет")}
@@ -215,4 +226,29 @@ export default async function TwentyPage(props: PageProps<"/twenty">) {
       )}
     </Container>
   );
+}
+
+/** Данные вкладки «Проверка»: список карт, выбранная карта или игрок (последние 12 его карт), кому открыт доступ */
+async function loadCheck(demo: string, steam: string, viewer: NonNullable<Awaited<ReturnType<typeof getCurrentPlayer>>>) {
+  const cards = await listChecks();
+  const file = CHECK_FILE.test(demo) ? demo : null;
+  const p = STEAM.test(steam) ? steam : null;
+  const mine = p ? cards.filter((c) => c.players.some((x) => x.steamid === p)).slice(0, 12) : [];
+  const [result, playerChecks, viewerIds, gamesRes] = await Promise.all([
+    file && !p ? getCheck(file) : null,
+    Promise.all(mine.map(async (card) => ({ card, result: await getCheck(card.file) }))),
+    isAdmin(viewer) ? checkViewers() : null,
+    db().from("lobby_games").select("id, matchzy_id, lobby:lobbies(code)").in("matchzy_id", [...new Set(cards.map((c) => c.matchzy))].slice(0, 500)),
+  ]);
+  const games: Record<number, CheckGame> = {};
+  for (const g of (gamesRes.data ?? []) as unknown as { id: string; matchzy_id: number | null; lobby: { code: string } | null }[]) if (g.matchzy_id != null) games[g.matchzy_id] = { id: g.id, code: g.lobby?.code ?? null };
+  let viewers: { steamid: string; nickname: string }[] | null = null;
+  if (viewerIds) {
+    const { data } = viewerIds.length ? await db().from("players").select("steam_id, nickname").in("steam_id", viewerIds) : { data: [] };
+    const nick = new Map((data ?? []).map((x) => [x.steam_id, x.nickname]));
+    viewers = viewerIds.map((id) => ({ steamid: id, nickname: nick.get(id) ?? "Игрок не заходил на сайт" }));
+  }
+  // кто и что смотрел — в журнал
+  if (file || p) await audit(viewer.id, "check.view", undefined, { demo: file ?? undefined, player: p ?? undefined });
+  return { cards, games, file: p ? null : file, result, steam: p, playerChecks: playerChecks.filter((x): x is { card: (typeof mine)[number]; result: NonNullable<typeof x.result> } => !!x.result), viewers };
 }
