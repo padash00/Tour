@@ -355,13 +355,18 @@ export default async function LobbyGamePage(props: PageProps<"/lobbies/games/[id
                   [f2(l.rating), t("Рейтинг")],
                   [`${l.kills}/${l.deaths}/${l.assists}`, t("У/С/А")],
                   [f2(per(l.kills, Math.max(1, l.deaths))), t("У/С")],
+                  [f2(per(l.kills, l.rounds)), t("У/Р")],
                   [f1(per(l.damage, l.rounds)), "ADR"],
+                  [`${Math.round(per(100 * l.hs, l.kills))}%`, t("ХШ")],
+                  [l.kast ? `${Math.round(per(100 * l.kast, l.rounds))}%` : "—", "KAST"],
+                  ...(hasSwing ? ([[l.swingRounds ? `${l.swingSum >= 0 ? "+" : ""}${f1(per(100 * l.swingSum, l.swingRounds))}%` : "—", "Swing"]] as [string, string][]) : []),
+                  [String(l.mvp), "MVP"],
                 ]
               : [];
             return (
               <div key={p.steam_id} className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 rounded-control border bg-surface px-3 py-2", mvp?.steam_id === p.steam_id ? "border-accent/50" : "border-line-subtle")}>
                 <Avatar src={person.get(p.steam_id)?.avatar_url} name={p.nickname} size="sm" />
-                <div className="min-w-[96px] flex-1">
+                <div className="w-[150px] shrink-0">
                   <div className="flex items-center gap-2">
                     <Link href={`/players/${p.steam_id}`} className="min-w-0 truncate text-[14px] font-semibold text-fg hover:text-accent">{p.nickname}</Link>
                     {mvp?.steam_id === p.steam_id && <span className="rounded-[5px] bg-accent/15 px-1.5 text-[10px] font-bold uppercase tracking-[0.08em] text-accent">MVP</span>}
@@ -369,9 +374,9 @@ export default async function LobbyGamePage(props: PageProps<"/lobbies/games/[id
                   <div className="num text-[11px] text-fg-3" title="FACEIT ELO">ELO {person.get(p.steam_id)?.faceit_elo ?? "—"}</div>
                 </div>
                 {cells.length > 0 ? (
-                  <div className="flex shrink-0 gap-4">
+                  <div className="grid min-w-[300px] flex-1 gap-x-2" style={{ gridTemplateColumns: `repeat(${cells.length}, minmax(0, 1fr))` }}>
                     {cells.map(([value, label], i) => (
-                      <div key={label} className="text-right">
+                      <div key={label} className="text-center">
                         <div className={cn("num text-[13px] font-semibold", i === 0 ? (l && l.rating >= 1.15 ? "text-ok" : l && l.rating < 0.9 ? "text-danger" : "text-fg") : "text-fg")}>{value}</div>
                         <div className="text-[10px] uppercase tracking-[0.04em] text-fg-3">{label}</div>
                       </div>
@@ -469,35 +474,39 @@ export default async function LobbyGamePage(props: PageProps<"/lobbies/games/[id
       </div>
 
       {tab === "overview" ? (
-        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(240px,300px)_minmax(0,1fr)]">
-          {overviewTeam(1)}
-          <div className="order-first space-y-3 lg:order-none">
-            <div>
-              <div className="mb-3 text-title text-fg">{t("Сервер")}</div>
-              <div className="rounded-surface border border-line-subtle bg-surface px-4 py-3 text-[14px] font-medium text-fg">F16 Arena · {t("сервер клуба")}</div>
+        <div className="space-y-4">
+          {/* составы рядом, на всю ширину: цифры каждого игрока в одну строку */}
+          <div className="grid items-start gap-4 xl:grid-cols-2">
+            {overviewTeam(1)}
+            {overviewTeam(2)}
+          </div>
+          {/* сервер, карты серии и демо — одной полосой под составами */}
+          <div className="grid items-stretch gap-3 lg:grid-cols-[220px_minmax(0,1fr)_minmax(0,1fr)]">
+            <div className="rounded-surface border border-line-subtle bg-surface px-4 py-3">
+              <div className="text-[11px] font-semibold uppercase tracking-[0.1em] text-fg-3">{t("Сервер")}</div>
+              <div className="mt-1 text-[14px] font-medium text-fg">F16 Arena · {t("сервер клуба")}</div>
+              <Link href={href({ tab: "stats" })} className="mt-2 inline-block text-[13px] font-semibold text-accent hover:underline">{t("Статистика матча")} →</Link>
             </div>
-            <div>
-              <div className="mb-3 text-title text-fg">{game.maps.length > 1 ? t("Карты") : t("Карта")}</div>
-              <div className="space-y-2">
-                {game.maps.map((map, i) => (
+            <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${Math.max(1, game.maps.filter((m) => m.status !== "pending").length)}, minmax(0, 1fr))` }}>
+              {game.maps.map((map, i) =>
+                map.status === "pending" ? null : (
                   <Link key={i} href={href({ map: onlyMap === i + 1 ? null : i + 1 })} scroll={false}>
-                    <MapThumb map={map.map} image={images[map.map]} className={cn("h-16 rounded-surface border transition-colors", onlyMap === i + 1 ? "border-accent" : "border-line-subtle hover:border-line-strong")}>
+                    <MapThumb map={map.map} image={images[map.map]} className={cn("h-full min-h-[72px] rounded-surface border transition-colors", onlyMap === i + 1 ? "border-accent" : "border-line-subtle hover:border-line-strong")}>
                       <span className="absolute bottom-2 left-3 text-[14px] font-semibold">{mapLabel(map.map)}</span>
-                      {map.status !== "pending" && <span className="num absolute right-3 top-2 text-[18px] font-semibold">{map.team1_score}:{map.team2_score}</span>}
+                      <span className="num absolute right-3 top-2 text-[18px] font-semibold">{map.team1_score}:{map.team2_score}</span>
                     </MapThumb>
                   </Link>
-                ))}
-              </div>
+                ),
+              )}
             </div>
-            <Button href={href({ tab: "stats" })} block>{t("Статистика матча")}</Button>
-            {demos.length > 0 && (
-              <div className="rounded-surface border border-line-subtle bg-surface px-4 py-3">
-                <div className="text-[13px] font-semibold uppercase tracking-[0.08em] text-accent">{t("Смотреть демо")}</div>
-                <div className="mt-2 flex flex-col gap-1.5 text-meta">
+            <div className="rounded-surface border border-line-subtle bg-surface px-4 py-3">
+              <div className="text-[11px] font-semibold uppercase tracking-[0.1em] text-accent">{t("Смотреть демо")}</div>
+              {demos.length > 0 ? (
+                <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
                   {demos.map((d) => {
                     const label = `${mapLabel(game.maps[d.mapNumber - 1].map)}${d.parts > 1 ? ` · ${t("ч. {n}", { n: d.part })}` : ""}`;
                     return demoInfo.online ? (
-                      <a key={d.file} href={`/lobbies/games/${game.id}/demo?f=${encodeURIComponent(d.file)}`} rel="nofollow" className="text-fg hover:text-accent">
+                      <a key={d.file} href={`/lobbies/games/${game.id}/demo?f=${encodeURIComponent(d.file)}`} rel="nofollow" className="font-medium text-fg hover:text-accent">
                         {label} · {t("{n} МБ", { n: Math.max(1, Math.round(d.size / 1e6)) })}
                       </a>
                     ) : (
@@ -505,15 +514,15 @@ export default async function LobbyGamePage(props: PageProps<"/lobbies/games/[id
                     );
                   })}
                 </div>
-                <p className="mt-2 text-[12px] text-fg-3">
-                  {t("Демо хранятся 7 дней после игры.")}{" "}
-                  {t("Открыть в CS2: положите файл в папку game\\csgo и введите в консоли playdemo имя_файла.")}
-                </p>
-              </div>
-            )}
-            <Button href="/twenty" variant="secondary" block>{t("В Микс")}</Button>
+              ) : (
+                <div className="mt-1 text-[13px] text-fg-3">{t("Демо появятся после карты.")}</div>
+              )}
+              <p className="mt-1.5 text-[11px] leading-snug text-fg-3">
+                {t("Демо хранятся 7 дней после игры.")}{" "}
+                {t("Открыть в CS2: положите файл в папку game\\csgo и введите в консоли playdemo имя_файла.")}
+              </p>
+            </div>
           </div>
-          {overviewTeam(2)}
         </div>
       ) : (
         <div className="space-y-4">
