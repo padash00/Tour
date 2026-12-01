@@ -347,7 +347,7 @@ export default async function LobbyGamePage(props: PageProps<"/lobbies/games/[id
           <span className="text-title text-fg">{t("Игроки")}</span>
           <span className="truncate text-meta text-fg-3">{squad.name}{squad.bots.length > 0 ? ` · ${t("+ {n} бот(а)", { n: squad.bots.length })}` : ""}</span>
         </div>
-        <div className="space-y-2">
+        <div className="space-y-1.5">
           {list.map((p) => {
             const l = byId.get(p.steam_id);
             const cells: [string, string][] = l
@@ -355,29 +355,30 @@ export default async function LobbyGamePage(props: PageProps<"/lobbies/games/[id
                   [f2(l.rating), t("Рейтинг")],
                   [`${l.kills}/${l.deaths}/${l.assists}`, t("У/С/А")],
                   [f2(per(l.kills, Math.max(1, l.deaths))), t("У/С")],
-                  [f2(per(l.kills, l.rounds)), t("У/Р")],
                   [f1(per(l.damage, l.rounds)), "ADR"],
                 ]
               : [];
             return (
-              <div key={p.steam_id} className={cn("rounded-surface border bg-surface", mvp?.steam_id === p.steam_id ? "border-accent/50" : "border-line-subtle")}>
-                <div className="flex items-center gap-3 px-3 py-2.5">
-                  <Avatar src={person.get(p.steam_id)?.avatar_url} name={p.nickname} size="md" />
-                  <Link href={`/players/${p.steam_id}`} className="min-w-0 flex-1 truncate text-[15px] font-semibold text-fg hover:text-accent">{p.nickname}</Link>
-                  {mvp?.steam_id === p.steam_id && <span className="rounded-[6px] bg-accent/15 px-2 py-0.5 text-[11px] font-bold uppercase tracking-[0.08em] text-accent">MVP</span>}
-                  <span className="num text-[13px] text-fg-2" title="FACEIT ELO">{person.get(p.steam_id)?.faceit_elo ?? "—"}</span>
+              <div key={p.steam_id} className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 rounded-control border bg-surface px-3 py-2", mvp?.steam_id === p.steam_id ? "border-accent/50" : "border-line-subtle")}>
+                <Avatar src={person.get(p.steam_id)?.avatar_url} name={p.nickname} size="sm" />
+                <div className="min-w-[96px] flex-1">
+                  <div className="flex items-center gap-2">
+                    <Link href={`/players/${p.steam_id}`} className="min-w-0 truncate text-[14px] font-semibold text-fg hover:text-accent">{p.nickname}</Link>
+                    {mvp?.steam_id === p.steam_id && <span className="rounded-[5px] bg-accent/15 px-1.5 text-[10px] font-bold uppercase tracking-[0.08em] text-accent">MVP</span>}
+                  </div>
+                  <div className="num text-[11px] text-fg-3" title="FACEIT ELO">ELO {person.get(p.steam_id)?.faceit_elo ?? "—"}</div>
                 </div>
                 {cells.length > 0 ? (
-                  <div className="grid grid-cols-5 gap-1 border-t border-line-subtle px-3 py-2">
-                    {cells.map(([value, label]) => (
-                      <div key={label} className="min-w-0">
-                        <div className="num truncate text-[13px] font-semibold text-fg">{value}</div>
-                        <div className="truncate text-[11px] text-fg-3">{label}</div>
+                  <div className="flex shrink-0 gap-4">
+                    {cells.map(([value, label], i) => (
+                      <div key={label} className="text-right">
+                        <div className={cn("num text-[13px] font-semibold", i === 0 ? (l && l.rating >= 1.15 ? "text-ok" : l && l.rating < 0.9 ? "text-danger" : "text-fg") : "text-fg")}>{value}</div>
+                        <div className="text-[10px] uppercase tracking-[0.04em] text-fg-3">{label}</div>
                       </div>
                     ))}
                   </div>
                 ) : (
-                  <div className="border-t border-line-subtle px-3 py-2 text-[12px] text-fg-3">{t("Статистики нет")}</div>
+                  <span className="text-[12px] text-fg-3">{t("Статистики нет")}</span>
                 )}
               </div>
             );
@@ -414,7 +415,7 @@ export default async function LobbyGamePage(props: PageProps<"/lobbies/games/[id
   );
 
   return (
-    <Container width="match" className="space-y-6 pb-16 pt-6">
+    <Container width="match" className="space-y-4 pb-12 pt-5">
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line-subtle">
         <h1 className="pb-3 text-title font-semibold text-fg">{t("Комната матча")}</h1>
         <nav className="flex gap-8" aria-label={t("Разделы комнаты матча")}>
@@ -462,9 +463,9 @@ export default async function LobbyGamePage(props: PageProps<"/lobbies/games/[id
       </div>
 
       {tab === "overview" ? (
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(260px,340px)_minmax(0,1fr)]">
+        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(240px,300px)_minmax(0,1fr)]">
           {overviewTeam(1)}
-          <div className="order-first space-y-5 lg:order-none">
+          <div className="order-first space-y-3 lg:order-none">
             <div>
               <div className="mb-3 text-title text-fg">{t("Сервер")}</div>
               <div className="rounded-surface border border-line-subtle bg-surface px-4 py-3 text-[14px] font-medium text-fg">F16 Arena · {t("сервер клуба")}</div>
@@ -509,53 +510,47 @@ export default async function LobbyGamePage(props: PageProps<"/lobbies/games/[id
           {overviewTeam(2)}
         </div>
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-4">
           {mvp && (
-            <div className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-              <div className="rounded-surface border border-accent/40 bg-surface p-5">
-                <div className="flex flex-wrap items-center gap-4">
-                  <Avatar src={person.get(mvp.steam_id)?.avatar_url} name={nameOf(mvp)} size="lg" />
-                  <div className="min-w-0 flex-1">
-                    <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-accent">★ MVP {onlyMap ? t("карты") : t("матча")}</div>
-                    <Link href={`/players/${mvp.steam_id}`} className="mt-1 block truncate text-[22px] font-bold text-fg hover:text-accent">{nameOf(mvp)}</Link>
-                  </div>
-                  <div className="text-right">
-                    <div className="num text-[34px] font-bold leading-none text-accent">{f2(mvp.rating)}</div>
-                    <div className="mt-1 text-[12px] text-fg-3">{t("Рейтинг F16")}</div>
-                  </div>
+            <div className="grid items-stretch gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-3 rounded-surface border border-accent/40 bg-surface px-4 py-3">
+                <Avatar src={person.get(mvp.steam_id)?.avatar_url} name={nameOf(mvp)} size="md" />
+                <div className="min-w-[110px] flex-1">
+                  <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-accent">★ MVP {onlyMap ? t("карты") : t("матча")}</div>
+                  <Link href={`/players/${mvp.steam_id}`} className="block truncate text-[18px] font-bold leading-tight text-fg hover:text-accent">{nameOf(mvp)}</Link>
                 </div>
-                <div className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-4">
-                  {(
-                    [
-                      [`${mvp.kills}/${mvp.deaths}/${mvp.assists}`, t("У/С/А")],
-                      [f1(per(mvp.damage, mvp.rounds)), "ADR"],
-                      [`${f1(per(100 * mvp.hs, mvp.kills))}%`, t("Убийств в голову")],
-                      [mvp.swingRounds ? `${mvp.swingSum >= 0 ? "+" : ""}${f2(per(100 * mvp.swingSum, mvp.swingRounds))}%` : mvp.kast ? `${f1(per(100 * mvp.kast, mvp.rounds))}%` : "—", mvp.swingRounds ? t("Влияние на раунд") : "KAST"],
-                    ] as [string, string][]
-                  ).map(([value, label]) => (
-                    <div key={label}>
-                      <div className="num text-[20px] font-semibold text-fg">{value}</div>
-                      <div className="text-[12px] text-fg-3">{label}</div>
-                    </div>
-                  ))}
+                {(
+                  [
+                    [`${mvp.kills}/${mvp.deaths}/${mvp.assists}`, t("У/С/А")],
+                    [f1(per(mvp.damage, mvp.rounds)), "ADR"],
+                    [`${f1(per(100 * mvp.hs, mvp.kills))}%`, t("ХШ %")],
+                    [mvp.swingRounds ? `${mvp.swingSum >= 0 ? "+" : ""}${f2(per(100 * mvp.swingSum, mvp.swingRounds))}%` : mvp.kast ? `${f1(per(100 * mvp.kast, mvp.rounds))}%` : "—", mvp.swingRounds ? "Swing" : "KAST"],
+                  ] as [string, string][]
+                ).map(([value, label]) => (
+                  <div key={label} className="text-right">
+                    <div className="num text-[15px] font-semibold text-fg">{value}</div>
+                    <div className="text-[10px] uppercase tracking-[0.04em] text-fg-3">{label}</div>
+                  </div>
+                ))}
+                <div className="text-right">
+                  <div className="num text-[26px] font-bold leading-none text-accent">{f2(mvp.rating)}</div>
+                  <div className="mt-0.5 text-[10px] uppercase tracking-[0.04em] text-fg-3">{t("Рейтинг F16")}</div>
                 </div>
               </div>
-              <div className="grid gap-2">
+              <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
                 {leaders.map((x) => (
-                  <div key={x.label} className="flex items-center gap-3 rounded-surface border border-line-subtle bg-surface px-4 py-2.5">
+                  <div key={x.label} className="flex items-center gap-2.5 rounded-control border border-line-subtle bg-surface px-3 py-2">
                     <span className={cn("h-8 w-1 shrink-0 rounded-full", x.who.team === 1 ? "bg-warn" : "bg-steel")} aria-hidden />
-                    <Avatar src={person.get(x.who.steam_id)?.avatar_url} name={nameOf(x.who)} size="sm" />
-                    <span className="min-w-0 flex-1 truncate text-[14px] font-medium text-fg">{nameOf(x.who)}</span>
-                    <span className="text-right">
-                      <span className="num block text-[18px] font-bold leading-tight text-fg">{x.value}</span>
-                      <span className="block text-[12px] text-fg-3">{x.label}</span>
-                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="num text-[17px] font-bold leading-tight text-fg">{x.value}</div>
+                      <div className="truncate text-[11px] text-fg-3">{x.label}</div>
+                      <div className="truncate text-[12px] font-medium text-fg-2">{nameOf(x.who)}</div>
+                    </div>
                   </div>
                 ))}
               </div>
             </div>
           )}
-
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap gap-2">
               {VIEWS.map((v) => (
