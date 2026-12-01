@@ -156,6 +156,23 @@ export function LobbyRoom({
     prevServer.current = game?.server_state;
   }, [lobby.ready_check_until, game?.server_state, me?.slot, me?.inGame]);
 
+  // игра закончилась — сразу открываем комнату матча со статистикой (у тех, у кого лобби было открыто во время игры)
+  const playedGame = useRef<string | null>(null);
+  useEffect(() => {
+    if (game && (game.status === "live" || game.status === "waiting")) {
+      playedGame.current = game.id;
+      return;
+    }
+    const id = playedGame.current;
+    if (!id) return;
+    if ((game?.id === id && game.status === "finished") || view.history.some((h) => h.id === id)) {
+      playedGame.current = null;
+      router.push(`/lobbies/games/${id}?tab=stats`);
+    } else if (game?.id === id && game.status === "cancelled") {
+      playedGame.current = null;
+    }
+  }, [game, view.history, router]);
+
   if (view.access === "closed_lobby") {
     return (
       <Gate title={t("Лобби закрыто")} text={t("Это лобби уже закрыто. Создайте новое или найдите открытое в списке.")}>
@@ -446,7 +463,8 @@ export function LobbyRoom({
           </main>
 
           <aside className="min-w-0 xl:sticky xl:top-[calc(var(--shell-h)+24px)] xl:self-start">
-            <div className="mb-3 grid grid-cols-2 gap-1 rounded-control border border-line-subtle bg-shell p-1">
+            {/* настройки лобби — только хосту и админу: остальным игрокам справа виден один чат */}
+            {isHost && <div className="mb-3 grid grid-cols-2 gap-1 rounded-control border border-line-subtle bg-shell p-1">
               {(["chat", "settings"] as const).map((k) => (
                 <button
                   key={k}
@@ -460,9 +478,9 @@ export function LobbyRoom({
                   {k === "chat" ? t("Чат") : t("Настройки")}
                 </button>
               ))}
-            </div>
+            </div>}
 
-            {tab === "chat" ? (
+            {tab === "chat" || !isHost ? (
               <Chat view={view} code={code} onSent={load} canWrite={isMember || !!me?.isAdmin} />
             ) : (
               <div className="space-y-3">
