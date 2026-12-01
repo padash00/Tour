@@ -173,7 +173,7 @@ export default async function LobbyGamePage(props: PageProps<"/lobbies/games/[id
   const flat = one("sort") === "players";
 
   const [{ data: lobby }, { data: rows }, { data: factRows }, images, demoInfo] = await Promise.all([
-    db().from("lobbies").select("code").eq("id", game.lobby_id).maybeSingle(),
+    db().from("lobbies").select("code, status").eq("id", game.lobby_id).maybeSingle(),
     db().from("lobby_player_stats").select("map_number, steam_id, team, name, kills, deaths, assists, damage, headshot_kills, rounds_played, kast, mvp, clutch_wins, first_kills, raw").eq("game_id", game.id),
     // факты по раундам из лога сервера (у старых игр их нет) — Swing, первые смерти, размены
     db().from("lobby_round_facts").select("map_number, steam_id, rounds, kast, first_kills, first_deaths, trade_kills, flash_assists, sides").eq("game_id", game.id),
@@ -426,8 +426,14 @@ export default async function LobbyGamePage(props: PageProps<"/lobbies/games/[id
           {cup?.code && (
             <Button href={`/twenty?lobby=${cup.code}`} variant="ghost" size="sm">{t("Рейтинг игроков этого лобби")}</Button>
           )}
-          {lobby?.code && (
-            <Button href={`/lobby/${lobby.code}`} variant="secondary" size="sm">{t("В лобби #{code}", { code: lobby.code })}</Button>
+          {/* матч большого лобби играется в своей комнате, и после игры она закрыта: возвращаем к сетке большого лобби.
+              У обычного лобби ссылка есть, пока оно открыто */}
+          {cup?.code ? (
+            <Button href={`/lobby/${cup.code}`} variant="secondary" size="sm">{t("К сетке · лобби #{code}", { code: cup.code })}</Button>
+          ) : (
+            lobby?.code && lobby.status !== "closed" && (
+              <Button href={`/lobby/${lobby.code}`} variant="secondary" size="sm">{t("В лобби #{code}", { code: lobby.code })}</Button>
+            )
           )}
         </div>
       </div>
