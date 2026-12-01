@@ -19,7 +19,7 @@ import { Countdown, LobbyClock } from "./countdown";
 import { Gate, JoinGate } from "./join-gate";
 import { EmptySlot, Panel, PlayerLine, TeamCard } from "./team-card";
 import { BalanceStrip } from "./balance";
-import { CupBoard, CupBracket, CupResult, CupRoomBanner, CupTeams, MyMatchBanner } from "./cup";
+import { CupBoard, CupBracket, CupResult, CupTeams, MyMatchBanner } from "./cup";
 import { playersNeeded, potBank } from "@/lib/lobby-settings";
 import { phaseOf, useLobbyView, type Run } from "./use-lobby-view";
 import { useT } from "@/lib/i18n/client";
@@ -132,7 +132,8 @@ export function LobbyRoom({
   // куда ведёт «назад»: игра на банк, большое лобби и комнаты его матчей создаются в «Миксе» — туда и возвращаем
   const mix = !!(s.pot || s.cup_of || view.teams.length > 2);
   useSetNavSection(mix ? "/twenty" : null);
-  const home = mix ? { href: "/twenty", label: t("В Микс") } : { href: "/lobbies", label: t("К списку лобби") };
+  // комната матча большого лобби возвращает к его сетке, а не в общий раздел
+  const home = s.cup_of ? { href: `/lobby/${s.cup_of.code}`, label: t("К сетке") } : mix ? { href: "/twenty", label: t("В Микс") } : { href: "/lobbies", label: t("К списку лобби") };
 
   const patch = useCallback(
     (p: Partial<LobbySettings>) => {
@@ -303,7 +304,6 @@ export function LobbyRoom({
               </div>
             )}
 
-            {s.cup_of && <CupRoomBanner parent={s.cup_of.code} />}
             {view.cup?.myRoom && <MyMatchBanner room={view.cup.myRoom} />}
 
             {/* на доске выбора ход капитана показан прямо над свободными игроками */}
