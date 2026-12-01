@@ -257,7 +257,8 @@ export function LobbyRoom({
                   <span className="num absolute left-1/2 top-0 hidden -translate-x-1/2 rounded-b-control bg-bg/80 px-4 py-2 text-[13px] font-medium text-fg-2 backdrop-blur-sm sm:block">
                     {t("Игроков")} <span className="text-fg">{playersNow}/{needPlayers}</span>
                   </span>
-                  {lobby.status === "closed" ? null : isMember ? (
+                  {/* закрытое лобби и игрок идущей игры: кнопки выхода нет (сервер выйти тоже не даст) */}
+                  {lobby.status === "closed" || (me?.inGame && game && game.status !== "finished" && game.status !== "cancelled") ? null : isMember ? (
                     <button
                       type="button"
                       disabled={busy}

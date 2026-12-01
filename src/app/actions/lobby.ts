@@ -399,6 +399,15 @@ export async function leaveLobby(code: string): Promise<LobbyResult> {
   if (lobby.status === "playing" && cupTeams(lobby.settings.players) > 0 && isTeamSlot(slot) && !playerOut(lobby.bracket as Cup | null, player.id)) {
     return { error: (await getT())("Идут матчи — выйти из лобби можно после них") };
   }
+  // идёт игра этой комнаты (вето, запуск сервера или сам матч): игрок её состава выйти не может — иначе он пропадает
+  // из команды в лобби и из её голосовой комнаты, хотя на сервере продолжает играть
+  if (lobby.status === "playing" && isTeamSlot(slot) && lobby.current_game_id) {
+    const { data: game } = await db().from("lobby_games").select("status, team1, team2").eq("id", lobby.current_game_id).maybeSingle();
+    const roster = game ? [...((game.team1 as { players?: { id: string }[] } | null)?.players ?? []), ...((game.team2 as { players?: { id: string }[] } | null)?.players ?? [])] : [];
+    if (game && ["veto", "waiting", "live"].includes(game.status) && roster.some((p) => p.id === player.id)) {
+      return { error: (await getT())("Идёт игра — выйти из лобби можно после неё") };
+    }
+  }
   await db().from("lobby_members").delete().eq("lobby_id", lobby.id).eq("player_id", player.id);
   await systemMessage(lobby.id, `${player.nickname} вышел из лобби`);
   if (lobby.draft?.captains.includes(player.id)) {
