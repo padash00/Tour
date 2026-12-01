@@ -12,6 +12,7 @@ import { getMapImages } from "@/lib/settings";
 import { RATING3_FROM, ratingOf, seasonOf, type Sub3 } from "@/lib/twenty-core";
 import { MapThumb } from "@/components/lobby/settings";
 import { DATA_TABLE } from "@/components/public/data-table";
+import { NavSection } from "@/components/shell/nav-section";
 import { Avatar, Button, Container, Panel, cn } from "@/components/ds";
 
 export const dynamic = "force-dynamic";
@@ -421,6 +422,8 @@ export default async function LobbyGamePage(props: PageProps<"/lobbies/games/[id
 
   return (
     <Container width="match" className="space-y-4 pb-12 pt-5">
+      {/* игра на банк и матч большого лобби — это «Микс», а не раздел «Лобби» */}
+      <NavSection href={game.settings.pot || cup ? "/twenty" : null} />
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line-subtle">
         <h1 className="pb-3 text-title font-semibold text-fg">{t("Комната матча")}</h1>
         <nav className="flex gap-8" aria-label={t("Разделы комнаты матча")}>
