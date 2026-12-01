@@ -257,7 +257,7 @@ export function LobbyRoom({
                   <span className="num absolute left-1/2 top-0 hidden -translate-x-1/2 rounded-b-control bg-bg/80 px-4 py-2 text-[13px] font-medium text-fg-2 backdrop-blur-sm sm:block">
                     {t("Игроков")} <span className="text-fg">{playersNow}/{needPlayers}</span>
                   </span>
-                  {isMember ? (
+                  {lobby.status === "closed" ? null : isMember ? (
                     <button
                       type="button"
                       disabled={busy}
@@ -273,11 +273,9 @@ export function LobbyRoom({
                       {t("Покинуть лобби")} {Icon.exit("size-4")}
                     </button>
                   ) : (
-                    lobby.status !== "closed" && (
-                      <Button size="sm" onClick={() => (me ? join() : clickEmpty("wait"))}>
-                        {t("Войти в лобби")}
-                      </Button>
-                    )
+                    <Button size="sm" onClick={() => (me ? join() : clickEmpty("wait"))}>
+                      {t("Войти в лобби")}
+                    </Button>
                   )}
                 </div>
                 <div className="flex flex-wrap items-end justify-between gap-3">
@@ -308,11 +306,12 @@ export function LobbyRoom({
             {view.cup?.myRoom && <MyMatchBanner room={view.cup.myRoom} />}
 
             {/* на доске выбора ход капитана показан прямо над свободными игроками */}
-            {!(board && phase === "draft") && <StageBanner view={view} isHost={isHost} busy={busy} run={run} code={code} />}
+            {/* закрытое лобби: о том, что оно закрыто, говорит метка в шапке — отдельной красной плашки нет */}
+            {!(board && phase === "draft") && phase !== "closed" && <StageBanner view={view} isHost={isHost} busy={busy} run={run} code={code} />}
 
             {many && (
               <>
-                {view.cup && <CupResult cup={view.cup} code={code} bank={s.pot ? potBank(s) : 0} isHost={isHost} busy={busy} run={run} />}
+                {view.cup && <CupResult cup={view.cup} code={code} bank={s.pot ? potBank(s) : 0} isHost={isHost} busy={busy} run={run} closed={lobby.status === "closed"} />}
                 {view.cup && <CupBracket cup={view.cup} isHost={isHost} busy={busy} run={run} code={code} />}
                 {board ? (
                   <CupBoard

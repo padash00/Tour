@@ -124,7 +124,7 @@ export type ViewCup = {
   state: Cup["state"];
   names: string[];
   champion: number | null;
-  rounds: { round: number; title: string; matches: (Pick<CupMatch, "id" | "a" | "b" | "state" | "winner" | "score"> & { skipped: boolean; final: boolean } & { code: string | null; mine: boolean; maps: CupMapScore[] })[] }[];
+  rounds: { round: number; title: string; matches: (Pick<CupMatch, "id" | "a" | "b" | "state" | "winner" | "score"> & { skipped: boolean; final: boolean } & { code: string | null; mine: boolean; maps: CupMapScore[]; game: string | null })[] }[];
   /** таблица круговой */
   table: import("./cup-core").CupRow[] | null;
   /** комната матча, в котором сейчас играет зритель */
@@ -157,23 +157,25 @@ export type CupMapScore = { map: string; a: number; b: number; live: boolean };
  * Счёт по картам матчей сетки — из игр их комнат (один запрос на все комнаты). В комнате команда a — team1.
  * У перезапущенного матча берём последнюю неотменённую игру. Ключ — код комнаты.
  */
-async function cupMapScores(lobby: Lobby): Promise<Map<string, CupMapScore[]>> {
-  const out = new Map<string, CupMapScore[]>();
+type CupRoomScore = { maps: CupMapScore[]; game: string | null };
+async function cupMapScores(lobby: Lobby): Promise<Map<string, CupRoomScore>> {
+  const out = new Map<string, CupRoomScore>();
   const cup = lobby.bracket as Cup | null;
   const codes = (cup?.matches ?? []).filter((m) => m.code && (m.state === "playing" || m.state === "done")).map((m) => m.code!);
   if (!codes.length) return out;
-  const { data } = await db().from("lobbies").select("code, games:lobby_games!lobby_games_lobby_id_fkey(status, maps, created_at)").in("code", codes);
+  const { data } = await db().from("lobbies").select("code, games:lobby_games!lobby_games_lobby_id_fkey(id, status, maps, created_at)").in("code", codes);
   for (const room of data ?? []) {
-    const games = ((room.games ?? []) as unknown as { status: string; maps: GameMap[] | null; created_at: string }[])
+    const games = ((room.games ?? []) as unknown as { id: string; status: string; maps: GameMap[] | null; created_at: string }[])
       .filter((g) => g.status !== "cancelled")
       .sort((x, y) => (x.created_at < y.created_at ? 1 : -1));
     const maps = (games[0]?.maps ?? []).filter((m) => m.status !== "pending");
-    out.set(room.code, maps.map((m) => ({ map: m.map, a: m.team1_score, b: m.team2_score, live: m.status === "live" })));
+    // game — сыгранная игра комнаты: по ней сетка ведёт в комнату матча со статистикой
+    out.set(room.code, { maps: maps.map((m) => ({ map: m.map, a: m.team1_score, b: m.team2_score, live: m.status === "live" })), game: games[0]?.status === "finished" ? games[0].id : null });
   }
   return out;
 }
 
-function viewCup(lobby: Lobby, viewerId: string | null, canOpen: boolean, mapScores: Map<string, CupMapScore[]>, winners: CupWinner[]): ViewCup | null {
+function viewCup(lobby: Lobby, viewerId: string | null, canOpen: boolean, mapScores: Map<string, CupRoomScore>, winners: CupWinner[]): ViewCup | null {
   const cup = lobby.bracket as Cup | null;
   if (!cup || !cup.matches?.length) return null;
   const team = viewerId ? cup.rosters.findIndex((r) => r.includes(viewerId)) : -1;
@@ -188,11 +190,12 @@ function viewCup(lobby: Lobby, viewerId: string | null, canOpen: boolean, mapSco
         const mine = team >= 0 && (m.a === team || m.b === team);
         if (mine && m.state === "playing" && m.code) myRoom = m.code;
         // комнату матча открывают его игроки, организатор и админ
-        const maps = (m.code && mapScores.get(m.code)) || [];
+        const room = m.code ? mapScores.get(m.code) : undefined;
+        const maps = room?.maps ?? [];
         // идущий матч: счёт серии — по уже сыгранным картам
         const played = maps.filter((x) => !x.live);
         const score = m.score ?? (m.state === "playing" && maps.length ? ([played.filter((x) => x.a > x.b).length, played.filter((x) => x.b > x.a).length] as [number, number]) : null);
-        return { id: m.id, a: m.a, b: m.b, state: m.state, winner: m.winner, score, skipped: !!m.skipped, final: !!m.final, maps, code: m.state === "playing" && (mine || canOpen) ? m.code : null, mine };
+        return { id: m.id, a: m.a, b: m.b, state: m.state, winner: m.winner, score, skipped: !!m.skipped, final: !!m.final, maps, game: m.state === "done" ? (room?.game ?? null) : null, code: m.state === "playing" && (mine || canOpen) ? m.code : null, mine };
       }),
   }));
   return { format: cup.format, state: cup.state, names: cup.names, champion: cup.champion, rounds: view, table: cup.format === "round" ? standings(cup) : null, myRoom, out: teamOut(cup, team), winners };

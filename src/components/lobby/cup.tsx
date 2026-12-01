@@ -269,7 +269,7 @@ export function CupBoard({ view, isHost, busy, run, code, actions, below, onJoin
  * Итог сыгранной сетки: победитель и его состав, счёт финала по картам, банк. Стоит над сеткой, пока лобби не закрыто
  * или организатор не начал новый сбор, — чтобы результат видели все, кто остался в лобби.
  */
-export function CupResult({ cup, code, bank, isHost, busy, run }: { cup: ViewCup; code: string; bank: number; isHost: boolean; busy: boolean; run: Run }) {
+export function CupResult({ cup, code, bank, isHost, busy, run, closed }: { cup: ViewCup; code: string; bank: number; isHost: boolean; busy: boolean; run: Run; closed?: boolean }) {
   const t = useT();
   if (cup.state !== "done" || cup.champion === null) return null;
   const all = cup.rounds.flatMap((r) => r.matches);
@@ -278,137 +278,168 @@ export function CupResult({ cup, code, bank, isHost, busy, run }: { cup: ViewCup
   const flip = final ? final.b === cup.champion : false;
   const score = final?.score ? (flip ? [final.score[1], final.score[0]] : final.score) : null;
   return (
-    <section aria-label={t("Итог")} className="rounded-surface border border-accent/60 bg-surface p-5 sm:p-6">
-      <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2 text-micro font-semibold uppercase tracking-[0.12em] text-accent">
-            {Icon.crown("size-4")}
-            {t("Победитель")}
+    <section aria-label={t("Итог")} className="overflow-hidden rounded-surface border border-accent/50 bg-surface bg-[linear-gradient(120deg,color-mix(in_srgb,var(--color-accent)_16%,transparent),transparent_55%)]">
+      <div className="grid gap-6 p-5 sm:p-7 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
+        <div className="flex min-w-0 items-center gap-4 sm:gap-5">
+          <span className="grid size-14 shrink-0 place-items-center rounded-full bg-accent text-accent-ink sm:size-16">{Icon.crown("size-8")}</span>
+          <div className="min-w-0">
+            <div className="text-micro font-bold uppercase tracking-[0.18em] text-accent">{t("Победитель")}</div>
+            <h2 className="truncate text-[30px] font-extrabold leading-tight text-fg sm:text-[38px]">{cup.names[cup.champion]}</h2>
           </div>
-          <h2 className="mt-1 truncate text-[28px] font-extrabold leading-tight text-fg">{cup.names[cup.champion]}</h2>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-8 gap-y-4">
           {final && loser !== null && score && (
-            <p className="mt-1 text-[15px] text-fg-2">
-              {t("Финал")}: <span className="num font-semibold text-fg">{score[0]}:{score[1]}</span> — {cup.names[loser]}
-            </p>
-          )}
-          {final && final.maps.length > 0 && (
-            <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-meta text-fg-3">
-              {final.maps.map((x, i) => (
-                <span key={i} className="num whitespace-nowrap">
-                  {mapLabel(x.map)} {flip ? x.b : x.a}:{flip ? x.a : x.b}
+            <div>
+              <div className="text-micro font-semibold uppercase tracking-[0.12em] text-fg-3">{t("Финал")}</div>
+              <div className="flex items-baseline gap-3">
+                <span className="num text-[34px] font-extrabold leading-none text-fg">
+                  <span className="text-accent">{score[0]}</span>
+                  <span className="mx-1.5 text-fg-4">:</span>
+                  <span className="text-fg-3">{score[1]}</span>
                 </span>
-              ))}
+                <span className="max-w-[220px] truncate text-[15px] text-fg-2">{cup.names[loser]}</span>
+              </div>
+              {final.maps.length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {final.maps.map((x, i) => (
+                    <span key={i} className="num whitespace-nowrap rounded-[6px] bg-ink/[0.06] px-2 py-0.5 text-[12px] text-fg-2">
+                      {mapLabel(x.map)} {flip ? x.b : x.a}:{flip ? x.a : x.b}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+          {bank > 0 && (
+            <div className="rounded-control border border-line-subtle bg-shell/70 px-4 py-3">
+              <div className="text-micro font-semibold uppercase tracking-[0.12em] text-fg-3">{t("Банк")}</div>
+              <div className="num text-[24px] font-extrabold leading-tight text-fg">{bank.toLocaleString("ru-RU")} ₸</div>
+              <div className="text-[12px] text-fg-3">{t("делит организатор")}</div>
             </div>
           )}
         </div>
-        {bank > 0 && (
-          <div className="shrink-0 text-right">
-            <div className="text-micro font-semibold uppercase tracking-[0.12em] text-fg-3">{t("Банк")}</div>
-            <div className="num text-[24px] font-extrabold text-fg">{bank.toLocaleString("ru-RU")} ₸</div>
-            <div className="text-meta text-fg-3">{t("делит организатор")}</div>
-          </div>
-        )}
       </div>
-      {cup.winners.length > 0 && (
-        <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-2 border-t border-line-subtle pt-4">
-          {cup.winners.map((p) => (
-            <li key={p.steam_id}>
-              <Link href={`/players/${p.steam_id}`} className="flex items-center gap-2 text-[15px] font-medium text-fg hover:text-accent">
-                <Avatar src={p.avatar_url} name={p.nickname} size="sm" />
-                {p.nickname}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        <Link href={`/twenty?lobby=${code}`} className={btnClass("secondary", "sm")}>
-          {t("Рейтинг игроков вечера")}
-        </Link>
-        {isHost && (
-          <Button size="sm" variant="quiet" disabled={busy} onClick={() => run(() => A.closeLobbyAction(code))}>
-            {t("Закрыть лобби")}
-          </Button>
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t border-line-subtle bg-shell/40 px-5 py-3 sm:px-7">
+        {cup.winners.length > 0 ? (
+          <ul className="flex flex-wrap gap-2">
+            {cup.winners.map((p) => (
+              <li key={p.steam_id}>
+                <Link href={`/players/${p.steam_id}`} className="flex items-center gap-2 rounded-full border border-line-subtle bg-surface py-1 pl-1 pr-3 text-[14px] font-medium text-fg transition-colors hover:border-accent/50 hover:text-accent">
+                  <Avatar src={p.avatar_url} name={p.nickname} size="sm" />
+                  {p.nickname}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <span />
         )}
-        {isHost && <span className="text-meta text-fg-3">{t("Новый сбор начнётся, как только вы снова запустите выбор капитанов.")}</span>}
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href={`/twenty?lobby=${code}`} className={btnClass("secondary", "sm")}>
+            {t("Рейтинг игроков вечера")}
+          </Link>
+          {isHost && !closed && (
+            <Button size="sm" variant="quiet" disabled={busy} onClick={() => run(() => A.closeLobbyAction(code))}>
+              {t("Закрыть лобби")}
+            </Button>
+          )}
+        </div>
       </div>
+      {isHost && !closed && <p className="border-t border-line-subtle px-5 py-2.5 text-meta text-fg-3 sm:px-7">{t("Новый сбор начнётся, как только вы снова запустите выбор капитанов.")}</p>}
     </section>
   );
 }
 
 const stateLabel = { pending: "ждёт соперников", playing: "идёт", done: "сыгран", cancelled: "отменён" } as const;
 
-/** Сетка или круг матчей: по кругам слева направо; свой матч подсвечен */
+/** Сетка или круг матчей: по кругам слева направо, матч следующего круга стоит между своими парами; свой матч подсвечен */
 export function CupBracket({ cup, isHost, busy, run, code }: { cup: ViewCup; isHost: boolean; busy: boolean; run: Run; code: string }) {
   const t = useT();
   const name = (i: number | null) => (i === null ? t("победитель предыдущего матча") : cup.names[i]);
+  const tree = cup.format !== "round";
   return (
     <section aria-label={t("Матчи")} className="rounded-surface border border-line-subtle bg-surface p-4 sm:p-5">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <h2 className="text-title text-fg">{cup.format === "round" ? t("Круговая") : t("Сетка")}</h2>
-          <Link href={`/twenty?lobby=${code}`} className={btnClass("quiet", "sm")}>
-            {t("Рейтинг игроков")}
-          </Link>
-        </div>
-        {cup.state === "done" && cup.champion !== null && (
-          <span className="rounded-control bg-accent-dim px-3 py-1.5 text-[14px] font-semibold text-accent">{t("Победитель — {name}", { name: cup.names[cup.champion] })}</span>
-        )}
+        <h2 className="text-title text-fg">{cup.format === "round" ? t("Круговая") : t("Сетка")}</h2>
+        <Link href={`/twenty?lobby=${code}`} className={btnClass("quiet", "sm")}>
+          {t("Рейтинг игроков")}
+        </Link>
       </div>
-      <div className="grid gap-4" style={{ gridTemplateColumns: `repeat(${cup.rounds.length}, minmax(200px, 1fr))`, overflowX: "auto" }}>
-        {cup.rounds.map((r) => (
-          <div key={r.round} className="min-w-0">
-            <div className="mb-2 text-micro font-semibold uppercase tracking-[0.12em] text-fg-3">{t(r.title)}</div>
-            <div className="space-y-2">
-              {r.matches.map((m) => (
-                <div key={m.id} className={cn("rounded-control border p-3", m.mine ? "border-accent/50 bg-accent-dim/40" : "border-line-subtle bg-shell/60")}>
-                  {([["a", m.a, 0], ["b", m.b, 1]] as const).map(([key, team, side]) => (
-                    <div key={key} className="flex items-center justify-between gap-2 py-0.5">
-                      <span className={cn("min-w-0 truncate text-[14px]", team === null ? "text-fg-4" : m.winner === team ? "font-semibold text-fg" : m.state === "done" ? "text-fg-3" : "text-fg")}>{name(team)}</span>
-                      <span className="num shrink-0 text-[14px] font-semibold text-fg">{m.score ? m.score[side] : ""}</span>
-                    </div>
-                  ))}
-                  {/* счёт по картам: сыгранные и идущая (её счёт по раундам обновляется по ходу) */}
-                  {m.maps.length > 0 && (
-                    <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 border-t border-line-subtle pt-1.5 text-micro text-fg-3">
-                      {m.maps.map((x, i) => (
-                        <span key={i} className={cn("num whitespace-nowrap", x.live && "font-semibold text-live")}>
-                          {x.live && <span className="mr-1 inline-block size-1.5 rounded-full bg-live align-middle animate-pulse" />}
-                          {mapLabel(x.map)} {x.a}:{x.b}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                  <div className="mt-2 flex items-center justify-between gap-2">
-                    <span className={cn("text-micro", m.state === "playing" ? "text-live" : m.state === "cancelled" ? "text-danger" : "text-fg-3")}>{t(stateLabel[m.state])}</span>
-                    {m.code ? (
-                      <Link href={`/lobby/${m.code}`} className={btnClass(m.mine ? "primary" : "quiet", "sm")}>
-                        {m.mine ? t("Мой матч") : t("Открыть")}
-                      </Link>
-                    ) : (
-                      isHost &&
-                      m.state === "cancelled" &&
-                      !m.skipped &&
-                      cup.state === "playing" &&
-                      !cup.rounds.some((r) => r.matches.some((x) => x.final)) && (
-                        <span className="flex items-center gap-1.5">
-                          {cup.format === "round" && (
-                            <Button size="sm" variant="quiet" disabled={busy} onClick={() => run(() => A.skipCupMatchAction(code, m.id))}>
-                              {t("Не играть")}
-                            </Button>
-                          )}
-                          <Button size="sm" variant="secondary" disabled={busy} onClick={() => run(() => A.restartCupMatchAction(code, m.id))}>
-                            {t("Запустить заново")}
-                          </Button>
-                        </span>
-                      )
+      <div className="overflow-x-auto">
+        <div className="grid gap-x-8 gap-y-4" style={{ gridTemplateColumns: `repeat(${cup.rounds.length}, minmax(260px, 1fr))` }}>
+          {cup.rounds.map((r, ri) => (
+            <div key={r.round} className="flex min-w-0 flex-col">
+              <div className="mb-3 flex items-center gap-2 text-micro font-semibold uppercase tracking-[0.14em] text-fg-3">
+                <span className="h-px flex-1 bg-line-subtle" />
+                {t(r.title)}
+                <span className="h-px flex-1 bg-line-subtle" />
+              </div>
+              <div className={cn("flex flex-1 flex-col gap-3", tree && "justify-around")}>
+                {r.matches.map((m) => (
+                  <div
+                    key={m.id}
+                    className={cn(
+                      "relative overflow-visible rounded-control border bg-shell/60",
+                      m.mine ? "border-accent/60" : m.state === "playing" ? "border-live/50" : "border-line-subtle",
+                      // соединительная линия к предыдущему кругу
+                      tree && ri > 0 && "before:absolute before:-left-8 before:top-1/2 before:h-px before:w-8 before:bg-line",
                     )}
+                  >
+                    {([["a", m.a, 0], ["b", m.b, 1]] as const).map(([key, team, side]) => {
+                      const won = m.winner !== null && m.winner === team;
+                      const lost = m.state === "done" && !won;
+                      return (
+                        <div key={key} className={cn("flex h-11 items-center gap-3 px-3", side === 0 ? "rounded-t-control border-b border-line-subtle" : "", won && "bg-accent-dim/50")}>
+                          <span className={cn("h-5 w-1 shrink-0 rounded-full", won ? "bg-accent" : "bg-transparent")} aria-hidden />
+                          <span className={cn("min-w-0 flex-1 truncate text-[15px]", team === null ? "text-fg-4" : won ? "font-semibold text-fg" : lost ? "text-fg-3" : "text-fg")}>{name(team)}</span>
+                          <span className={cn("num grid h-7 min-w-7 shrink-0 place-items-center rounded-[6px] px-1.5 text-[15px] font-bold", won ? "bg-accent text-accent-ink" : "bg-ink/[0.06] text-fg-2")}>{m.score ? m.score[side] : "–"}</span>
+                        </div>
+                      );
+                    })}
+                    {/* счёт по картам: сыгранные и идущая (её счёт по раундам обновляется по ходу) */}
+                    <div className="flex min-h-10 flex-wrap items-center justify-between gap-2 rounded-b-control border-t border-line-subtle px-3 py-1.5">
+                      <div className="flex flex-wrap gap-1.5">
+                        {m.maps.map((x, i) => (
+                          <span key={i} className={cn("num whitespace-nowrap rounded-[6px] px-1.5 py-0.5 text-[12px]", x.live ? "bg-live/15 font-semibold text-live" : "bg-ink/[0.05] text-fg-3")}>
+                            {x.live && <span className="mr-1 inline-block size-1.5 rounded-full bg-live align-middle animate-pulse" />}
+                            {mapLabel(x.map)} {x.a}:{x.b}
+                          </span>
+                        ))}
+                        {m.state !== "done" && <span className={cn("text-[12px]", m.state === "playing" ? "font-semibold text-live" : m.state === "cancelled" ? "text-danger" : "text-fg-3")}>{t(stateLabel[m.state])}</span>}
+                      </div>
+                      {m.code ? (
+                        <Link href={`/lobby/${m.code}`} className={btnClass(m.mine ? "primary" : "quiet", "sm")}>
+                          {m.mine ? t("Мой матч") : t("Открыть")}
+                        </Link>
+                      ) : m.game ? (
+                        <Link href={`/lobbies/games/${m.game}?tab=stats`} className={btnClass("quiet", "sm")}>
+                          {t("Статистика")}
+                        </Link>
+                      ) : (
+                        isHost &&
+                        m.state === "cancelled" &&
+                        !m.skipped &&
+                        cup.state === "playing" &&
+                        !cup.rounds.some((r) => r.matches.some((x) => x.final)) && (
+                          <span className="flex items-center gap-1.5">
+                            {cup.format === "round" && (
+                              <Button size="sm" variant="quiet" disabled={busy} onClick={() => run(() => A.skipCupMatchAction(code, m.id))}>
+                                {t("Не играть")}
+                              </Button>
+                            )}
+                            <Button size="sm" variant="secondary" disabled={busy} onClick={() => run(() => A.restartCupMatchAction(code, m.id))}>
+                              {t("Запустить заново")}
+                            </Button>
+                          </span>
+                        )
+                      )}
+                    </div>
                   </div>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
-          </div>
-        ))}
+          ))}
+        </div>
       </div>
       {cup.table && (
         <table className="mt-5 w-full text-[14px]">
