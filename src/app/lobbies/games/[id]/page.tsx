@@ -469,11 +469,14 @@ export default async function LobbyGamePage(props: PageProps<"/lobbies/games/[id
       {/* карты серии: нажатие — цифры только за эту карту */}
       <div className="flex flex-wrap items-center gap-2">
         <Button href={href({ map: null })} variant={onlyMap ? "secondary" : "primary"} size="sm">{t("Весь матч")}</Button>
-        {game.maps.map((map, i) => (
-          <Button key={i} href={href({ map: i + 1 })} variant={onlyMap === i + 1 ? "primary" : "secondary"} size="sm">
-            {mapLabel(map.map)}{map.status !== "pending" ? ` ${map.team1_score}:${map.team2_score}` : ""}
-          </Button>
-        ))}
+        {/* карта, до которой серия не дошла (2:0 в BO3), в сыгранном матче не показывается: статистики по ней нет */}
+        {game.maps.map((map, i) =>
+          map.status === "pending" && game.status !== "live" && game.status !== "waiting" && game.status !== "veto" ? null : (
+            <Button key={i} href={href({ map: i + 1 })} variant={onlyMap === i + 1 ? "primary" : "secondary"} size="sm">
+              {mapLabel(map.map)}{map.status !== "pending" ? ` ${map.team1_score}:${map.team2_score}` : ""}
+            </Button>
+          ),
+        )}
       </div>
 
       {tab === "overview" ? (
