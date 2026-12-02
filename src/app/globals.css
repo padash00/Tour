@@ -23,6 +23,7 @@
   --color-surface-3: #ffffff; /* = elevated */
   --color-elevated: #ffffff;
   --color-surface-4: #f0f1f4;
+  --color-pill: #e6e8ed; /* кнопки-«таблетки»: меню, шапка, фильтры — видны и на белой панели, и на сером фоне */
   --color-overlay: #12141773;
   --color-ink: #121417; /* для полупрозрачных слоёв: bg-ink/[0.04] */
 
@@ -135,6 +136,7 @@
   --color-surface-3: #22342c;
   --color-elevated: #22342c;
   --color-surface-4: #2a3f35;
+  --color-pill: #2a3f35;
   --color-overlay: #000000b0;
   --color-ink: #ffffff;
 

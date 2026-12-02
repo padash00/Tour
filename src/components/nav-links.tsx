@@ -92,7 +92,7 @@ export function UserMenu({ user }: { user: UserInfo }) {
         trigger={
           <button
             type="button"
-            className="flex h-11 items-center gap-2 rounded-full bg-surface-4 pl-1 pr-2.5 transition-[background-color,box-shadow] duration-[var(--dur-hover)] hover:bg-ink/[0.14] aria-expanded:bg-accent-dim aria-expanded:shadow-[inset_0_0_0_1.5px_var(--color-accent)]"
+            className="flex h-11 items-center gap-2 rounded-full bg-pill pl-1 pr-2.5 transition-[background-color,box-shadow] duration-[var(--dur-hover)] hover:bg-ink/[0.14] aria-expanded:bg-accent-dim aria-expanded:shadow-[inset_0_0_0_1.5px_var(--color-accent)]"
           >
             <Avatar src={user.avatar} name={user.nickname} size="xs" className="!size-9 !rounded-full" />
             <span className="max-w-[130px] truncate text-[15px] font-semibold">{user.nickname}</span>
@@ -266,7 +266,7 @@ export function MessagesIcon({ unread }: { unread: number }) {
   return (
     <Link
       href="/messages"
-      className="relative grid size-10 place-items-center rounded-full bg-surface-4 text-fg transition-colors duration-[var(--dur-hover)] hover:bg-ink/[0.14]"
+      className="relative grid size-10 place-items-center rounded-full bg-pill text-fg transition-colors duration-[var(--dur-hover)] hover:bg-ink/[0.14]"
       aria-label={unread > 0 ? t("Сообщения: {n} новых", { n: unread }) : t("Сообщения")}
     >
       <Mail className="size-[18px]" />
@@ -285,7 +285,7 @@ export function NotificationsBell({ unread }: { unread: number }) {
   return (
     <Link
       href="/notifications"
-      className="relative grid size-10 place-items-center rounded-full bg-surface-4 text-fg transition-colors duration-[var(--dur-hover)] hover:bg-ink/[0.14]"
+      className="relative grid size-10 place-items-center rounded-full bg-pill text-fg transition-colors duration-[var(--dur-hover)] hover:bg-ink/[0.14]"
       aria-label={unread > 0 ? t("Уведомления: {n} новых", { n: unread }) : t("Уведомления")}
     >
       <Bell className="size-[18px]" />

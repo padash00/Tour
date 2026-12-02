@@ -83,7 +83,7 @@ export function TournamentList({ items, featuredId }: { items: TournamentItem[];
 
   return (
     <div>
-      <div role="group" aria-label={tx("Фильтр турниров")} className="-mx-1 flex gap-1 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div role="group" aria-label={tx("Фильтр турниров")} className="flex gap-1.5 overflow-x-auto p-0.5 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {FILTERS.map((f) => {
           const n = count(f);
           return (
@@ -93,12 +93,13 @@ export function TournamentList({ items, featuredId }: { items: TournamentItem[];
               aria-pressed={filter === f.key}
               onClick={() => choose(f.key)}
               className={cn(
-                "inline-flex h-9 shrink-0 items-center gap-2 rounded-control border px-3 text-[14px] font-medium transition-colors duration-[var(--dur-hover)]",
-                filter === f.key ? "border-line-strong bg-ink/[0.07] text-fg" : "border-transparent text-fg-3 hover:text-fg",
+                // фильтры — те же «таблетки», что в меню: видны до наведения, выбранный — с зелёной обводкой
+                "inline-flex h-9 shrink-0 items-center gap-2 rounded-full px-4 text-[14px] font-semibold transition-[background-color,box-shadow,color] duration-[var(--dur-hover)]",
+                filter === f.key ? "bg-accent-dim text-accent shadow-[inset_0_0_0_1.5px_var(--color-accent)]" : "bg-pill text-fg hover:bg-ink/[0.14]",
               )}
             >
               {tx(f.label)}
-              <span className="num text-micro text-fg-3">{n}</span>
+              <span className={cn("num text-micro", filter === f.key ? "text-accent" : "text-fg-3")}>{n}</span>
             </button>
           );
         })}
@@ -107,7 +108,7 @@ export function TournamentList({ items, featuredId }: { items: TournamentItem[];
       <div className="mt-6 space-y-8">
         {featured && <Featured t={featured} />}
         {rest.length > 0 && (
-          <div className="divide-y divide-line-subtle overflow-hidden rounded-surface border border-line-subtle bg-surface">
+          <div className="row-list flex flex-col gap-1.5">
             {rest.map((t) => (
               <Row key={t.id} t={t} />
             ))}

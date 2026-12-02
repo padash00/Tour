@@ -134,7 +134,7 @@ export default async function LobbiesPage(props: PageProps<"/lobbies">) {
             </button>
           </form>
 
-          <nav className="flex gap-1 overflow-x-auto rounded-control border border-line-subtle bg-shell p-1" aria-label={t("Состояние лобби")}>
+          <nav className="flex gap-1.5 overflow-x-auto p-0.5" aria-label={t("Состояние лобби")}>
             {[
               ["all", tr("Все"), lobbies.length],
               ["waiting", tr("Набор"), waitingCount],
@@ -147,12 +147,12 @@ export default async function LobbiesPage(props: PageProps<"/lobbies">) {
                   href={href(key as Filter)}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "inline-flex h-8 shrink-0 items-center gap-2 rounded-[6px] px-3 text-meta font-medium transition-colors",
-                    active ? "bg-elevated text-fg" : "text-fg-3 hover:text-fg",
+                    "inline-flex h-9 shrink-0 items-center gap-2 rounded-full px-4 text-meta font-semibold transition-[background-color,box-shadow,color]",
+                    active ? "bg-accent-dim text-accent shadow-[inset_0_0_0_1.5px_var(--color-accent)]" : "bg-pill text-fg hover:bg-ink/[0.14]",
                   )}
                 >
                   {t(String(label))}
-                  <span className="num text-micro text-fg-3">{count}</span>
+                  <span className={cn("num text-micro", active ? "text-accent" : "text-fg-3")}>{count}</span>
                 </Link>
               );
             })}

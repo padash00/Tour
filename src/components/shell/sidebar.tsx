@@ -174,7 +174,7 @@ export function SiteSidebar() {
                   // каждый пункт — «таблетка» светлее панели: видно, что это кнопка, ещё до наведения.
                   // Открытый раздел — зелёная обводка, зелёный текст и точка справа. Пояснение — в подсказке (title)
                   "flex items-center gap-3 rounded-full px-4 py-2 transition-[background-color,box-shadow,color] duration-[var(--dur-hover)]",
-                  active ? "bg-accent-dim text-accent shadow-[inset_0_0_0_1.5px_var(--color-accent)]" : "bg-surface-4 text-fg hover:bg-ink/[0.14]",
+                  active ? "bg-accent-dim text-accent shadow-[inset_0_0_0_1.5px_var(--color-accent)]" : "bg-pill text-fg hover:bg-ink/[0.14]",
                 )}
               >
                 <item.Icon className={cn("size-5 shrink-0", active ? "text-accent" : "text-fg-2")} />

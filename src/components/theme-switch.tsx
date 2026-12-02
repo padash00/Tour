@@ -29,7 +29,7 @@ export function ThemeSwitch({ className }: { className?: string }) {
       onClick={toggle}
       title={label}
       aria-label={label}
-      className={cn("grid size-10 shrink-0 place-items-center rounded-full bg-surface-4 text-fg transition-colors hover:bg-ink/[0.14]", className)}
+      className={cn("grid size-10 shrink-0 place-items-center rounded-full bg-pill text-fg transition-colors hover:bg-ink/[0.14]", className)}
     >
       <Moon className="size-[18px] [[data-theme=dark]_&]:hidden" />
       <Sun className="hidden size-[18px] [[data-theme=dark]_&]:block" />
