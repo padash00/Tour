@@ -272,7 +272,7 @@ export function SearchTrigger() {
         onClick={() => setOpen(true)}
         aria-label={t("Поиск")}
         aria-keyshortcuts="Control+K"
-        className="hidden h-10 w-56 items-center gap-2.5 rounded-control border border-line bg-ink/[0.02] px-3 text-[14px] text-fg-3 transition-colors duration-[var(--dur-hover)] hover:border-line-strong hover:text-fg-2 xl:flex"
+        className="hidden h-10 w-56 items-center gap-2.5 rounded-full bg-surface-4 px-4 text-[14px] text-fg-2 transition-colors duration-[var(--dur-hover)] hover:bg-ink/[0.14] hover:text-fg xl:flex"
       >
         <Search className="size-4" />
         <span className="flex-1 text-left">{t("Поиск")}</span>
@@ -282,7 +282,7 @@ export function SearchTrigger() {
         type="button"
         onClick={() => setOpen(true)}
         aria-label={t("Поиск")}
-        className="grid size-10 place-items-center rounded-control text-fg-2 transition-colors duration-[var(--dur-hover)] hover:bg-ink/[0.06] hover:text-fg xl:hidden"
+        className="grid size-10 place-items-center rounded-full bg-surface-4 text-fg transition-colors duration-[var(--dur-hover)] hover:bg-ink/[0.14] xl:hidden"
       >
         <Search className="size-[18px]" />
       </button>
