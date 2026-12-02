@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, BookOpen, Medal, ChevronRight, CircleHelp, Copy, Crosshair, Crown, Headphones, Home, MessagesSquare, ScanSearch, Search, Shield, Trophy, User, UserRound, Users, type LucideIcon, LifeBuoy, Menu as MenuIcon } from "lucide-react";
+import { BarChart3, BookOpen, Medal, ChevronRight, CircleHelp, Copy, Crosshair, Crown, Home, MessagesSquare, Search, Shield, Trophy, User, UserRound, Users, type LucideIcon, LifeBuoy, Menu as MenuIcon } from "lucide-react";
 import { useSyncExternalStore, type ReactNode } from "react";
 import { BrandLogo } from "../brand";
 import { Avatar, Timer, cn } from "@/components/ds";
@@ -31,7 +31,6 @@ export const GROUPS: { title: string; items: SideItem[] }[] = [
       { href: "/matches", label: tr("Матчи"), hint: tr("счёт и расписание"), match: ["/matches"], Icon: Crosshair },
       { href: "/lobbies", label: tr("Лобби"), hint: tr("сыграть без турнира"), match: ["/lobbies", "/lobby"], Icon: Users },
       { href: "/twenty", label: tr("Микс"), hint: tr("игры на банк и рейтинг"), match: ["/twenty"], Icon: Crown },
-      { href: "/analysis", label: tr("Разбор игры"), hint: tr("повторы, как играют про, ИИ-тренер"), match: ["/analysis"], Icon: ScanSearch },
     ],
   },
   {
@@ -42,7 +41,6 @@ export const GROUPS: { title: string; items: SideItem[] }[] = [
       { href: "/teams", label: tr("Команды"), hint: tr("составы и капитаны"), match: ["/teams", "/team", "/join"], Icon: Shield },
       { href: "/find", label: tr("Поиск команды"), hint: tr("найти тиммейтов"), match: ["/find"], Icon: Search },
       { href: "/chat", label: tr("Чат"), hint: tr("общение игроков"), match: ["/chat"], Icon: MessagesSquare },
-      { href: "/teamspeak", label: "TeamSpeak", hint: tr("голосовая связь команд"), match: ["/teamspeak"], Icon: Headphones },
       { href: "/players", label: tr("Игроки"), hint: tr("все игроки сайта"), match: ["/players"], Icon: UserRound },
     ],
   },
