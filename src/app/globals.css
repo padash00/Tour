@@ -126,22 +126,22 @@
  */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --color-bg: #0b1210;
-  --color-bg-2: #0e1613;
-  --color-shell: #0e1613;
-  --color-section: #101916;
-  --color-surface: #131d19;
-  --color-surface-2: #192621;
-  --color-surface-3: #1b2924;
-  --color-elevated: #1b2924;
-  --color-surface-4: #20302a;
+  --color-bg: #080d0b;
+  --color-bg-2: #0c1411;
+  --color-shell: #0c1411;
+  --color-section: #0f1815;
+  --color-surface: #16231e;
+  --color-surface-2: #1d2d27;
+  --color-surface-3: #22342c;
+  --color-elevated: #22342c;
+  --color-surface-4: #2a3f35;
   --color-overlay: #000000b0;
   --color-ink: #ffffff;
 
-  --color-line-subtle: #1c2a25;
-  --color-line: #25362f;
-  --color-line-strong: #35493f;
-  --color-line-hover: #465c50;
+  --color-line-subtle: #26382f;
+  --color-line: #33483d;
+  --color-line-strong: #4d6658;
+  --color-line-hover: #678474;
 
   --color-fg: #edf4ef;
   --color-fg-2: #b5c4ba;
@@ -173,7 +173,7 @@
   --color-bronze: #d98a52;
 
   --shadow-pop: 0 16px 40px -16px #000000c0, 0 0 0 1px var(--color-line-subtle);
-  --shadow-soft: 0 1px 2px #00000040;
+  --shadow-soft: 0 1px 2px #00000066, 0 8px 24px -14px #000000b0;
   --focus-ring: #a6e22e;
 }
 
@@ -808,4 +808,15 @@ svg.lucide {
 }
 html {
   scroll-padding-top: calc(var(--shell-h) + 16px);
+}
+
+/* Тёмная тема: каждый элемент отделён от фона — карточка приподнята тенью и светлой верхней кромкой,
+   поле ввода утоплено, кнопка выступает. */
+:root[data-theme="dark"] .ds-card {
+  box-shadow: inset 0 1px 0 #ffffff0a, 0 12px 32px -20px #000000d0;
+}
+:root[data-theme="dark"] :where(input, select, textarea):where(.rounded-control) {
+  background-color: #0a110e;
+  border-color: var(--color-line-strong);
+  box-shadow: inset 0 1px 2px #00000080;
 }

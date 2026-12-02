@@ -23,8 +23,8 @@ const BASE =
   "disabled:pointer-events-none disabled:opacity-45 aria-disabled:pointer-events-none aria-disabled:opacity-45";
 
 const VARIANT: Record<ButtonVariant, string> = {
-  primary: "bg-accent text-accent-ink hover:bg-accent-strong active:bg-accent-pressed",
-  secondary: "border border-line-strong bg-surface text-fg hover:border-line-hover hover:bg-surface-2",
+  primary: "bg-accent text-accent-ink shadow-[inset_0_1px_0_#ffffff59,0_6px_16px_-8px_var(--color-accent)] hover:bg-accent-strong active:bg-accent-pressed active:shadow-none",
+  secondary: "border border-line-strong bg-surface-3 text-fg shadow-[inset_0_1px_0_#ffffff0f,0_1px_2px_#0000002e] hover:border-line-hover hover:bg-surface-4 active:shadow-none",
   ghost: "text-fg-2 hover:bg-ink/[0.06] hover:text-fg",
   danger: "border border-danger/35 bg-danger-dim text-danger hover:border-danger/60 hover:bg-danger/[0.16]",
   quiet: "text-accent hover:text-accent-strong underline-offset-4 hover:underline",
