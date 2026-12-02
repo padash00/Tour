@@ -273,6 +273,33 @@ export function ConfirmDialog({
   );
 }
 
+type ConfirmAsk = { title: ReactNode; description?: ReactNode; confirmLabel: string; danger?: boolean };
+
+/**
+ * Подтверждение вместо браузерного window.confirm: окно в стиле сайта.
+ * const [ask, confirmNode] = useConfirm(); … if (!(await ask({ title, confirmLabel }))) return; … {confirmNode} в разметке.
+ */
+export function useConfirm() {
+  const [state, setState] = useState<(ConfirmAsk & { resolve: (ok: boolean) => void }) | null>(null);
+  const ask = useCallback((o: ConfirmAsk) => new Promise<boolean>((resolve) => setState({ ...o, resolve })), []);
+  const close = (ok: boolean) => {
+    state?.resolve(ok);
+    setState(null);
+  };
+  const node = (
+    <ConfirmDialog
+      open={!!state}
+      title={state?.title ?? ""}
+      description={state?.description ?? <></>}
+      confirmLabel={state?.confirmLabel ?? ""}
+      danger={state?.danger}
+      onCancel={() => close(false)}
+      onConfirm={() => close(true)}
+    />
+  );
+  return [ask, node] as const;
+}
+
 // ───────────────────────── меню
 
 type MenuCtx = { close: () => void };

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from
 import { deleteChatMessage, sendChatMessage, setChatMuted } from "@/app/actions/chat";
 import { useToast } from "@/components/toast";
 import { Avatar } from "@/components/ui";
-import { cn } from "@/components/ds";
+import { cn, useConfirm } from "@/components/ds";
 import { intlLocale } from "@/lib/i18n/core";
 import { useT } from "@/lib/i18n/client";
 
@@ -84,8 +84,9 @@ export function SiteChat() {
       if (r?.error) toast.error(r.error);
       else setMsgs((l) => l.filter((m) => m.id !== id));
     });
-  const mute = (m: Msg) => {
-    if (!window.confirm(`Запретить ${m.nickname} писать в чат? Его сообщения за последний час будут удалены.`)) return;
+  const [ask, confirmNode] = useConfirm();
+  const mute = async (m: Msg) => {
+    if (!(await ask({ title: `Запретить ${m.nickname} писать в чат?`, description: "Его сообщения за последний час будут удалены.", confirmLabel: "Запретить", danger: true }))) return;
     start(async () => {
       const r = await setChatMuted(m.player_id, true);
       if (r?.error) toast.error(r.error);
@@ -101,6 +102,7 @@ export function SiteChat() {
 
   return (
     <div className="flex h-[70vh] min-h-[420px] flex-col overflow-hidden rounded-surface border border-line-subtle bg-surface">
+      {confirmNode}
       <div
         ref={box}
         onScroll={(e) => {

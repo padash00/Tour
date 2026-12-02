@@ -7,7 +7,7 @@ import { ChevronLeft, Flag, ImagePlus, Send, ShieldBan, X } from "lucide-react";
 import { reportDm, sendDirectImage, sendDirectMessage, setDmBlock } from "@/app/actions/dm";
 import { useToast } from "@/components/toast";
 import { Avatar } from "@/components/ui";
-import { cn } from "@/components/ds";
+import { cn, useConfirm } from "@/components/ds";
 import { refreshViewer } from "@/components/viewer";
 import { isOnline, seenLabel } from "@/lib/online";
 import { intlLocale } from "@/lib/i18n/core";
@@ -180,16 +180,18 @@ export function MessagesApp({ withId }: { withId: string | null }) {
       await loadConvs();
     });
   };
-  const toggleBlock = () =>
+  const [ask, confirmNode] = useConfirm();
+  const toggleBlock = async () => {
+    if (!withId || !peer) return;
+    const block = !blocks.iBlocked;
+    if (block && !(await ask({ title: t("Заблокировать {name}?", { name: peer.nickname }), description: t("Он не сможет вам писать, а вы — ему."), confirmLabel: t("Заблокировать"), danger: true }))) return;
     start(async () => {
-      if (!withId || !peer) return;
-      const block = !blocks.iBlocked;
-      if (block && !window.confirm(t("Заблокировать {name}? Он не сможет вам писать, а вы — ему.", { name: peer.nickname }))) return;
       const r = await setDmBlock(withId, block);
       if (r?.error) toast.error(r.error);
       else toast.success(block ? t("Игрок заблокирован") : t("Блокировка снята"));
       await loadThread(true);
     });
+  };
   const report = (m: Msg) => {
     const reason = window.prompt(t("Почему жалуетесь? (необязательно)")) ?? null;
     if (reason === null) return;
@@ -409,6 +411,7 @@ export function MessagesApp({ withId }: { withId: string | null }) {
 
   return (
     <div className="grid h-[72vh] min-h-[460px] overflow-hidden rounded-surface border border-line-subtle bg-surface md:grid-cols-[320px_minmax(0,1fr)]">
+      {confirmNode}
       {list}
       {thread}
     </div>
