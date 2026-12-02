@@ -740,6 +740,23 @@ html[data-navigating] main > * {
   background: var(--color-bg);
 }
 
+/* Список строк (RowList): каждая строка — своя плитка, отделённая зазором. На странице плитка цвета карточки,
+   внутри раздела-карточки — на тон отличается от него. Вне слоёв — сильнее утилит Tailwind. */
+.row-list > * {
+  border-radius: 14px;
+  background-color: var(--color-surface);
+  box-shadow: inset 0 0 0 1px var(--color-line-subtle);
+  transition: background-color 0.15s, box-shadow 0.15s;
+}
+.ds-card .row-list > * {
+  background-color: var(--color-surface-4);
+  box-shadow: none;
+}
+.row-list > :where(a, button):hover {
+  background-color: color-mix(in srgb, var(--color-ink) 9%, var(--color-surface-4));
+  box-shadow: inset 0 0 0 1px var(--color-line-hover);
+}
+
 /* внутри раздела-карточки (Section, .ds-card) вложенные белые карточки — светло-серые: не «белое на белом».
    Вне слоёв — сильнее утилит Tailwind. */
 .ds-card :where(.bg-surface) {

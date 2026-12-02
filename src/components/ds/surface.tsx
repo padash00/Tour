@@ -89,7 +89,8 @@ export function InteractivePanel({ href, children, className, padded = true }: {
 
 /** Список строк: рамка одна на весь список, строки разделены линией */
 export function RowList({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn("divide-y divide-line-subtle overflow-hidden rounded-surface border border-line-subtle bg-surface", className)}>{children}</div>;
+  // каждая строка — отдельная плитка с зазором (оформление .row-list в globals.css): строки не сливаются в одно полотно
+  return <div className={cn("row-list flex flex-col gap-1.5", className)}>{children}</div>;
 }
 
 /** Строка данных. С href — вся строка ссылка; leading — аватар / логотип / иконка; trailing — статус / действие */
