@@ -9,6 +9,7 @@ import { MODERATION_HELP, captchaSweep, handleFaqCommand, handleTalkCommand, isC
 import { answerQuestion } from "@/lib/tg-faq";
 import { onBuddyCallback, onPollAnswer, onTalkMessage, parseTalkThreads } from "@/lib/tg-buddy";
 import { after } from "next/server";
+import { onGatherAdminCallback, onGatherAdminMessage } from "@/lib/gather-tg";
 import { attachEntries, onGatherCallback, onGatherChannel, onGatherHere, onGatherPrivateCallback, onGatherReceipt, onGatherStart } from "@/lib/gather";
 
 export const dynamic = "force-dynamic";
@@ -112,6 +113,10 @@ export async function POST(req: Request) {
     await onGatherCallback(cfg.token, cbq, cfg.username).catch((e) => console.error("tg gather callback", e));
     return NextResponse.json({ ok: true });
   }
+  if (cbq?.data && /^g[me]:/.test(cbq.data)) {
+    await onGatherAdminCallback(cfg.token, cbq).catch((e) => console.error("tg gather admin callback", e));
+    return NextResponse.json({ ok: true });
+  }
   if (cbq?.data && /^g[lp]:/.test(cbq.data)) {
     await onGatherPrivateCallback(cfg.token, cbq).catch((e) => console.error("tg gather private callback", e));
     return NextResponse.json({ ok: true });
@@ -134,6 +139,10 @@ export async function POST(req: Request) {
   // общий чат игроков — модерация
   const groupMsg = update.message ?? update.edited_message;
   if (update.message && groupMsg && groupMsg.chat.type !== "private" && (await onGatherHere(cfg.token, groupMsg).catch(() => false))) {
+    return NextResponse.json({ ok: true });
+  }
+  // /sbor в чате — то же, что в личке: пульт организатора приходит в личку, команда из чата убирается
+  if (update.message && groupMsg && groupMsg.chat.type !== "private" && /^\/sbor(@\w+)?(\s|$)/i.test(groupMsg.text ?? "") && (await onGatherAdminMessage(cfg.token, groupMsg).catch((e) => (console.error("tg gather admin", e), false)))) {
     return NextResponse.json({ ok: true });
   }
   if (update.callback_query || (groupMsg && groupMsg.chat.type !== "private")) {
@@ -192,6 +201,8 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true });
   }
   if (!msg?.text || msg.chat.type !== "private") return NextResponse.json({ ok: true });
+  // пульт организатора сборов: /sbor и ответ на «Вписать игрока»
+  if (await onGatherAdminMessage(cfg.token, msg).catch((e) => (console.error("tg gather admin", e), false))) return NextResponse.json({ ok: true });
   const chat = msg.chat.id;
   const [cmd, arg] = msg.text.trim().split(/\s+/, 2);
   const reply = (html: string, button?: { text: string; url: string }) => tgSend(cfg.token, chat, html, button);

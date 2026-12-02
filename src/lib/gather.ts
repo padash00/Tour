@@ -153,7 +153,7 @@ async function askLevel(g: Loaded, entryId: number, name: string, username?: str
   });
 }
 
-const placeText = (g: Loaded, entryId: number) => {
+export const placeText = (g: Loaded, entryId: number) => {
   const p = placeOf(g.layout, entryId);
   if (!p) return "";
   if (p.kind === "main") return `уровень ${p.level === "cap" ? "капитан" : p.level}, место ${p.n}`;
@@ -161,7 +161,7 @@ const placeText = (g: Loaded, entryId: number) => {
   return "уровень определит организатор";
 };
 
-async function playerByTg(tgUserId: number) {
+export async function playerByTg(tgUserId: number) {
   const { data } = await db().from("player_profiles").select("player_id").eq("telegram_chat_id", tgUserId).maybeSingle();
   if (!data) return null;
   const { data: p } = await db().from("players").select("*").eq("id", data.player_id).maybeSingle();
@@ -466,4 +466,78 @@ export async function onGatherChannel(chat: { id: number; type: string; title?: 
   ]);
   await dm(fromId, `✅ Канал <b>${tgEscape(chat.title ?? "")}</b> подключён: списки записи на игры бот будет публиковать там.`);
   return true;
+}
+
+/** Игрок платформы по нику (точное совпадение без учёта регистра) */
+export async function playerByNick(nick: string): Promise<Player | "many" | null> {
+  const { data } = await db().from("players").select("*").ilike("nickname", nick.replace(/[%_\\]/g, (c) => `\\${c}`)).limit(3);
+  if (!data?.length) return null;
+  return data.length > 1 ? "many" : (data[0] as Player);
+}
+
+export type NewGather = { title: string; starts_text: string; fee: number; pay_note: string; per_level: number };
+
+/** Создать сбор и сразу опубликовать пост. Общая часть для сайта и для команды /sbor в Telegram */
+export async function createAndPublish(by: Player, v: NewGather): Promise<{ id?: number; error?: string; problem?: string | null }> {
+  const title = v.title.trim().slice(0, 80);
+  if (title.length < 3) return { error: "Введите название, например «Свободная 40-ка, четверг»" };
+  if (!Number.isInteger(v.per_level) || v.per_level < 1 || v.per_level > 16) return { error: "Мест на уровень — от 1 до 16" };
+  if (!Number.isInteger(v.fee) || v.fee < 0 || v.fee > 1_000_000) return { error: "Взнос — целое число тенге" };
+  const { data, error } = await db()
+    .from("gathers")
+    .insert({ title, starts_text: v.starts_text.trim().slice(0, 60), organizer_id: by.id, fee: v.fee, pay_note: v.pay_note.trim().slice(0, 200), per_level: v.per_level })
+    .select("id")
+    .single();
+  if (error || !data) return { error: "Не удалось создать сбор" };
+  await audit(by.id, "gather.create", { type: "gather", id: String(data.id) }, { title });
+  return { id: data.id, problem: await publishGather(data.id) };
+}
+
+export async function setStatus(g: Loaded, status: GatherRow["status"], by: Player) {
+  await db().from("gathers").update({ status, updated_at: new Date().toISOString() }).eq("id", g.row.id);
+  await audit(by.id, "gather.status", { type: "gather", id: String(g.row.id) }, { status });
+  return refreshPost(g.row.id);
+}
+
+/** Правка строки списка: level:<L>, main, reserve, paid, confirmed, remove. false — действие неизвестно */
+export async function applyEntryOp(g: Loaded, entry: Entry, op: string, by: Player): Promise<boolean> {
+  const upd = (patch: { confirmed?: boolean; paid?: boolean; sort_at?: string }) => db().from("gather_entries").update(patch).eq("id", entry.id);
+  if (op.startsWith("level:")) {
+    const level = op.slice(6);
+    if (!isLevel(level)) return false;
+    await setEntryLevel(entry.id, level, by);
+  } else if (op === "main") {
+    // в основу: встаёт первым в своём уровне, последний из основы уходит в резерв
+    const first = g.entries.filter((e) => e.level === entry.level).map((e) => e.sort_at).sort()[0];
+    await upd({ sort_at: new Date(new Date(first ?? Date.now()).getTime() - 1000).toISOString() });
+    await afterChange(g.row.id, g.layout);
+  } else if (op === "reserve") {
+    await upd({ sort_at: new Date().toISOString() });
+    await afterChange(g.row.id, g.layout);
+  } else if (op === "paid") {
+    await upd(entry.paid ? { paid: false } : { paid: true, confirmed: true });
+    await refreshPost(g.row.id);
+  } else if (op === "confirmed") {
+    await upd({ confirmed: !entry.confirmed });
+    await refreshPost(g.row.id);
+  } else if (op === "remove") {
+    await db().from("gather_entries").delete().eq("id", entry.id);
+    await afterChange(g.row.id, g.layout);
+  } else return false;
+  return true;
+}
+
+/** Вписать игрока вручную: по нику платформы, а если такого нет — просто именем */
+export async function addManualEntry(g: Loaded, rawName: string, level: Level, by: Player): Promise<{ error?: string; success?: string }> {
+  if (g.row.status === "closed") return { error: "Сбор завершён" };
+  const name = rawName.trim().slice(0, 40);
+  if (name.length < 2) return { error: "Введите ник" };
+  const found = await playerByNick(name);
+  if (found === "many") return { error: "Таких ников на платформе несколько — уточните" };
+  if (found && g.entries.some((e) => e.player_id === found.id)) return { error: `${found.nickname} уже есть в списке` };
+  const { error } = await db().from("gather_entries").insert({ gather_id: g.row.id, tg_name: name, player_id: found?.id ?? null, level, added_by: by.id });
+  if (error) return { error: "Не удалось добавить" };
+  if (found && (!found.mix_level || isAdmin(by))) await db().from("players").update({ mix_level: level }).eq("id", found.id);
+  await afterChange(g.row.id, g.layout);
+  return { success: found ? `${found.nickname} добавлен` : `${name} добавлен без профиля — привяжите, когда появится на платформе` };
 }

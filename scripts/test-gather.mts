@@ -1,6 +1,7 @@
 // «Сбор»: кто в основе и кто в резерве, подъём из резерва, текст поста.
 // Запуск: npx tsx scripts/test-gather.mts
 import { LEVELS, layoutOf, placeOf, promoted, renderPost, type Entry, type GatherInfo } from "../src/lib/gather-core";
+import { parseManual, parseNewGather } from "../src/lib/gather-parse";
 
 let failed = 0;
 const check = (ok: boolean, what: string) => {
@@ -51,6 +52,18 @@ check(post.includes("Записано: 4 из 10"), "счётчик");
 check(renderPost({ ...info, per_level: 8 }, []).length < 1500 && LEVELS.length === 5, "пустой пост на 40 мест короткий");
 const long = Array.from({ length: 60 }, (_, i) => e(LEVELS[i % 5], `Очень_длинный_ник_игрока_${i}`, { paid: true }));
 check(renderPost({ ...info, per_level: 8 }, long).length < 4096, "полный список с резервом влезает в сообщение Telegram");
+
+// шапка сбора одним сообщением боту
+const g1 = parseNewGather("Свободная 40ка четверг\n19:00\n5000\nКаспи 8 700 000 00 00, в комментарии ник");
+check(g1.title === "Свободная 40ка четверг" && g1.starts_text === "19:00" && g1.fee === 5000 && g1.per_level === 8, "шапка: название, время, взнос, 40 мест");
+check(g1.pay_note.startsWith("Каспи 8 700"), "номер Каспи не принят за взнос");
+const g2 = parseNewGather("Проба\nпо 2");
+check(g2.per_level === 2 && g2.fee === 0 && g2.starts_text === "", "только название и размер");
+const g3 = parseNewGather("Микс\nВзнос: 5 000 тг\nВремя: четверг 19.00\nКаспи Олжас");
+check(g3.fee === 5000 && g3.starts_text === "четверг 19.00" && g3.pay_note === "Каспи Олжас", "порядок строк любой, подписи «Взнос:» и «Время:» понятны");
+check(parseNewGather("Микс\n19.00").fee === 0, "«19.00» — время, а не взнос");
+check(parseManual("Kenesky A")?.level === "A" && parseManual("[кап] Big Boss")?.name === "Big Boss", "вписать: ник и уровень в любом порядке");
+check(parseManual("Вася С")?.level === "C" && parseManual("Вася") === null, "русская «С» — уровень C; без уровня — переспрос");
 
 if (failed) {
   console.error(`\n${failed} проверок не прошло`);

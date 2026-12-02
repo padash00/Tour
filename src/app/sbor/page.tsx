@@ -55,7 +55,7 @@ export default async function GathersPage() {
               <Field label="Взнос, тг">
                 <Input name="fee" type="number" min={0} defaultValue={0} />
               </Field>
-              <Field label="Мест на уровень" hint="8 — это 40 игроков">
+              <Field label="Мест в каждой группе" hint="Групп пять: капитаны, S, A, B, C. По 8 — это 40 игроков">
                 <Input name="per_level" type="number" min={1} max={16} defaultValue={8} />
               </Field>
             </div>
