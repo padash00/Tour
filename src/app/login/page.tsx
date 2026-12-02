@@ -26,6 +26,7 @@ function returnHint(next: string, t: T): string | null {
   if (next.startsWith("/lobby/")) return t("После входа вернём вас в лобби.");
   if (next.startsWith("/matches/")) return t("После входа вернём вас к матчу.");
   if (next.startsWith("/voice/link")) return t("После входа привяжем TeamSpeak к вашему профилю.");
+  if (next.startsWith("/tg/link")) return t("После входа привяжем Telegram к вашему профилю.");
   if (next.startsWith("/team")) return t("После входа откроем вашу команду.");
   return null;
 }

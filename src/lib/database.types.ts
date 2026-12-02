@@ -1759,6 +1759,8 @@ export type Database = {
           id: string
           is_admin: boolean
           is_banned: boolean
+          is_organizer: boolean
+          mix_level: string | null
           lang: string | null
           theme: string | null
           last_login_at: string | null
@@ -1782,6 +1784,8 @@ export type Database = {
           id?: string
           is_admin?: boolean
           is_banned?: boolean
+          is_organizer?: boolean
+          mix_level?: string | null
           lang?: string | null
           theme?: string | null
           last_login_at?: string | null
@@ -1805,6 +1809,8 @@ export type Database = {
           id?: string
           is_admin?: boolean
           is_banned?: boolean
+          is_organizer?: boolean
+          mix_level?: string | null
           lang?: string | null
           theme?: string | null
           last_login_at?: string | null
@@ -2239,6 +2245,117 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      gathers: {
+        Row: {
+          chat_id: number | null
+          created_at: string
+          fee: number
+          id: number
+          message_id: number | null
+          organizer_id: string
+          pay_note: string
+          per_level: number
+          starts_text: string
+          status: string
+          thread_id: number | null
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          chat_id?: number | null
+          created_at?: string
+          fee?: number
+          id?: number
+          message_id?: number | null
+          organizer_id: string
+          pay_note?: string
+          per_level?: number
+          starts_text?: string
+          status?: string
+          thread_id?: number | null
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          chat_id?: number | null
+          created_at?: string
+          fee?: number
+          id?: number
+          message_id?: number | null
+          organizer_id?: string
+          pay_note?: string
+          per_level?: number
+          starts_text?: string
+          status?: string
+          thread_id?: number | null
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      gather_entries: {
+        Row: {
+          added_by: string | null
+          confirmed: boolean
+          created_at: string
+          gather_id: number
+          id: number
+          level: string | null
+          paid: boolean
+          player_id: string | null
+          sort_at: string
+          tg_name: string
+          tg_user_id: number | null
+        }
+        Insert: {
+          added_by?: string | null
+          confirmed?: boolean
+          created_at?: string
+          gather_id: number
+          id?: number
+          level?: string | null
+          paid?: boolean
+          player_id?: string | null
+          sort_at?: string
+          tg_name?: string
+          tg_user_id?: number | null
+        }
+        Update: {
+          added_by?: string | null
+          confirmed?: boolean
+          created_at?: string
+          gather_id?: number
+          id?: number
+          level?: string | null
+          paid?: boolean
+          player_id?: string | null
+          sort_at?: string
+          tg_name?: string
+          tg_user_id?: number | null
+        }
+        Relationships: []
+      }
+      telegram_login_tokens: {
+        Row: {
+          created_at: string
+          tg_user_id: number
+          tg_username: string | null
+          token: string
+        }
+        Insert: {
+          created_at?: string
+          tg_user_id: number
+          tg_username?: string | null
+          token: string
+        }
+        Update: {
+          created_at?: string
+          tg_user_id?: number
+          tg_username?: string | null
+          token?: string
+        }
+        Relationships: []
       }
       telegram_link_tokens: {
         Row: {

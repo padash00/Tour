@@ -9,6 +9,7 @@ import { MODERATION_HELP, captchaSweep, handleFaqCommand, handleTalkCommand, isC
 import { answerQuestion } from "@/lib/tg-faq";
 import { onBuddyCallback, onPollAnswer, onTalkMessage, parseTalkThreads } from "@/lib/tg-buddy";
 import { after } from "next/server";
+import { attachEntries, onGatherCallback, onGatherChannel, onGatherHere, onGatherPrivateCallback, onGatherReceipt, onGatherStart } from "@/lib/gather";
 
 export const dynamic = "force-dynamic";
 
@@ -91,6 +92,9 @@ export async function POST(req: Request) {
   }
   const update = (await req.json().catch(() => ({}))) as Update;
   if (update.my_chat_member) {
+    // канал для списков записи на игры — отдельно от общего чата игроков
+    const mc = update.my_chat_member;
+    if (await onGatherChannel(mc.chat, mc.from.id, mc.new_chat_member.status).catch((e) => (console.error("tg gather channel", e), false))) return NextResponse.json({ ok: true });
     await onMyChatMember(cfg.token, update.my_chat_member).catch((e) => console.error("tg my_chat_member", e));
     return NextResponse.json({ ok: true });
   }
@@ -102,8 +106,17 @@ export async function POST(req: Request) {
     await onJoinRequest(cfg.token, update.chat_join_request).catch((e) => console.error("tg join request", e));
     return NextResponse.json({ ok: true });
   }
-  // личка: подтверждение отключения уведомлений
+  // запись на игры: кнопки под списком (любой чат или канал) и кнопки организатора в личке
   const cbq = update.callback_query;
+  if (cbq?.data?.startsWith("g:")) {
+    await onGatherCallback(cfg.token, cbq, cfg.username).catch((e) => console.error("tg gather callback", e));
+    return NextResponse.json({ ok: true });
+  }
+  if (cbq?.data && /^g[lp]:/.test(cbq.data)) {
+    await onGatherPrivateCallback(cfg.token, cbq).catch((e) => console.error("tg gather private callback", e));
+    return NextResponse.json({ ok: true });
+  }
+  // личка: подтверждение отключения уведомлений
   if (cbq?.data?.startsWith("unlink:") && cbq.message?.chat.type === "private") {
     const chat = cbq.message.chat.id;
     const done = (text: string) => tgCall(cfg.token, "editMessageText", { chat_id: chat, message_id: cbq.message!.message_id, text });
@@ -120,6 +133,9 @@ export async function POST(req: Request) {
   }
   // общий чат игроков — модерация
   const groupMsg = update.message ?? update.edited_message;
+  if (update.message && groupMsg && groupMsg.chat.type !== "private" && (await onGatherHere(cfg.token, groupMsg).catch(() => false))) {
+    return NextResponse.json({ ok: true });
+  }
   if (update.callback_query || (groupMsg && groupMsg.chat.type !== "private")) {
     const group = await telegramGroup();
     // новички, не нажавшие «Я не бот»: напоминание и выпуск (не чаще раза в минуту)
@@ -171,6 +187,10 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true });
   }
   const msg = update.message;
+  // чек об оплате взноса (фото или файл в личке) — организатору сбора
+  if (msg && msg.chat.type === "private" && !msg.text && (await onGatherReceipt(cfg.token, msg).catch((e) => (console.error("tg gather receipt", e), false)))) {
+    return NextResponse.json({ ok: true });
+  }
   if (!msg?.text || msg.chat.type !== "private") return NextResponse.json({ ok: true });
   const chat = msg.chat.id;
   const [cmd, arg] = msg.text.trim().split(/\s+/, 2);
@@ -180,6 +200,9 @@ export async function POST(req: Request) {
     return data as { player_id: string; player: { nickname: string } | null } | null;
   };
 
+  if (cmd === "/start" && arg && (await onGatherStart(cfg.token, msg, arg).catch((e) => (console.error("tg gather start", e), false)))) {
+    return NextResponse.json({ ok: true });
+  }
   if (cmd === "/start" && arg) {
     const { data: tok } = await db().from("telegram_link_tokens").select("player_id, created_at").eq("token", arg).maybeSingle();
     if (!tok || Date.now() - new Date(tok.created_at).getTime() > LINK_TTL_MS) {
@@ -195,7 +218,9 @@ export async function POST(req: Request) {
     if (existing) await db().from("player_profiles").update(patch).eq("player_id", tok.player_id);
     else await db().from("player_profiles").insert({ player_id: tok.player_id, ...patch });
     await db().from("telegram_link_tokens").delete().eq("player_id", tok.player_id);
-    const { data: p } = await db().from("players").select("nickname").eq("id", tok.player_id).maybeSingle();
+    const { data: p } = await db().from("players").select("nickname, mix_level").eq("id", tok.player_id).maybeSingle();
+    // он мог уже записаться на игру кнопкой, не будучи привязанным — его строки получают профиль
+    await attachEntries(chat, { id: tok.player_id, mix_level: p?.mix_level ?? null }).catch((e) => console.error("tg gather attach", e));
     await audit(tok.player_id, "telegram.link", { type: "player", id: tok.player_id }, { username });
     // если игрок уже подал заявку в закрытый чат — принимаем; ошибку «заявки нет» глотаем
     const group = await telegramGroup();
