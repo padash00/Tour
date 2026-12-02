@@ -160,8 +160,8 @@ export function SiteSidebar() {
       {activity && <MyMatchCard activity={activity} more={moreActivity} />}
 
       {GROUPS.map((g) => (
-        <nav key={g.title} className="flex flex-col gap-px" aria-label={t(g.title)}>
-          <div className="px-3 pb-1 text-[11.5px] font-bold uppercase tracking-[0.08em] text-fg-4">{t(g.title)}</div>
+        <nav key={g.title} className="flex flex-col gap-1.5" aria-label={t(g.title)}>
+          <div className="px-4 pb-0.5 text-[11.5px] font-bold uppercase tracking-[0.08em] text-fg-4">{t(g.title)}</div>
           {g.items.map((item) => {
             const active = navActive(section ?? pathname, item);
             return (
@@ -171,17 +171,15 @@ export function SiteSidebar() {
                 aria-current={active ? "page" : undefined}
                 title={t(item.hint)}
                 className={cn(
-                  // одна строка на пункт: всё меню помещается в экран без прокрутки; пояснение — в подсказке и у открытого раздела
-                  "relative flex items-center gap-3 rounded-control px-3 transition-colors duration-[var(--dur-hover)]",
-                  active ? "bg-accent-dim py-2 text-fg" : "py-[9px] text-fg-2 hover:bg-surface-2 hover:text-fg",
+                  // каждый пункт — «таблетка» светлее панели: видно, что это кнопка, ещё до наведения.
+                  // Открытый раздел — зелёная обводка, зелёный текст и точка справа. Пояснение — в подсказке (title)
+                  "flex items-center gap-3 rounded-full px-4 py-2 transition-[background-color,box-shadow,color] duration-[var(--dur-hover)]",
+                  active ? "bg-accent-dim text-accent shadow-[inset_0_0_0_1.5px_var(--color-accent)]" : "bg-surface-4 text-fg hover:bg-ink/[0.14]",
                 )}
               >
-                {active && <span aria-hidden className="absolute inset-y-2 left-0 w-[3px] rounded-full bg-accent" />}
-                <item.Icon className={cn("size-5 shrink-0", active ? "text-accent" : "text-fg-3")} />
-                <span className="min-w-0">
-                  <span className="block truncate text-[15px] font-semibold leading-tight">{t(item.label)}</span>
-                  {active && <span className="mt-0.5 block text-[12px] leading-snug text-fg-3">{t(item.hint)}</span>}
-                </span>
+                <item.Icon className={cn("size-5 shrink-0", active ? "text-accent" : "text-fg-2")} />
+                <span className={cn("min-w-0 flex-1 truncate text-[15px] leading-tight", active ? "font-bold" : "font-semibold")}>{t(item.label)}</span>
+                {active && <span aria-hidden className="size-2 shrink-0 rounded-full bg-accent" />}
               </Link>
             );
           })}
