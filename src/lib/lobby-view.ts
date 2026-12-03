@@ -28,6 +28,7 @@ import type { LobbySettings } from "./lobby-settings";
 import { tierOf, type TierKey } from "./tiers";
 import type { Player } from "./types";
 import { voiceOnline } from "./voice";
+import { isPremium } from "./premium";
 import { twentyBriefs, vetoEdge, type TwentyBrief } from "./twenty";
 import { playerStrength, teamBalance, type Balance, type RoleKey } from "./twenty-core";
 
@@ -42,6 +43,8 @@ export type ViewMember = {
   faceit_level: number | null;
   faceit_elo: number | null;
   slot: Slot;
+  /** действует подписка — значок у ника и подсветка строки */
+  premium: boolean;
   ready: boolean;
   online: boolean;
   /** на сервере TeamSpeak клуба с привязкой к профилю — бот переведёт его в комнату команды */
@@ -362,6 +365,7 @@ export async function buildLobbyView(code: string, viewer: Player | null, opts: 
             faceit_level: m.player.faceit_level,
             faceit_elo: elo,
             slot: m.slot,
+            premium: isPremium(m.player.premium_until),
             ready: m.ready,
             online: isOnline(m),
             voice: inVoice.has(m.player_id),

@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { NextResponse, type NextRequest } from "next/server";
 import { getCurrentPlayer, isAdmin } from "@/lib/auth";
-import { ANALYSIS_BUCKET, canViewCoach, coachFile } from "@/lib/analysis";
+import { ANALYSIS_BUCKET, analysisLockedById, canViewCoach, coachFile } from "@/lib/analysis";
 import { getSetting } from "@/lib/settings";
 import { db } from "@/lib/supabase";
 
@@ -53,6 +53,8 @@ async function auth(ctx: RouteContext<"/api/analysis/coach/[id]/[steamid]/text">
   const me = await getCurrentPlayer();
   const { id, steamid } = await ctx.params;
   if (!UUID.test(id) || !/^\d{17}$/.test(steamid) || !canViewCoach(steamid, me)) return null;
+  // разбор по подписке: без неё ИИ-тренер тоже недоступен (и не тратит запросы)
+  if (await analysisLockedById(id, me)) return null;
   return { id, steamid, path: `coach/${id}-${steamid}.text.json`, admin: isAdmin(me) };
 }
 

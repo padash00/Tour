@@ -16,6 +16,8 @@ export type Viewer = {
   avatar_url: string | null;
   steam_id: string;
   isAdmin: boolean;
+  /** действует подписка */
+  premium: boolean;
 };
 export type { Activity };
 /** profileIncomplete — анкета игрока не заполнена (напоминание под шапкой) */

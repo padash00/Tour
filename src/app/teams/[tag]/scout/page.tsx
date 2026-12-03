@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 import { Container } from "@/components/ds";
-import { getCurrentPlayer } from "@/lib/auth";
+import { getCurrentPlayer, isAdmin } from "@/lib/auth";
 import { getTeamByTag } from "@/lib/data";
 import { canScout, teamScout, type ScoutCount, type ScoutSide } from "@/lib/scout";
 
@@ -144,7 +144,7 @@ export default async function ScoutPage(props: PageProps<"/teams/[tag]/scout">) 
             <ul className="mt-2 space-y-1 text-[14px]">
               {r.games.map((g) => (
                 <li key={g.id}>
-                  <Link href={`/analysis/${g.id}`} className="hover:text-[#d4ff1f]">{g.title}</Link>
+                  {isAdmin(me) ? <Link href={`/analysis/${g.id}`} className="hover:text-[#d4ff1f]">{g.title}</Link> : g.title}
                   <span className="text-white/50"> · {g.won}:{g.lost} · {new Date(g.date).toLocaleDateString("ru-RU")}</span>
                 </li>
               ))}

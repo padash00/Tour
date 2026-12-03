@@ -7,6 +7,7 @@ import { getProfile } from "@/lib/profiles";
 import { touchPresence } from "@/lib/presence";
 import { dmUnreadCount } from "@/lib/dm";
 import { unseenClip } from "@/lib/allstar";
+import { isPremium } from "@/lib/premium";
 
 /**
  * Кто смотрит страницу. Публичные страницы отдаются из кэша CDN одинаковыми для всех,
@@ -24,6 +25,7 @@ export async function GET(req: Request) {
           avatar_url: player.avatar_url,
           steam_id: player.steam_id,
           isAdmin: isAdmin(player),
+          premium: isPremium(player.premium_until),
         },
         unread: await getUnreadCount(player.id),
         // до применения миграции личных сообщений таблицы нет — считаем 0

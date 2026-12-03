@@ -2,6 +2,7 @@ import "server-only";
 import { privateMatchIds } from "./private-tournament";
 import { db } from "./supabase";
 import { isAdmin } from "./admin";
+import { isPremium } from "./premium";
 import type { Player } from "./types";
 
 /*
@@ -91,6 +92,21 @@ export function canViewAnalysis(card: Pick<AnalysisCard, "kind" | "match_id" | "
 
 export function canViewCoach(steamid: string, viewer: Player | null) {
   return isAdmin(viewer) || (!!viewer && viewer.steam_id === steamid);
+}
+
+/**
+ * Подписка (решение владельца 03.12.2026): разбирать можно только свою игру и только с подпиской.
+ * Открыто: админу — всё; подписчику — карты, где он играл. Остальным закрыто, включая повторы чужих матчей и демки про.
+ */
+export async function analysisLocked(card: Pick<AnalysisCard, "players">, viewer: Player | null) {
+  if (isAdmin(viewer)) return false;
+  return !(viewer && isPremium(viewer.premium_until) && card.players.some((p) => p.steamid === viewer.steam_id));
+}
+
+/** То же по номеру разбора — для адресов, которые отдают файлы разбора игрока. Разбора нет — тоже закрыто */
+export async function analysisLockedById(id: string, viewer: Player | null) {
+  const card = await analysisCard(id);
+  return !card || (await analysisLocked(card, viewer));
 }
 
 export async function analysisCard(id: string): Promise<AnalysisCard | null> {

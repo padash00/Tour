@@ -6,7 +6,8 @@ import { ChevronLeft } from "lucide-react";
 import { AnalysisView } from "@/components/analysis/replay";
 import { Container } from "@/components/ds";
 import { getCurrentPlayer } from "@/lib/auth";
-import { canViewAnalysis, canViewCoach, coachPlayers, getAnalysis } from "@/lib/analysis";
+import { analysisLocked, canViewAnalysis, canViewCoach, coachPlayers, getAnalysis } from "@/lib/analysis";
+import { PremiumLock } from "@/components/premium-lock";
 
 export const metadata: Metadata = { title: "Разбор демки", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
@@ -19,13 +20,26 @@ export default async function AnalysisPage(props: PageProps<"/analysis/[id]">) {
   if (!UUID.test(id)) notFound();
   const a = await getAnalysis(id);
   if (!a || !canViewAnalysis(a.card, me) || !(await canViewMatchId(a.card.match_id, me))) notFound();
+  if (await analysisLocked(a.card, me)) {
+    // чужую игру не показываем совсем; свою без подписки — с предложением оформить
+    if (!me || !a.card.players.some((p) => p.steamid === me.steam_id)) notFound();
+    return (
+      <Container width="wide" className="pb-16 pt-6 sm:pt-8">
+        <Link href={`/players/${me.steam_id}?tab=analysis`} className="-ml-1 inline-flex items-center gap-1 text-meta text-fg-3 hover:text-fg">
+          <ChevronLeft className="size-4" aria-hidden />
+          Мои разборы
+        </Link>
+        <PremiumLock />
+      </Container>
+    );
+  }
   // разборы против топов видит сам игрок (свой) и админ (все)
   const coached = (await coachPlayers(id)).filter((sid) => canViewCoach(sid, me));
   return (
     <Container width="wide" className="pb-16 pt-6 sm:pt-8">
-      <Link href="/analysis" className="-ml-1 inline-flex items-center gap-1 text-meta text-fg-3 hover:text-fg">
+      <Link href={me ? `/players/${me.steam_id}?tab=analysis` : "/"} className="-ml-1 inline-flex items-center gap-1 text-meta text-fg-3 hover:text-fg">
         <ChevronLeft className="size-4" aria-hidden />
-        Разбор игры
+        Мои разборы
       </Link>
       {coached.length > 0 && (
         <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-accent/40 bg-accent/[0.06] p-3">

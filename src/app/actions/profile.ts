@@ -6,6 +6,7 @@ import { audit } from "@/lib/audit";
 import { isRateLimited } from "@/lib/data";
 import { fetchFaceitBySteamId } from "@/lib/faceit";
 import { NICK_COOLDOWN_DAYS, checkNick, displayNick, nickCooldownLeft, nickKey } from "@/lib/nick";
+import { PREMIUM_TERMS, extendPremium, isPremium } from "@/lib/premium";
 import { fetchSteamProfile } from "@/lib/steam";
 import { db } from "@/lib/supabase";
 import { markLoginRefreshed } from "@/lib/profile-sync";
@@ -101,6 +102,25 @@ export async function adminSetNickname(_prev: ActionResult, formData: FormData):
   revalidatePath(`/players/${target.steam_id}`);
   revalidatePath(`/admin/players/${id}/profile`);
   return { success: `Ник изменён: ${check.nick}` };
+}
+
+/** Подписка: админ выдаёт или продлевает на срок, days=0 — снимает. Оплаты на сайте пока нет, деньги принимает клуб. */
+export async function adminSetPremium(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
+  const admin = await requireAdmin();
+  const id = String(formData.get("playerId") ?? "");
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return { error: "Игрок не найден" };
+  const days = Number(formData.get("days"));
+  if (days !== 0 && !(PREMIUM_TERMS as readonly number[]).includes(days)) return { error: "Такого срока нет" };
+  const { data: target } = await db().from("players").select("id, steam_id, premium_until").eq("id", id).maybeSingle();
+  if (!target) return { error: "Игрок не найден" };
+  if (days === 0 && !isPremium(target.premium_until)) return { error: "Подписки у игрока нет — снимать нечего" };
+  const until = days === 0 ? null : extendPremium(target.premium_until, days);
+  const { error } = await db().from("players").update({ premium_until: until }).eq("id", id);
+  if (error) return { error: "Не удалось сохранить подписку" };
+  await audit(admin.id, days === 0 ? "premium.revoke" : "premium.grant", { type: "player", id }, { days, from: target.premium_until, to: until });
+  revalidatePath(`/players/${target.steam_id}`);
+  revalidatePath(`/admin/players/${id}/profile`);
+  return { success: until ? `Подписка действует до ${new Date(until).toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Almaty" })}` : "Подписка снята" };
 }
 
 export async function markNotificationsRead(): Promise<ActionResult> {

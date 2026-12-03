@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Container, EmptyState, PageTitle } from "@/components/ds";
 import { getCurrentPlayer, isAdmin } from "@/lib/auth";
+import { redirect } from "next/navigation";
 import { analysesOfPlayer, knowledgeMaps, listAnalyses, type AnalysisCard } from "@/lib/analysis";
 import { formatDateTime } from "@/lib/format";
 
@@ -29,6 +30,8 @@ function Card({ a, href }: { a: AnalysisCard; href: string }) {
 export default async function AnalysisListPage() {
   const me = await getCurrentPlayer();
   const admin = isAdmin(me);
+  // общий раздел закрыт: игрок разбирает только свою игру — во вкладке «Разбор» своего профиля. Список остался админам
+  if (!admin) redirect(me ? `/players/${me.steam_id}?tab=analysis` : "/login?next=/analysis");
   const [all, pro, mine] = await Promise.all([listAnalyses(), knowledgeMaps(), me ? analysesOfPlayer(me.steam_id) : Promise.resolve([] as AnalysisCard[])]);
   const club = all.filter((a) => a.kind === "match" && a.match_id).slice(0, 30);
   const other = admin ? all.filter((a) => !(a.kind === "match" && a.match_id)) : [];

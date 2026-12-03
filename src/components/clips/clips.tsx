@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Link2, Play, X } from "lucide-react";
+import { Link2, Lock, Play, X } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { clipsSeen } from "@/app/actions/clips";
@@ -25,6 +25,31 @@ export function ClipDialog({ clip, onClose, where }: { clip: ClipView | null; on
   const { player } = useViewer();
   const [copied, setCopied] = useState(false);
   if (!clip) return null;
+  // закрытый клип: видео не отдаётся, вместо плеера — что даёт подписка
+  if (clip.locked) {
+    const own = !!player && player.steam_id === clip.steamId;
+    return (
+      <Dialog open onClose={onClose} title={t("Хайлайт по подписке")}>
+        <div className="relative overflow-hidden rounded-surface bg-surface-3">
+          <div className="aspect-video w-full">
+            {clip.thumb && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={clip.thumb} alt="" className="size-full object-cover opacity-40 blur-[3px]" />
+            )}
+          </div>
+          <span className="absolute left-1/2 top-1/2 grid size-12 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-black/60 text-gold">
+            <Lock className="size-5" aria-hidden />
+          </span>
+        </div>
+        <p className="mt-4 text-[15px] font-semibold text-fg">{clip.title || t("Лучший момент")}</p>
+        <p className="mt-1 text-[14px] leading-relaxed text-fg-2">
+          {own
+            ? t("Один хайлайт в неделю открыт всем. Остальные открываются с подпиской F16 — оформить её можно у администратора клуба.")
+            : t("Этот хайлайт откроется, когда игрок оформит подписку F16. Без подписки открыт один хайлайт в неделю.")}
+        </p>
+      </Dialog>
+    );
+  }
   const share = async () => {
     const url = clip.steamId ? `${location.origin}/players/${clip.steamId}?tab=clips&clip=${clip.id}` : location.href;
     try {
@@ -83,13 +108,14 @@ function ClipCard({ clip, onOpen, showPlayer }: { clip: ClipView; onOpen: () => 
       <span className="relative block aspect-video overflow-hidden bg-surface-3">
         {clip.thumb && (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={clip.thumb} alt="" loading="lazy" className="absolute inset-0 size-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" />
+          <img src={clip.thumb} alt="" loading="lazy" className={cn("absolute inset-0 size-full object-cover transition-transform duration-300 group-hover:scale-[1.03]", clip.locked && "opacity-60 blur-[2px]")} />
         )}
         <span className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" aria-hidden />
-        <span className="absolute left-1/2 top-1/2 grid size-11 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-black/55 text-white backdrop-blur-sm transition-colors group-hover:bg-accent group-hover:text-accent-ink">
-          <Play className="size-5 translate-x-px" aria-hidden />
+        <span className={cn("absolute left-1/2 top-1/2 grid size-11 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-black/55 backdrop-blur-sm transition-colors", clip.locked ? "text-gold" : "text-white group-hover:bg-accent group-hover:text-accent-ink")}>
+          {clip.locked ? <Lock className="size-5" aria-hidden /> : <Play className="size-5 translate-x-px" aria-hidden />}
         </span>
-        {(pending || clip.status === "OnDemand") && (
+        {clip.locked && <span className="absolute left-2 top-2 rounded-full bg-black/65 px-2 py-0.5 text-micro font-semibold text-gold">{t("По подписке")}</span>}
+        {!clip.locked && (pending || clip.status === "OnDemand") && (
           <span className="absolute left-2 top-2 rounded-full bg-black/65 px-2 py-0.5 text-micro font-semibold text-white">{pending ? t("Готовится") : t("По нажатию")}</span>
         )}
         {clip.length != null && !pending && <span className="num absolute bottom-2 right-2 rounded bg-black/65 px-1.5 py-0.5 text-micro text-white">{seconds(clip.length)}</span>}
@@ -175,8 +201,8 @@ export function ClipToast() {
               // eslint-disable-next-line @next/next/no-img-element
               <img src={clip.thumb} alt="" className="absolute inset-0 size-full object-cover" />
             )}
-            <span className="absolute left-1/2 top-1/2 grid size-10 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-black/55 text-white group-hover:bg-accent group-hover:text-accent-ink">
-              <Play className="size-5 translate-x-px" aria-hidden />
+            <span className={cn("absolute left-1/2 top-1/2 grid size-10 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-black/55", clip.locked ? "text-gold" : "text-white group-hover:bg-accent group-hover:text-accent-ink")}>
+              {clip.locked ? <Lock className="size-5" aria-hidden /> : <Play className="size-5 translate-x-px" aria-hidden />}
             </span>
           </button>
           <div className="truncate px-4 pt-2 text-meta text-fg-2">{clip.title}</div>
@@ -188,7 +214,7 @@ export function ClipToast() {
                 done();
               }}
             >
-              {t("Смотреть")}
+              {clip.locked ? t("Как открыть") : t("Смотреть")}
             </Button>
             <Button size="sm" variant="ghost" onClick={done}>
               {t("Закрыть")}

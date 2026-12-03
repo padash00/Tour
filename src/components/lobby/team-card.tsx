@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Headphones } from "lucide-react";
+import { Gem, Headphones } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import * as A from "@/app/actions/lobby";
 import type { LobbyView, ViewMember } from "@/lib/lobby-view";
@@ -201,7 +201,9 @@ export function PlayerLine({
       className={cn(
         "relative flex items-center gap-3 transition-[background-color,box-shadow] duration-300",
         big ? "h-[64px] px-4" : "rounded-control bg-ink/[0.03] px-3 py-2",
-        self && big && !(showReady && m.ready) && "bg-accent/[0.05]",
+        self && big && !(showReady && m.ready) && !m.premium && "bg-accent/[0.05]",
+        // подписчик: мягкая золотая полоса слева направо; отметка готовности важнее и перекрывает её
+        m.premium && !(showReady && m.ready) && "bg-gradient-to-r from-gold/[0.16] via-gold/[0.05] to-transparent shadow-[inset_3px_0_0_0_var(--color-gold)]",
         showReady && m.ready && "bg-gradient-to-r from-ok/[0.28] via-ok/[0.16] to-ok/[0.08] shadow-[inset_3px_0_0_0_var(--color-ok)]",
       )}
     >
@@ -213,9 +215,14 @@ export function PlayerLine({
         <div className="flex min-w-0 items-center gap-1.5">
           {host && <span className="text-warn" title={t("Хост")}>{Icon.crown("size-3.5")}</span>}
           {captain && !host && <span className="text-accent" title={t("Капитан")}>★</span>}
-          <Link href={`/players/${m.steam_id}`} className="truncate text-[14px] font-medium text-fg hover:text-accent">
+          <Link href={`/players/${m.steam_id}`} className={cn("truncate text-[14px] font-medium hover:text-accent", m.premium ? "font-semibold text-gold" : "text-fg")}>
             {m.nickname}
           </Link>
+          {m.premium && (
+            <span className="shrink-0 text-gold" title={t("Подписка F16")}>
+              <Gem className="size-3.5" aria-label={t("Подписка F16")} />
+            </span>
+          )}
           {m.voice && (
             <span className="shrink-0 text-ok" title={t("В TeamSpeak — бот переведёт в комнату команды")}>
               <Headphones className="size-3.5" aria-label={t("в голосе")} />

@@ -7,7 +7,7 @@ import { ClipGrid } from "@/components/clips/clips";
 import { getMapImages } from "@/lib/settings";
 import { getT } from "@/lib/i18n/server";
 import { getMatchDemos } from "@/lib/demos";
-import { analysesOfMatch } from "@/lib/analysis";
+import { analysesOfMatch, analysisLockedById } from "@/lib/analysis";
 import { openDispute } from "@/app/actions/dispute";
 import { db } from "@/lib/supabase";
 import type { Dispute } from "@/lib/types";
@@ -84,7 +84,7 @@ export default async function MatchPage(props: PageProps<"/matches/[id]">) {
 
   const serverNow = serverTime();
   const mapImages = await getMapImages();
-  const [player, stageRounds, rosters, statRows, demoInfo, analyses] = await Promise.all([
+  const [player, stageRounds, rosters, statRows, demoInfo, allAnalyses] = await Promise.all([
     getCurrentPlayer(),
     // для подписи стадии нужны только раунды сетки, а не все матчи турнира
     ["group", "swiss", "grand_final", "third_place"].includes(m.bracket) ? Promise.resolve([]) : getStageRounds(m.tournament_id),
@@ -96,6 +96,8 @@ export default async function MatchPage(props: PageProps<"/matches/[id]">) {
     // разбор карт (2D-повтор) — появляется сам после каждой карты
     m.status === "finished" || m.status === "live" ? analysesOfMatch(m.id) : Promise.resolve([]),
   ]);
+  // ссылку «Разбор карты» видит только тот, кому разбор откроется: админ или участник карты с подпиской
+  const analyses = player ? (await Promise.all(allAnalyses.map(async (a) => ((await analysisLockedById(a.id, player)) ? null : a)))).filter((a) => a !== null) : [];
   const matchClips = await clipsOfGame({ matchId: m.id }).catch(() => []);
 
   const roundMaps = ["live", "finished"].includes(m.status)

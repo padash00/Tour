@@ -1,5 +1,5 @@
 // Разбор уведомлений и списка клипов Allstar (чистые функции). npx tsx scripts/test-allstar.mts
-import { clipFromPayload, demoFileInfo, errorFromPayload, isShowable, playerSrc } from "../src/lib/allstar-core";
+import { clipFromPayload, clipWeek, demoFileInfo, errorFromPayload, freeClipIds, isShowable, playerSrc } from "../src/lib/allstar-core";
 
 let failed = 0;
 const ok = (name: string, cond: unknown) => {
@@ -56,6 +56,25 @@ const src = new URL(playerSrc(listed.clipUrl, "76561199550199666", "userProfile"
 ok("адрес плеера: свои параметры добавлены, чужие целы", src.searchParams.get("UID") === "76561199550199666" && src.searchParams.get("location") === "userProfile" && src.searchParams.get("useCase") === "BP" && src.searchParams.get("autoplay") === "true");
 ok("гостю UID не ставится", !new URL(playerSrc(listed.clipUrl, null, "matchResults")).searchParams.has("UID"));
 ok("что показываем", isShowable("Processed") && isShowable("Submitted") && isShowable("OnDemand") && !isShowable("Error") && !isShowable("Pruned"));
+
+// подписка: без неё открыт первый показываемый клип недели (неделя с понедельника по времени Астаны)
+{
+  // 30.11.2026 — понедельник. Воскресенье 23:30 Астаны (18:30 UTC) — ещё прошлая неделя, понедельник 00:30 — уже новая
+  ok("неделя: воскресенье вечером и понедельник ночью — разные недели", clipWeek("2026-11-29T18:30:00Z") + 1 === clipWeek("2026-11-29T19:30:00Z"));
+  ok("неделя: понедельник и воскресенье одной недели совпадают", clipWeek("2026-11-30T05:00:00Z") === clipWeek("2026-12-06T18:00:00Z"));
+  const free = freeClipIds([
+    { id: "err", player_id: "a", status: "Error", created_at: "2026-11-30T10:00:00Z" },
+    { id: "a1", player_id: "a", status: "Processed", created_at: "2026-12-01T10:00:00Z" },
+    { id: "a2", player_id: "a", status: "Processed", created_at: "2026-12-03T10:00:00Z" },
+    { id: "a3", player_id: "a", status: "Submitted", created_at: "2026-12-08T10:00:00Z" },
+    { id: "b1", player_id: "b", status: "Processed", created_at: "2026-12-03T11:00:00Z" },
+    { id: "n1", player_id: null, status: "Processed", created_at: "2026-12-03T11:00:00Z" },
+  ]);
+  ok("бесплатный клип: первый за неделю у каждого игрока, ошибочный не считается", free.has("a1") && free.has("b1") && !free.has("err"));
+  ok("бесплатный клип: второй за ту же неделю закрыт", !free.has("a2"));
+  ok("бесплатный клип: на следующей неделе снова один", free.has("a3"));
+  ok("бесплатный клип: клип без игрока в счёт не идёт", !free.has("n1") && free.size === 3);
+}
 
 if (failed) {
   console.log(`\nНе прошло: ${failed}`);

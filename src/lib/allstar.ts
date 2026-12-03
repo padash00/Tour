@@ -1,6 +1,7 @@
 import "server-only";
 import { notify } from "./audit";
-import { clipFromPayload, demoFileInfo, errorFromPayload, isShowable, type ClipPatch } from "./allstar-core";
+import { clipFromPayload, clipWeek, demoFileInfo, errorFromPayload, freeClipIds, isShowable, type ClipPatch } from "./allstar-core";
+import { isPremium } from "./premium";
 import { demoDownloadUrl, demoFileName, type AgentDemoFile } from "./demos";
 import { siteOrigin } from "./origin";
 import { getSetting } from "./settings";
@@ -202,6 +203,8 @@ export type ClipView = {
   /** страница игры, из которой клип */
   gameHref: string | null;
   map: string | null;
+  /** закрыт: у владельца нет подписки и это не его бесплатный клип недели. Адрес видео тогда не отдаётся */
+  locked: boolean;
 };
 
 type Row = {
@@ -222,8 +225,19 @@ const COLUMNS = "id, title, clip_url, thumb_url, status, length_s, steam_id, pla
 
 async function toViews(rows: Row[]): Promise<ClipView[]> {
   const ids = [...new Set(rows.map((r) => r.player_id).filter((x): x is string => !!x))];
-  const { data: players } = ids.length ? await db().from("players").select("id, nickname, avatar_url").in("id", ids) : { data: [] };
+  const { data: players } = ids.length ? await db().from("players").select("id, nickname, avatar_url, premium_until").in("id", ids) : { data: [] };
   const byId = new Map((players ?? []).map((p) => [p.id, p]));
+  // игроки без подписки: открыт только первый клип недели, поэтому смотрим все их клипы с начала самой ранней недели
+  const noSub = ids.filter((id) => !isPremium(byId.get(id)?.premium_until));
+  const shown = rows.filter((r) => r.player_id && noSub.includes(r.player_id));
+  let free = new Set<string>();
+  if (shown.length) {
+    const firstWeek = Math.min(...shown.map((r) => clipWeek(r.created_at)));
+    const since = new Date(firstWeek * 7 * 86_400_000 + 4 * 86_400_000 - 5 * 3_600_000).toISOString();
+    const { data: all } = await db().from("allstar_clips").select("id, player_id, status, created_at").in("player_id", noSub).gte("created_at", since).limit(5000);
+    free = freeClipIds(all ?? []);
+  }
+  const isLocked = (r: Row) => !!r.player_id && noSub.includes(r.player_id) && !free.has(r.id);
   return rows
     .filter((r) => isShowable(r.status))
     .map((r) => {
@@ -232,7 +246,7 @@ async function toViews(rows: Row[]): Promise<ClipView[]> {
       return {
         id: r.id,
         title: r.title,
-        url: r.clip_url,
+        url: isLocked(r) ? "" : r.clip_url,
         thumb: r.thumb_url,
         status: r.status,
         length: r.length_s == null ? null : Number(r.length_s),
@@ -242,6 +256,7 @@ async function toViews(rows: Row[]): Promise<ClipView[]> {
         createdAt: r.created_at,
         gameHref: r.lobby_game_id ? `/lobbies/games/${r.lobby_game_id}` : r.match_id ? `/matches/${r.match_id}` : null,
         map: extra.find((e) => e.key === "Map")?.value ?? null,
+        locked: isLocked(r),
       };
     });
 }

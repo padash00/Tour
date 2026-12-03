@@ -101,3 +101,21 @@ export function playerSrc(clipUrl: string, viewerSteamId: string | null, locatio
 
 /** Можно ли показывать клип: готов, рендерится или ждёт нажатия игрока. Ошибочные и удалённые — нет */
 export const isShowable = (status: string) => status === "Processed" || status === "Submitted" || status === "Queued" || status === "OnDemand";
+
+/** Номер недели клипа: с понедельника по времени Астаны (UTC+5) */
+export const clipWeek = (createdAt: string) => Math.floor((new Date(createdAt).getTime() + 5 * 3_600_000 - 4 * 86_400_000) / (7 * 86_400_000));
+
+/**
+ * Бесплатные клипы игроков без подписки: первый показываемый клип каждой недели.
+ * Остальные открываются только подписчику. На входе — все клипы этих игроков за нужные недели.
+ */
+export function freeClipIds(rows: { id: string; player_id: string | null; status: string; created_at: string }[]) {
+  const first = new Map<string, { id: string; at: string }>();
+  for (const r of rows) {
+    if (!r.player_id || !isShowable(r.status)) continue;
+    const key = `${r.player_id}:${clipWeek(r.created_at)}`;
+    const cur = first.get(key);
+    if (!cur || r.created_at < cur.at || (r.created_at === cur.at && r.id < cur.id)) first.set(key, { id: r.id, at: r.created_at });
+  }
+  return new Set([...first.values()].map((v) => v.id));
+}
