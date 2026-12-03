@@ -31,7 +31,7 @@ export default async function AdminPremiumPage(props: PageProps<"/admin/premium"
     <div className="space-y-6">
       <AdminHeader
         title="Подписки"
-        description={`Сейчас с подпиской: ${(active ?? []).length}. Найдите игрока по нику и выдайте срок — оплату принимает клуб, сайт её пока не проводит.`}
+        description={`Сейчас с подпиской: ${(active ?? []).length}. Найдите игрока по нику и выдайте срок: пробные 3 дня, готовый или свой в днях. Продление прибавляется к действующему сроку. Оплату принимает клуб, сайт её пока не проводит.`}
         actions={
           <form className="w-full sm:w-80" role="search">
             <input name="q" defaultValue={q} placeholder="Ник или SteamID" aria-label="Поиск игрока" className="field !h-11 text-[15px]" />

@@ -19,10 +19,11 @@ import { getCurrentPlayer } from "@/lib/auth";
 import { MyGame } from "@/components/me/my-game";
 import { MyAnalyses } from "@/components/me/my-analyses";
 import { PremiumCard } from "@/components/premium-card";
+import { PremiumTab } from "@/components/premium-tab";
 import { ClipGrid } from "@/components/clips/clips";
 import { EmptyState, Section, cn } from "@/components/ds";
 
-type Tab = "overview" | "mix" | "lobby" | "clips" | "me" | "analysis";
+type Tab = "overview" | "mix" | "lobby" | "clips" | "me" | "analysis" | "premium";
 
 // страница одинакова для всех — отдаётся из кэша CDN, обновляется раз в 30 с и сразу после изменений
 export const dynamic = "force-dynamic";
@@ -52,7 +53,7 @@ export default async function PlayerPage(props: PageProps<"/players/[steamId]">)
   // «Моя игра» — только в собственном профиле
   const me = await getCurrentPlayer();
   const own = me?.id === player.id ? me : null;
-  const tab: Tab = sp.tab === "clips" || sp.tab === "mix" || sp.tab === "lobby" ? sp.tab : sp.tab === "me" && own ? "me" : sp.tab === "analysis" && own ? "analysis" : "overview";
+  const tab: Tab = sp.tab === "clips" || sp.tab === "mix" || sp.tab === "lobby" ? sp.tab : sp.tab === "me" && own ? "me" : sp.tab === "analysis" && own ? "analysis" : sp.tab === "premium" && own ? "premium" : "overview";
   const openClip = typeof sp.clip === "string" ? sp.clip : null;
   const clips = await clipsOfPlayer(player.id);
   const [membership, rows, history, rosters, awards, progress] = await Promise.all([
@@ -81,7 +82,7 @@ export default async function PlayerPage(props: PageProps<"/players/[steamId]">)
   const href = (key: Tab) => (key === "overview" ? `/players/${player.steam_id}` : `/players/${player.steam_id}?tab=${key}`);
   const tabList: [Tab, string, number | null][] = [
     ["overview", t("Обзор"), null],
-    ...(own ? ([["me", t("Моя игра"), null], ["analysis", t("Разбор"), null]] as [Tab, string, number | null][]) : []),
+    ...(own ? ([["me", t("Моя игра"), null], ["analysis", t("Разбор"), null], ["premium", t("Подписка"), null]] as [Tab, string, number | null][]) : []),
     ["mix", t("Микс"), null],
     ["lobby", t("Лобби"), null],
     ["clips", t("Хайлайты"), clips.length],
@@ -124,7 +125,7 @@ export default async function PlayerPage(props: PageProps<"/players/[steamId]">)
       }
       top={
         <>
-          {own && <PremiumCard until={own.premium_until} />}
+          {own && <PremiumCard until={own.premium_until} href={href("premium")} />}
           {clips.length > 0 && (
             <Section
               title={t("Хайлайты")}
@@ -147,6 +148,8 @@ export default async function PlayerPage(props: PageProps<"/players/[steamId]">)
           <MyGame player={own} />
         ) : tab === "analysis" && own ? (
           <MyAnalyses player={own} />
+        ) : tab === "premium" && own ? (
+          <PremiumTab until={own.premium_until} />
         ) : tab === "clips" ? (
           <Section title={t("Хайлайты")}>{clips.length ? <ClipGrid clips={clips} where="userProfile" openId={openClip} /> : noClips}</Section>
         ) : tab === "mix" ? (

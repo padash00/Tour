@@ -1,9 +1,10 @@
+import Link from "next/link";
 import { Gem } from "lucide-react";
 import { getT } from "@/lib/i18n/server";
 import { isPremium } from "@/lib/premium";
 
 /** Плашка подписки в собственном профиле: действует ли она и что даёт. Оплаты на сайте пока нет. */
-export async function PremiumCard({ until }: { until: string | null }) {
+export async function PremiumCard({ until, href }: { until: string | null; href: string }) {
   const t = await getT();
   const on = isPremium(until);
   return (
@@ -23,6 +24,9 @@ export async function PremiumCard({ until }: { until: string | null }) {
             : t("Все ваши хайлайты, разбор каждой вашей игры с 2D-повтором и значок в лобби. Оформить можно у администратора клуба.")}
         </p>
       </div>
+      <Link href={href} scroll={false} className="inline-flex h-10 shrink-0 items-center rounded-control bg-gold/[0.18] px-4 text-[14px] font-semibold text-gold hover:bg-gold/[0.28]">
+        {on ? t("Что открыто") : t("Как оформить")}
+      </Link>
     </div>
   );
 }

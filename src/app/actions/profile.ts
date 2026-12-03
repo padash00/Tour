@@ -6,7 +6,7 @@ import { audit } from "@/lib/audit";
 import { isRateLimited } from "@/lib/data";
 import { fetchFaceitBySteamId } from "@/lib/faceit";
 import { NICK_COOLDOWN_DAYS, checkNick, displayNick, nickCooldownLeft, nickKey } from "@/lib/nick";
-import { PREMIUM_TERMS, extendPremium, isPremium } from "@/lib/premium";
+import { PREMIUM_MAX_DAYS, extendPremium, isPremium } from "@/lib/premium";
 import { fetchSteamProfile } from "@/lib/steam";
 import { db } from "@/lib/supabase";
 import { markLoginRefreshed } from "@/lib/profile-sync";
@@ -109,8 +109,10 @@ export async function adminSetPremium(_prev: ActionResult, formData: FormData): 
   const admin = await requireAdmin();
   const id = String(formData.get("playerId") ?? "");
   if (!/^[0-9a-f-]{36}$/i.test(id)) return { error: "Игрок не найден" };
-  const days = Number(formData.get("days"));
-  if (days !== 0 && !(PREMIUM_TERMS as readonly number[]).includes(days)) return { error: "Такого срока нет" };
+  // срок: готовая кнопка, свой в поле «дней» или 0 — снять
+  const raw = String(formData.get("days") ?? "");
+  const days = Number(raw === "custom" ? formData.get("custom") : raw);
+  if (!Number.isInteger(days) || days < 0 || days > PREMIUM_MAX_DAYS || (raw === "custom" && days === 0)) return { error: `Укажите срок от 1 до ${PREMIUM_MAX_DAYS} дней` };
   const { data: target } = await db().from("players").select("id, steam_id, premium_until").eq("id", id).maybeSingle();
   if (!target) return { error: "Игрок не найден" };
   if (days === 0 && !isPremium(target.premium_until)) return { error: "Подписки у игрока нет — снимать нечего" };
