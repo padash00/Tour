@@ -80,18 +80,18 @@ function Inner({ icon, iconRight, loading, done, children }: Pick<Common, "icon"
 }
 
 /** Кнопка: с href — ссылка (next/link), без — <button type="button" | "submit"> */
-export function Button(props: Common & ({ href: string; external?: boolean } | (Omit<ComponentProps<"button">, "children"> & { href?: undefined }))) {
+export function Button(props: Common & ({ href: string; external?: boolean; scroll?: boolean } | (Omit<ComponentProps<"button">, "children"> & { href?: undefined }))) {
   const { variant = "primary", size = "md", icon, iconRight, loading, done, block, className, children } = props;
   const cls = buttonClass(variant, size, cn(block && "w-full", className));
   const inner = <Inner icon={icon} iconRight={iconRight} loading={loading} done={done}>{children}</Inner>;
   if (props.href !== undefined) {
-    const { href, external } = props as { href: string; external?: boolean };
+    const { href, external, scroll } = props as { href: string; external?: boolean; scroll?: boolean };
     return external ? (
       <a href={href} target="_blank" rel="noreferrer" className={cls}>
         {inner}
       </a>
     ) : (
-      <Link href={href} className={cls}>
+      <Link href={href} scroll={scroll} className={cls}>
         {inner}
       </Link>
     );

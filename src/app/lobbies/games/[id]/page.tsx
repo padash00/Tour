@@ -477,11 +477,11 @@ export default async function LobbyGamePage(props: PageProps<"/lobbies/games/[id
 
       {/* карты серии: нажатие — цифры только за эту карту */}
       <div className="flex flex-wrap items-center gap-2">
-        <Button href={href({ map: null })} variant={onlyMap ? "secondary" : "primary"} size="sm">{t("Весь матч")}</Button>
+        <Button href={href({ map: null })} scroll={false} variant={onlyMap ? "secondary" : "primary"} size="sm">{t("Весь матч")}</Button>
         {/* карта, до которой серия не дошла (2:0 в BO3), в сыгранном матче не показывается: статистики по ней нет */}
         {game.maps.map((map, i) =>
           map.status === "pending" && game.status !== "live" && game.status !== "waiting" && game.status !== "veto" ? null : (
-            <Button key={i} href={href({ map: i + 1 })} variant={onlyMap === i + 1 ? "primary" : "secondary"} size="sm">
+            <Button key={i} href={href({ map: i + 1 })} scroll={false} variant={onlyMap === i + 1 ? "primary" : "secondary"} size="sm">
               {mapLabel(map.map)}{map.status !== "pending" ? ` ${map.team1_score}:${map.team2_score}` : ""}
             </Button>
           ),
@@ -590,12 +590,12 @@ export default async function LobbyGamePage(props: PageProps<"/lobbies/games/[id
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap gap-2">
               {VIEWS.map((v) => (
-                <Button key={v} href={href({ view: v === "general" ? null : v })} variant={view === v ? "primary" : "ghost"} size="sm">{VIEW_LABEL[v]}</Button>
+                <Button key={v} href={href({ view: v === "general" ? null : v })} scroll={false} variant={view === v ? "primary" : "ghost"} size="sm">{VIEW_LABEL[v]}</Button>
               ))}
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button href={href({ sort: null })} variant={flat ? "ghost" : "secondary"} size="sm">{t("По командам")}</Button>
-              <Button href={href({ sort: "players" })} variant={flat ? "secondary" : "ghost"} size="sm">{t("По игрокам")}</Button>
+              <Button href={href({ sort: null })} scroll={false} variant={flat ? "ghost" : "secondary"} size="sm">{t("По командам")}</Button>
+              <Button href={href({ sort: "players" })} scroll={false} variant={flat ? "secondary" : "ghost"} size="sm">{t("По игрокам")}</Button>
             </div>
           </div>
 
