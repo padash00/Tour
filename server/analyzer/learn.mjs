@@ -25,24 +25,32 @@ if (!existsSync(INDEX)) {
   process.exit(1);
 }
 const index = JSON.parse(readFileSync(INDEX, "utf8"));
-const byMap = new Map();
+// карты разбираем по одной: все про-демки сразу в память не помещаются (сотня разборов — больше 4 ГБ)
+const idsByMap = new Map();
 for (const [id, meta] of Object.entries(index)) {
-  if (meta.kind !== "pro") continue;
-  const file = path.join(CACHE, `${id}.json.gz`);
-  if (!existsSync(file)) continue;
-  const a = JSON.parse(zlib.gunzipSync(readFileSync(file)).toString());
-  if ((a.v ?? 1) < 3) {
-    console.log(`пропуск ${meta.title}: старый разбор (без мест у гранат) — перезапустите upload.mjs`);
-    continue;
+  if (meta.kind !== "pro" || !meta.map || !existsSync(path.join(CACHE, `${id}.json.gz`))) continue;
+  if (!idsByMap.has(meta.map)) idsByMap.set(meta.map, []);
+  idsByMap.get(meta.map).push(id);
+}
+function loadMap(ids) {
+  const list = [];
+  for (const id of ids) {
+    const a = JSON.parse(zlib.gunzipSync(readFileSync(path.join(CACHE, `${id}.json.gz`))).toString());
+    if ((a.v ?? 1) < 3) {
+      console.log(`пропуск ${index[id].title}: старый разбор (без мест у гранат) — перезапустите upload.mjs`);
+      continue;
+    }
+    list.push({ id, a });
   }
-  if (!byMap.has(a.map)) byMap.set(a.map, []);
-  byMap.get(a.map).push({ id, a });
+  return list;
 }
 
 const median = (xs) => { const s = [...xs].sort((p, q) => p - q); return s.length ? s[Math.floor(s.length / 2)] : null; };
 const d2 = (ax, ay, bx, by) => (ax - bx) ** 2 + (ay - by) ** 2;
 
-for (const [map, list] of byMap) {
+for (const [map, ids] of idsByMap) {
+  const list = loadMap(ids);
+  if (!list.length) continue;
   // раунды за каждую сторону — знаменатель для «как часто»
   const roundsBySide = { T: 0, CT: 0 };
   const throws = [];
