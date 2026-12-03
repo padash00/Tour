@@ -62,14 +62,22 @@ export function createDemos({ dir, port, token, rateMbit, idleRateMbit, isLive, 
       },
     });
 
+  // ссылка подписана и живёт несколько часов, поэтому файл можно отдавать и чужим сайтам: сервис клипов
+  // сначала проверяет файл запросом HEAD (в том числе из браузера), и только потом качает
+  const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, HEAD, OPTIONS", "Access-Control-Allow-Headers": "Range", "Access-Control-Expose-Headers": "Content-Length, Content-Range, Accept-Ranges" };
   const send = (res, status, text, headers = {}) => {
-    res.writeHead(status, { "Content-Type": "text/plain; charset=utf-8", ...headers });
+    res.writeHead(status, { "Content-Type": "text/plain; charset=utf-8", ...CORS, ...headers });
     res.end(text);
   };
 
   function handle(req, res) {
     const url = new URL(req.url ?? "/", "http://agent");
-    if (req.method !== "GET" || url.pathname !== "/demo") return send(res, 404, "F16 Arena: не найдено");
+    if (req.method === "OPTIONS" && url.pathname === "/demo") {
+      res.writeHead(204, { ...CORS, "Access-Control-Max-Age": "600" });
+      return res.end();
+    }
+    const head = req.method === "HEAD";
+    if ((req.method !== "GET" && !head) || url.pathname !== "/demo") return send(res, 404, "F16 Arena: не найдено");
     const file = url.searchParams.get("f") ?? "";
     const exp = url.searchParams.get("e") ?? "";
     const name = url.searchParams.get("n") ?? "";
@@ -87,7 +95,7 @@ export function createDemos({ dir, port, token, rateMbit, idleRateMbit, isLive, 
     } catch {
       return send(res, 404, "Демо удалено с сервера");
     }
-    if (active >= MAX_ACTIVE) return send(res, 503, "Сервер сейчас отдаёт другие демо — попробуйте через пару минут", { "Retry-After": "120" });
+    if (!head && active >= MAX_ACTIVE) return send(res, 503, "Сервер сейчас отдаёт другие демо — попробуйте через пару минут", { "Retry-After": "120" });
 
     // докачка: Range: bytes=start-[end]
     let start = 0;
@@ -110,7 +118,10 @@ export function createDemos({ dir, port, token, rateMbit, idleRateMbit, isLive, 
       "Content-Disposition": `attachment; filename="${safeName}"`,
       "Cache-Control": "private, no-store",
       ...(range ? { "Content-Range": `bytes ${start}-${end}/${st.size}` } : {}),
+      ...CORS,
     });
+    // HEAD — только заголовки: файл не читаем и место в очереди загрузок не занимаем
+    if (head) return res.end();
     active++;
     const ip = req.socket.remoteAddress ?? "?";
     if (start === 0) log(`демо: ${file} → ${ip} (${Math.round(st.size / 1e6)} МБ)`);
