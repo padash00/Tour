@@ -1,8 +1,10 @@
 import Link from "next/link";
-import { ArrowRight, Brush, FileText, Gamepad2, IdCard, Pencil, RefreshCw, Trophy, Users } from "lucide-react";
+import { ArrowRight, Brush, FileText, Gamepad2, IdCard, RefreshCw, Trophy, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import { LiveRefresh } from "@/components/live-refresh";
-import { refreshProfile } from "@/app/actions/profile";
+import { refreshProfile, setNickname } from "@/app/actions/profile";
+import { NickButton } from "@/components/profile/nick-button";
+import { NICK_COOLDOWN_DAYS, nickCooldownLeft } from "@/lib/nick";
 import { MarkAllReadButton } from "@/components/notifications/actions";
 import { refreshIfStale } from "@/lib/profile-sync";
 import { getActiveMembership, getSoloTeam, getTeamMembers, getTeamRegistrations, getUnreadCount, isActiveRegistration, listPublicTournaments, type TeamRegistration } from "@/lib/data";
@@ -65,6 +67,7 @@ const ACTIVITY_COPY: Record<Activity["kind"], { eyebrow: string; text: string; c
 /** «Моя игра» — вкладка в собственном профиле игрока: что делать сейчас, заявки, команда, матчи, уведомления */
 export async function MyGame({ player }: { player: Player }) {
   const t = await getT();
+  const nickLeft = nickCooldownLeft(player.nickname_changed_at);
   refreshIfStale(player); // профиль Steam/FACEIT обновится после ответа, если старше 6 ч
   const membership = await getActiveMembership(player.id);
   const [members, teamRegs, solo, notificationsRes, ownMatches, activity, tournaments] = await Promise.all([
@@ -221,9 +224,19 @@ export async function MyGame({ player }: { player: Player }) {
                 {t("Скачать заявку")}{printable.length > 1 ? ` · ${r.tournament.name}` : ""}
               </Button>
             ))}
-            <Button href="/me/profile#nick" variant="secondary" size="sm" icon={<Pencil />}>
-              {t("Сменить ник")}
-            </Button>
+            <NickButton
+              action={setNickname}
+              current={player.nickname}
+              disabled={nickLeft ? t("Следующая смена ника — через {left} дн.", { left: nickLeft }) : undefined}
+              labels={{
+                button: t("Сменить ник"),
+                title: t("Ник на сайте"),
+                text: t("Под этим ником вас видят в профиле, рейтинге, лобби и матчах. Он не зависит от Steam и FACEIT. Менять можно раз в {n} дней.", { n: NICK_COOLDOWN_DAYS }),
+                field: t("Ник на сайте"),
+                save: t("Сохранить ник"),
+                saving: t("Сохраняем…"),
+              }}
+            />
             <Button href="/me/profile" variant="secondary" size="sm" icon={<IdCard />}>
               {t("Анкета игрока")}
             </Button>

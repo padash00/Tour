@@ -2,9 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { deleteOwnProfile, saveProfile } from "@/app/actions/player-profile";
-import { setNickname } from "@/app/actions/profile";
-import { NickForm } from "@/components/profile/nick-form";
-import { NICK_COOLDOWN_DAYS, nickCooldownLeft } from "@/lib/nick";
 import { requirePlayer } from "@/lib/auth";
 import { PRIVACY_VERSION, isProfileComplete, missingProfileFields } from "@/lib/profile";
 import { getOrganizationSuggestions, getProfile, isProfileRequired, profileLock } from "@/lib/profiles";
@@ -28,7 +25,6 @@ export default async function ProfilePage(props: PageProps<"/me/profile">) {
   const [profile, suggestions, lock, required] = await Promise.all([getProfile(player.id), getOrganizationSuggestions(), profileLock(player.id), isProfileRequired()]);
   const complete = isProfileComplete(profile);
   const missing = profile ? missingProfileFields(profile) : [];
-  const nickLeft = nickCooldownLeft(player.nickname_changed_at);
   const hasData = !!profile && !!(profile.last_name || profile.birth_date || profile.phone);
 
   return (
@@ -61,20 +57,6 @@ export default async function ProfilePage(props: PageProps<"/me/profile">) {
               {t("Пропустить")}
             </Link>
           </Callout>
-        )}
-        {!welcome && (
-          <div id="nick" className="scroll-mt-24 rounded-surface border border-line-subtle bg-surface p-5 sm:p-7">
-            <div className="text-[17px] font-bold text-fg">{t("Ник на сайте")}</div>
-            <p className="mb-4 mt-1 text-meta leading-relaxed text-fg-3">
-              {t("Под этим ником вас видят в профиле, рейтинге, лобби и матчах. Он не зависит от Steam и FACEIT. Менять можно раз в {n} дней.", { n: NICK_COOLDOWN_DAYS })}
-            </p>
-            <NickForm
-              action={setNickname}
-              current={player.nickname}
-              disabled={nickLeft ? t("Следующая смена ника — через {left} дн.", { left: nickLeft }) : undefined}
-              labels={{ field: t("Ник на сайте"), save: t("Сохранить ник"), saving: t("Сохраняем…") }}
-            />
-          </div>
         )}
         <Panel className="p-5 sm:p-7">
           <ProfileForm
