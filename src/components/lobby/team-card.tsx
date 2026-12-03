@@ -207,7 +207,7 @@ export function PlayerLine({
         showReady && m.ready && "bg-gradient-to-r from-ok/[0.28] via-ok/[0.16] to-ok/[0.08] shadow-[inset_3px_0_0_0_var(--color-ok)]",
       )}
     >
-      <div className="relative shrink-0">
+      <div className={cn("relative shrink-0 rounded-full", m.premium && "shadow-[0_0_0_2px_var(--color-gold)]")}>
         <Avatar src={m.avatar_url} name={m.nickname} size={big ? 40 : 32} />
         <span className={cn("absolute -bottom-0.5 -right-0.5 size-3 rounded-full border-2 border-surface", m.online ? "bg-ok" : "bg-fg-4")} title={m.online ? t("в лобби") : t("не на странице")} />
       </div>
@@ -219,8 +219,9 @@ export function PlayerLine({
             {m.nickname}
           </Link>
           {m.premium && (
-            <span className="shrink-0 text-gold" title={t("Подписка F16")}>
-              <Gem className="size-3.5" aria-label={t("Подписка F16")} />
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-chip bg-gold px-1.5 text-[10.5px] font-extrabold uppercase leading-[18px] tracking-[0.06em] text-black" title={t("Подписка F16")}>
+              <Gem className="size-3" aria-hidden />
+              Premium
             </span>
           )}
           {m.voice && (

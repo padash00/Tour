@@ -18,6 +18,8 @@ export { isAdmin };
 export async function requirePlayer(next = "/me"): Promise<Player> {
   const player = await getCurrentPlayer();
   if (!player) redirect(`/login?next=${encodeURIComponent(next)}`);
+  // новый игрок сначала придумывает ник — до этого разделы для вошедших закрыты
+  if (player.nick_pending) redirect(`/welcome?next=${encodeURIComponent(next)}`);
   return player;
 }
 

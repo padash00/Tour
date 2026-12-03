@@ -12,6 +12,9 @@ export function displayNick(steam: string | null | undefined, faceit: string | n
  * (players.custom_nickname; за этим следит триггер в базе). Проверяется тестом scripts/test-nick.mts.
  */
 
+/** Временный ник нового игрока до того, как он придумает свой: по хвосту SteamID, имя из Steam не берём */
+export const tempNick = (steamId: string) => `Игрок ${steamId.slice(-6)}`;
+
 export const NICK_MIN = 3;
 export const NICK_MAX = 20;
 /** как часто игрок может менять ник сам */

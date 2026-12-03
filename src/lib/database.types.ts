@@ -1861,6 +1861,7 @@ export type Database = {
           custom_nickname: string | null
           custom_nickname_key: string | null
           nickname_changed_at: string | null
+          nick_pending: boolean
           premium_until: string | null
           faceit_elo: number | null
           faceit_id: string | null
@@ -1890,6 +1891,7 @@ export type Database = {
           custom_nickname?: string | null
           custom_nickname_key?: string | null
           nickname_changed_at?: string | null
+          nick_pending?: boolean
           premium_until?: string | null
           faceit_elo?: number | null
           faceit_id?: string | null
@@ -1919,6 +1921,7 @@ export type Database = {
           custom_nickname?: string | null
           custom_nickname_key?: string | null
           nickname_changed_at?: string | null
+          nick_pending?: boolean
           premium_until?: string | null
           faceit_elo?: number | null
           faceit_id?: string | null

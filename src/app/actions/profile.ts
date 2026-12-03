@@ -1,7 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdmin, requirePlayer } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { getCurrentPlayer, requireAdmin, requirePlayer } from "@/lib/auth";
+import { safeNext } from "@/lib/redirect";
+import { uploadAvatar } from "@/lib/avatar";
 import { audit } from "@/lib/audit";
 import { isRateLimited } from "@/lib/data";
 import { fetchFaceitBySteamId } from "@/lib/faceit";
@@ -27,8 +30,8 @@ export async function refreshProfile(): Promise<ActionResult> {
   await db()
     .from("players")
     .update({
-      ...((profile.ok || faceit) && { nickname: displayNick(profile.ok ? profile.nickname : player.steam_nickname, faceit?.nickname ?? player.faceit_nickname) ?? player.nickname }),
-      ...(profile.ok && { steam_nickname: profile.nickname, avatar_url: profile.avatarUrl ?? player.avatar_url }),
+      // ник и аватар на сайте свои — отсюда берём только справку
+      ...(profile.ok && { steam_nickname: profile.nickname }),
       ...(faceit && {
         faceit_id: faceit.id,
         faceit_nickname: faceit.nickname,
@@ -54,17 +57,21 @@ async function nickTaken(key: string, exceptId: string): Promise<boolean> {
 /** Игрок ставит свой ник: он заменяет ник из FACEIT и Steam везде на сайте */
 export async function setNickname(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
   const t = await getT();
-  const player = await requirePlayer();
+  // не requirePlayer: он отправляет игрока без ника на страницу выбора ника, а это действие с неё и вызывается
+  const player = await getCurrentPlayer();
+  if (!player) return { error: t("Войдите на сайт") };
+  const first = player.nick_pending;
   const check = checkNick(String(formData.get("nickname") ?? ""));
   if (!check.ok) return { error: t(check.error) };
-  if (check.nick === player.nickname && player.custom_nickname) return { error: t("Это и есть ваш ник") };
+  if (!first && check.nick === player.nickname && player.custom_nickname) return { error: t("Это и есть ваш ник") };
   const left = nickCooldownLeft(player.nickname_changed_at);
   if (left) return { error: t("Ник можно менять раз в {n} дней. Осталось дней: {left}", { n: NICK_COOLDOWN_DAYS, left }) };
   if (await isRateLimited(player.id, "nick.change", 5)) return { error: t("Слишком часто — подождите немного") };
   if (await nickTaken(check.key, player.id)) return { error: t("Этот ник уже занят — выберите другой") };
   const { error } = await db()
     .from("players")
-    .update({ custom_nickname: check.nick, custom_nickname_key: check.key, nickname: check.nick, nickname_changed_at: new Date().toISOString() })
+    // первый выбор ника срок следующей смены не запускает
+    .update({ custom_nickname: check.nick, custom_nickname_key: check.key, nickname: check.nick, nick_pending: false, nickname_changed_at: first ? null : new Date().toISOString() })
     .eq("id", player.id);
   // два игрока одновременно выбрали один ник — второго останавливает уникальный индекс
   if (error) return { error: error.code === "23505" ? t("Этот ник уже занят — выберите другой") : t("Не удалось сохранить ник") };
@@ -72,6 +79,7 @@ export async function setNickname(_prev: ActionResult, formData: FormData): Prom
   revalidatePath("/me");
   revalidatePath("/me/profile");
   revalidatePath(`/players/${player.steam_id}`);
+  if (first) redirect(safeNext(String(formData.get("next") ?? "") || null));
   return { success: t("Ник изменён: {name}", { name: check.nick }) };
 }
 
@@ -102,6 +110,38 @@ export async function adminSetNickname(_prev: ActionResult, formData: FormData):
   revalidatePath(`/players/${target.steam_id}`);
   revalidatePath(`/admin/players/${id}/profile`);
   return { success: `Ник изменён: ${check.nick}` };
+}
+
+/** Игрок ставит свой аватар: картинка с платформы, из Steam и FACEIT она не берётся */
+export async function setAvatar(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
+  const t = await getT();
+  const player = await requirePlayer();
+  if (player.is_banned) return { error: t("Профиль заблокирован") };
+  if (await isRateLimited(player.id, "avatar.change", 10)) return { error: t("Слишком часто — подождите немного") };
+  const up = await uploadAvatar(player.id, formData.get("avatar") as File | null);
+  if ("error" in up) return { error: t(up.error) };
+  const { error } = await db().from("players").update({ avatar_url: up.url }).eq("id", player.id);
+  if (error) return { error: t("Не удалось сохранить аватар") };
+  await audit(player.id, "avatar.change", { type: "player", id: player.id });
+  revalidatePath(`/players/${player.steam_id}`);
+  return { success: t("Аватар обновлён") };
+}
+
+/** Убрать аватар: свой — игрок, чужой — админ (playerId в форме). Останется заглушка с первой буквой ника */
+export async function removeAvatar(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
+  const t = await getT();
+  const other = String(formData.get("playerId") ?? "");
+  const actor = other ? await requireAdmin() : await requirePlayer();
+  const id = other || actor.id;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return { error: t("Игрок не найден") };
+  const { data: target } = await db().from("players").select("id, steam_id, avatar_url").eq("id", id).maybeSingle();
+  if (!target) return { error: t("Игрок не найден") };
+  if (!target.avatar_url) return { error: t("Аватара нет — убирать нечего") };
+  await db().from("players").update({ avatar_url: null }).eq("id", id);
+  await audit(actor.id, other ? "avatar.reset" : "avatar.remove", { type: "player", id });
+  revalidatePath(`/players/${target.steam_id}`);
+  revalidatePath(`/admin/players/${id}/profile`);
+  return { success: t("Аватар убран") };
 }
 
 /** Подписка: админ выдаёт или продлевает на срок, days=0 — снимает. Оплаты на сайте пока нет, деньги принимает клуб. */

@@ -207,7 +207,7 @@ export async function PlayerProfile({
       <div className="grid gap-6 lg:grid-cols-[300px_minmax(0,1fr)] lg:items-start lg:gap-8">
         {/* слева — карточка игрока: кто это, как связаться, сколько сыграно. На большом экране остаётся на месте при прокрутке */}
         <aside className="lg:sticky lg:top-20">
-          <div className="ds-card rounded-feature border border-line-subtle bg-surface">
+          <div className={`ds-card rounded-feature border bg-surface ${isPremium(player.premium_until) ? "border-gold shadow-[0_0_0_1px_var(--color-gold),0_0_28px_-6px_var(--color-gold)]" : "border-line-subtle"}`}>
             <div className="relative aspect-[4/3] overflow-hidden rounded-t-[calc(var(--radius-feature)-1px)] bg-surface-3 lg:aspect-square">
               {player.avatar_url ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -223,9 +223,9 @@ export async function PlayerProfile({
             </div>
             <div className="px-5 pt-4">
               {isPremium(player.premium_until) ? (
-                <div className="flex items-center gap-1.5 text-micro font-semibold uppercase tracking-[0.14em] text-gold">
+                <div className="inline-flex items-center gap-1.5 rounded-chip bg-gold px-2 py-0.5 text-micro font-extrabold uppercase tracking-[0.1em] text-black" title={t("Подписчик F16")}>
                   <Gem className="size-3.5" aria-hidden />
-                  {t("Подписчик F16")}
+                  Premium
                 </div>
               ) : (
                 <div className="text-micro font-semibold uppercase tracking-[0.14em] text-accent">{t("Игрок F16 Arena")}</div>

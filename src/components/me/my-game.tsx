@@ -2,7 +2,8 @@ import Link from "next/link";
 import { ArrowRight, Brush, FileText, Gamepad2, IdCard, RefreshCw, Trophy, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import { LiveRefresh } from "@/components/live-refresh";
-import { refreshProfile, setNickname } from "@/app/actions/profile";
+import { refreshProfile, removeAvatar, setAvatar, setNickname } from "@/app/actions/profile";
+import { AvatarButton } from "@/components/profile/avatar-button";
 import { NickButton } from "@/components/profile/nick-button";
 import { NICK_COOLDOWN_DAYS, nickCooldownLeft } from "@/lib/nick";
 import { MarkAllReadButton } from "@/components/notifications/actions";
@@ -216,7 +217,7 @@ export async function MyGame({ player }: { player: Player }) {
             <ActionForm action={refreshProfile} inline>
               <SubmitButton variant="ghost" size="sm" pendingText={t("Обновляем…")}>
                 <RefreshCw className="mr-1.5 size-4" />
-                {t("Обновить Steam и FACEIT")}
+                {t("Обновить FACEIT")}
               </SubmitButton>
             </ActionForm>
             {printable.map((r) => (
@@ -235,6 +236,21 @@ export async function MyGame({ player }: { player: Player }) {
                 field: t("Ник на сайте"),
                 save: t("Сохранить ник"),
                 saving: t("Сохраняем…"),
+              }}
+            />
+            <AvatarButton
+              upload={setAvatar}
+              remove={removeAvatar}
+              current={player.avatar_url}
+              name={player.nickname}
+              labels={{
+                button: t("Аватар"),
+                title: t("Аватар на сайте"),
+                text: t("Эту картинку видят в профиле, лобби и матчах. Из Steam и FACEIT она не берётся. PNG, JPG или WEBP, квадратная, до 1 МБ."),
+                field: t("Файл картинки"),
+                save: t("Загрузить аватар"),
+                saving: t("Сохраняем…"),
+                remove: t("Убрать аватар"),
               }}
             />
             <Button href="/me/profile" variant="secondary" size="sm" icon={<IdCard />}>

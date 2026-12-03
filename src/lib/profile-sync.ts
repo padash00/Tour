@@ -2,7 +2,6 @@ import "server-only";
 import { after } from "next/server";
 import { revalidatePath } from "next/cache";
 import { fetchFaceitBySteamId } from "./faceit";
-import { displayNick } from "./nick";
 import { getSetting } from "./settings";
 import { fetchSteamProfile } from "./steam";
 import { db } from "./supabase";
@@ -95,13 +94,11 @@ export async function refreshPlayers(rows: Row[]): Promise<{ steam: number; face
     if (sp) s++;
     if (fc) f++;
     if (!sp && !fc) continue;
-    // основной ник — с FACEIT, без него — из Steam; чего не получили сейчас, берём из сохранённого
-    const nickname = displayNick(sp?.nickname ?? r.steam_nickname, fc?.nickname ?? r.faceit_nickname);
+    // ник и аватар на сайте свои — из Steam и FACEIT сюда идёт только справка (ник в Steam, уровень и ELO)
     await db()
       .from("players")
       .update({
-        ...(nickname && { nickname }),
-        ...(sp && { steam_nickname: sp.nickname, avatar_url: sp.avatarUrl ?? r.avatar_url, profile_url: sp.profileUrl, country: sp.country }),
+        ...(sp && { steam_nickname: sp.nickname, profile_url: sp.profileUrl, country: sp.country }),
         ...(fc && {
           faceit_id: fc.id,
           faceit_nickname: fc.nickname,
