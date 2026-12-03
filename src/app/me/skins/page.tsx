@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Crown } from "lucide-react";
 import { requirePlayer } from "@/lib/auth";
+import { isAdmin } from "@/lib/admin";
+import { isPremium } from "@/lib/premium";
 import { getT } from "@/lib/i18n/server";
 import { isServerSkins } from "@/lib/settings";
 import { getLoadout } from "@/lib/skins";
-import { Container, Eyebrow, PageTitle } from "@/components/ds";
+import { Button, Container, Eyebrow, PageTitle } from "@/components/ds";
 import { SkinEditor } from "@/components/skins/editor";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -31,6 +33,18 @@ export default async function SkinsPage() {
           {t("Соберите набор для каждой стороны: оружие, нож, перчатки, износ. Он привязан к вашему Steam-аккаунту и действует на серверах клуба — в лобби и свободной игре. То, что вы выбрали в игре через !skins, уже здесь.")}
         </p>
       </header>
+      {!isPremium(player.premium_until) && !isAdmin(player) && (
+        <div className="mb-6 flex flex-wrap items-center gap-4 rounded-surface border border-premium/45 bg-premium/[0.08] p-4">
+          <span className="grid size-11 shrink-0 place-items-center rounded-full bg-premium/[0.18] text-premium">
+            <Crown className="size-5" aria-hidden />
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="text-[16px] font-bold text-fg">{t("Скины открываются с подпиской F16")}</div>
+            <p className="mt-0.5 text-[14px] leading-relaxed text-fg-2">{t("Без подписки на серверах клуба стандартное оружие. Набор можно посмотреть и собрать, сохранить — с подпиской.")}</p>
+          </div>
+          <Button href="/me/settings/premium" size="sm" icon={<Crown />}>{t("Разблокировать с подпиской")}</Button>
+        </div>
+      )}
       <SkinEditor loadout={view.loadout} pending={view.pending} stale={view.stale} enabled={enabled} />
     </Container>
   );
