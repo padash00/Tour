@@ -39,8 +39,8 @@ export default async function SkinsPage() {
             <Crown className="size-5" aria-hidden />
           </span>
           <div className="min-w-0 flex-1">
-            <div className="text-[16px] font-bold text-fg">{t("Скины открываются с подпиской F16")}</div>
-            <p className="mt-0.5 text-[14px] leading-relaxed text-fg-2">{t("Без подписки на серверах клуба стандартное оружие. Набор можно посмотреть и собрать, сохранить — с подпиской.")}</p>
+            <div className="text-[16px] font-bold text-fg">{t("Раскраски открываются с подпиской F16")}</div>
+            <p className="mt-0.5 text-[14px] leading-relaxed text-fg-2">{t("Без подписки можно выбрать любой нож без раскраски. Раскраски оружия и ножа и перчатки — с подпиской.")}</p>
           </div>
           <Button href="/me/settings/premium" size="sm" icon={<Crown />}>{t("Разблокировать с подпиской")}</Button>
         </div>

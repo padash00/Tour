@@ -23,8 +23,8 @@ function known(op: SkinOp) {
   return op.d === 0 || glovePaints.get(op.d)?.has(op.p) === true;
 }
 
-/** Правка возвращает стандартный вид: её можно делать и без подписки */
-const toDefault = (op: SkinOp) => op.k === "reset" || (op.k === "knife" && op.v === DEFAULT_KNIFE) || (op.k === "glove" && op.d === 0);
+/** Без подписки: выбор модели ножа (без раскраски) и возврат к стандартному. Раскраски и перчатки — по подписке */
+const free = (op: SkinOp) => op.k === "reset" || op.k === "knife" || (op.k === "glove" && op.d === 0);
 
 /**
  * Игрок меняет свои скины: правки уходят в очередь серверному ПК, тот пишет их в базу плагина.
@@ -40,8 +40,8 @@ export async function saveSkins(raw: unknown[]): Promise<{ ok?: true; error?: st
     if (!op || !known(op)) return { error: t("Такого скина нет в каталоге — обновите страницу") };
     ops.push(op);
   }
-  // скины, ножи и перчатки — по подписке; без неё можно только вернуть стандартное
-  if (!isPremium(player.premium_until) && !isAdmin(player) && !ops.every(toDefault)) return { error: t("Скины открываются с подпиской F16 — оформить её можно у администратора клуба") };
+  // раскраски оружия и ножа, перчатки — по подписке; нож без раскраски доступен всем
+  if (!isPremium(player.premium_until) && !isAdmin(player) && !ops.every(free)) return { error: t("Раскраски и перчатки открываются с подпиской F16. Без неё доступен любой нож без раскраски") };
   if (await isRateLimited(player.id, "skins.save", 1)) return { error: t("Слишком часто — попробуйте через пару секунд") };
   if (!(await queueOps(player.steam_id, ops))) return { error: t("Слишком много изменений ждёт отправки на сервер — попробуйте через минуту") };
   revalidatePath("/me/skins");
