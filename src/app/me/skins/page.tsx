@@ -5,7 +5,7 @@ import { requirePlayer } from "@/lib/auth";
 import { isPremium } from "@/lib/premium";
 import { getT } from "@/lib/i18n/server";
 import { isServerSkins } from "@/lib/settings";
-import { getLoadout } from "@/lib/skins";
+import { enforceSkinSubscription, getLoadout } from "@/lib/skins";
 import { Button, Container, Eyebrow, PageTitle } from "@/components/ds";
 import { SkinEditor } from "@/components/skins/editor";
 
@@ -18,6 +18,8 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function SkinsPage() {
   const t = await getT();
   const player = await requirePlayer("/me/skins");
+  // подписки нет — раскраски и перчатки снимаются сразу, не дожидаясь обхода
+  if (!isPremium(player.premium_until)) await enforceSkinSubscription([player.steam_id]).catch(() => {});
   const [view, enabled] = await Promise.all([getLoadout(player.steam_id), isServerSkins().catch(() => true)]);
   return (
     <Container className="pb-16 pt-6 sm:pt-8">

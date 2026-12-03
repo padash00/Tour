@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "@/lib/supabase";
+import { isPremium } from "@/lib/premium";
 import { applyOp, parseLoadout, parseOp, type Loadout, type SkinOp } from "@/lib/skins-core";
 
 /** Сколько неприменённых изменений одного игрока держим в очереди (защита от накрутки) */
@@ -45,6 +46,42 @@ export async function queueOps(steamId: string, ops: SkinOp[]): Promise<boolean>
   return true;
 }
 
+/** Что снять у игрока без подписки: все раскраски (оружия и ножа) и перчатки. Модель ножа остаётся — она доступна всем */
+export function stripOps(loadout: Loadout): SkinOp[] {
+  const ops: SkinOp[] = [];
+  for (const team of [2, 3] as const) if (loadout.gloves[team]) ops.push({ k: "glove", t: team, d: 0, p: 0, w: 0, s: 0 });
+  const gloveIds = new Set(Object.values(loadout.gloves));
+  for (const s of loadout.skins) if (!gloveIds.has(s.d)) ops.push({ k: "reset", t: s.t, d: s.d });
+  return ops;
+}
+
+let lastSweep = 0;
+/**
+ * Подписка кончилась (или её не было) — раскраски и перчатки снимаются сами.
+ * steamIds — проверить этих игроков сейчас; без аргумента — все наборы, не чаще раза в 10 минут.
+ * Игроков, у которых уже есть правки в очереди, не трогаем: снимем на следующем проходе.
+ */
+export async function enforceSkinSubscription(steamIds?: string[]) {
+  if (!steamIds) {
+    if (Date.now() - lastSweep < 10 * 60_000) return;
+    lastSweep = Date.now();
+  } else if (!steamIds.length) return;
+  let q = db().from("player_skins").select("steam_id, data").limit(2000);
+  if (steamIds) q = q.in("steam_id", steamIds);
+  const { data: rows } = await q;
+  const painted = (rows ?? []).map((r) => ({ steam_id: r.steam_id, ops: stripOps(parseLoadout(r.data)) })).filter((r) => r.ops.length);
+  if (!painted.length) return;
+  const ids = painted.map((r) => r.steam_id);
+  const [{ data: players }, { data: queued }] = await Promise.all([
+    db().from("players").select("steam_id, premium_until").in("steam_id", ids),
+    db().from("skin_ops").select("steam_id").in("steam_id", ids).is("applied_at", null),
+  ]);
+  const paid = new Set((players ?? []).filter((p) => isPremium(p.premium_until)).map((p) => p.steam_id));
+  const busy = new Set((queued ?? []).map((r) => r.steam_id));
+  const insert = painted.filter((r) => !paid.has(r.steam_id) && !busy.has(r.steam_id)).flatMap((r) => r.ops.map((op) => ({ steam_id: r.steam_id, op })));
+  if (insert.length) await db().from("skin_ops").insert(insert);
+}
+
 export type AgentSkinState = { steam_id: string; data: unknown };
 export type AgentSkinAck = { id: number; error?: string | null };
 
@@ -62,6 +99,9 @@ export async function exchangeWithAgent(state: AgentSkinState[], acks: AgentSkin
   for (const ack of acks) {
     await db().from("skin_ops").update({ applied_at: now, error: ack.error ? String(ack.error).slice(0, 300) : null }).eq("id", ack.id).is("applied_at", null).throwOnError();
   }
+  // без подписки раскраски не держатся: сразу у тех, чей набор только что изменился в игре (!skins), и изредка — у всех (подписка истекла)
+  await enforceSkinSubscription(state.map((s) => s.steam_id)).catch(() => {});
+  await enforceSkinSubscription().catch(() => {});
   const { data } = await db().from("skin_ops").select("id, steam_id, op").is("applied_at", null).order("id").limit(200).throwOnError();
   // применённые давно — не нужны: история правок скинов нигде не показывается
   await db().from("skin_ops").delete().not("applied_at", "is", null).lt("applied_at", new Date(Date.now() - 24 * 3600_000).toISOString());
