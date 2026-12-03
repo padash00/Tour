@@ -4,6 +4,8 @@ import { getPlayerBySteamId } from "@/lib/data";
 import { mapName } from "@/lib/format";
 import { aggregatePlayers, getHeadToHead, getPlayerMapHistory, getPlayerWeapons, getStatRows, type PlayerAgg, type WeaponStat } from "@/lib/stats";
 import { db } from "@/lib/supabase";
+import { getTwentyProfile } from "@/lib/twenty";
+import type { TwentyRow } from "@/lib/twenty-core";
 import type { Player } from "@/lib/types";
 import { ComparePicker, type PickPlayer } from "@/components/compare-picker";
 import { fmt, weaponName } from "@/components/stats-format";
@@ -29,13 +31,19 @@ type Side = {
   maps: { map: string; played: number; wins: number; rating: number }[];
   weapons: WeaponStat[];
   teamIds: string[];
+  /** игры «Микса» и больших лобби: по ним сравниваем, когда турнирной статистики нет */
+  mix: TwentyRow | null;
 };
 
 async function load(steam: string | undefined): Promise<Side | null> {
   if (!steam || !/^\d{17}$/.test(steam)) return null;
   const player = await getPlayerBySteamId(steam);
   if (!player) return null;
-  const [rows, history] = await Promise.all([getStatRows({ playerId: player.id }), getPlayerMapHistory(player.id)]);
+  const [rows, history, twenty] = await Promise.all([
+    getStatRows({ playerId: player.id }),
+    getPlayerMapHistory(player.id),
+    getTwentyProfile(player.steam_id).catch(() => null),
+  ]);
   const matchIds = [...new Set(rows.map((r) => r.match_id))];
   const weapons = await getPlayerWeapons(player.steam_id, matchIds);
   const by = new Map<string, { map: string; played: number; wins: number; ratingSum: number }>();
@@ -53,6 +61,7 @@ async function load(steam: string | undefined): Promise<Side | null> {
     maps: [...by.values()].map((m) => ({ map: m.map, played: m.played, wins: m.wins, rating: m.ratingSum / m.played })).sort((a, b) => b.rating - a.rating).slice(0, 4),
     weapons: weapons.slice(0, 5),
     teamIds: [...new Set(rows.map((r) => r.team_id).filter(Boolean) as string[])],
+    mix: twenty?.row ?? null,
   };
 }
 
@@ -134,13 +143,19 @@ export default async function ComparePage(props: PageProps<"/players/compare">) 
     );
   }
 
-  const A = a.agg;
-  const B = b.agg;
+  const fromMix = !(a.agg && b.agg) && !!(a.mix || b.mix);
+  type Num = { rating: number; kd: number; adr: number; kast: number | null; hsPct: number; swing: number | null; kills: number; deaths: number; maps: number };
+  const pickNum = (x: Side): Num | null => {
+    if (fromMix) return x.mix ? { ...x.mix, kast: x.mix.kast > 0 ? x.mix.kast : null } : null;
+    return x.agg ? { ...x.agg, kast: x.agg.kastRounds ? x.agg.kast : null } : null;
+  };
+  const A = pickNum(a);
+  const B = pickNum(b);
   const metrics: Metric[] = [
     { label: "F16 Rating", a: A?.rating ?? null, b: B?.rating ?? null, show: fmt.r },
     { label: "K/D", a: A?.kd ?? null, b: B?.kd ?? null, show: (v) => v.toFixed(2) },
     { label: "ADR", a: A?.adr ?? null, b: B?.adr ?? null, show: fmt.d1 },
-    { label: "KAST", a: A && A.kastRounds ? A.kast : null, b: B && B.kastRounds ? B.kast : null, show: fmt.pct },
+    { label: "KAST", a: A?.kast ?? null, b: B?.kast ?? null, show: fmt.pct },
     { label: t("В голову"), a: A?.hsPct ?? null, b: B?.hsPct ?? null, show: fmt.pct },
     { label: "Swing", a: A?.swing ?? null, b: B?.swing ?? null, show: (v) => fmt.swing(v) },
     { label: t("Убийства"), a: A?.kills ?? null, b: B?.kills ?? null, show: (v) => String(v) },
@@ -184,6 +199,9 @@ export default async function ComparePage(props: PageProps<"/players/compare">) 
         <EmptyState title={t("Статистики пока нет")} text={t("Она появится, когда игроки сыграют матчи на серверах F16 Arena.")} />
       ) : (
         <div className={cn(CARD, "overflow-hidden")}>
+          <div className="border-b border-line-subtle px-4 py-2.5 text-center text-[12px] uppercase tracking-[0.16em] text-fg-3 sm:px-6">
+            {fromMix ? t("По играм Микса и больших лобби") : t("По турнирным матчам")}
+          </div>
           {metrics.map((m) => (
             <Row key={m.label} m={m} />
           ))}
@@ -191,7 +209,15 @@ export default async function ComparePage(props: PageProps<"/players/compare">) 
       )}
 
       <div className="grid gap-4 md:grid-cols-2">
-        {[a, b].map((s, i) => (
+        {[a, b].map((s0, i) => {
+          const s = fromMix && s0.mix
+            ? {
+                ...s0,
+                maps: [...s0.mix.byMap].sort((x, y) => y.rating - x.rating).slice(0, 4).map((m) => ({ map: m.map, played: m.maps, wins: m.wins, rating: m.rating })),
+                weapons: Object.entries(s0.mix.weapons).sort((x, y) => y[1] - x[1]).slice(0, 5).map(([weapon, kills]) => ({ weapon, kills, hs: -1 })),
+              }
+            : s0;
+          return (
           <div key={s.player.id} className={cn(CARD, "p-5 sm:p-6 space-y-6")}>
             <div className={cn("text-[15px] font-semibold", i === 0 ? "text-accent" : "text-warn")}>{s.player.nickname}</div>
             <div>
@@ -219,7 +245,7 @@ export default async function ComparePage(props: PageProps<"/players/compare">) 
                     <li key={w.weapon} className="flex items-center justify-between gap-3 text-[14px]">
                       <span className="font-medium">{weaponName(w.weapon, t)}</span>
                       <span className="num text-fg-3">
-                        {t("{n} убийств", { n: w.kills })} · HS {w.kills ? Math.round((100 * w.hs) / w.kills) : 0}%
+                        {t("{n} убийств", { n: w.kills })}{w.hs >= 0 ? ` · HS ${w.kills ? Math.round((100 * w.hs) / w.kills) : 0}%` : ""}
                       </span>
                     </li>
                   ))}
@@ -229,7 +255,8 @@ export default async function ComparePage(props: PageProps<"/players/compare">) 
               )}
             </div>
           </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );
