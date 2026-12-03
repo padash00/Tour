@@ -60,19 +60,6 @@ const ABOUT: Record<string, string> = {
   economy: "Закупка вместе с командой — основа экономики. Форс в одного, сейв, когда все купились, и недокуп с деньгами в кармане обычно стоят раунда.",
 };
 
-function StatCard({ label, me, pro, better }: { label: string; me: number; pro: number; better: "up" | "down"; }) {
-  const good = better === "up" ? me >= pro : me <= pro;
-  return (
-    <div className="rounded-xl border border-line-subtle bg-ink/[0.04] p-3">
-      <div className="text-[12.5px] text-fg-2">{label}</div>
-      <div className="mt-1 flex items-baseline gap-2">
-        <span className={`num text-[24px] font-black ${good ? "text-ok" : "text-danger"}`}>{me}</span>
-        <span className="text-[13px] text-fg-3">топы {pro}</span>
-      </div>
-    </div>
-  );
-}
-
 function SkillRow({ items }: { items: (readonly [string, Pair, "up" | "down", string?])[] }) {
   return (
     <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
@@ -324,106 +311,265 @@ function Highlights({ list, me }: { list: Highlight[]; me: string }) {
   );
 }
 
-export function CoachReport({ analysisId, steamid }: { analysisId: string; steamid: string }) {
+type Dir = "up" | "down";
+type Metric = { label: string; pair: Pair; dir: Dir; unit?: string; tip: string };
+
+/** Все показатели «ты / топы» одним списком: из них собираются сильные стороны, зоны роста и общий счёт */
+function metricsOf(data: Report): Metric[] {
+  const s = data.stats;
+  const sk: Partial<Skill> = Object.assign({}, ...data.findings.map((f) => f.skill ?? {}), data.skill ?? {});
+  const list: (Metric | null)[] = [
+    { label: "Убийств за раунд", pair: s.kpr, dir: "up", tip: "Топы добирают убийства игрой вдвоём: выходят так, чтобы напарник видел того же врага." },
+    { label: "Смертей за раунд", pair: s.dpr, dir: "down", tip: "Топы реже умирают зря: после убийства меняют позицию и не выглядывают второй раз в тот же угол." },
+    { label: "Урон за раунд", pair: s.adr, dir: "up", unit: "", tip: "Топы набирают урон гранатами до контакта: HE и молотов летят в места, где враг стоит почти всегда." },
+    { label: "Убил первым", pair: s.openingKillRate, dir: "up", unit: "%", tip: "Первое убийство топы берут под флешку напарника, а не выходя в одиночку." },
+    { label: "Умер первым", pair: s.openingDeathRate, dir: "down", unit: "%", tip: "Топы не открывают раунд в одиночку: первый контакт — всегда с напарником в 1–2 секундах сзади." },
+    { label: "Смерти разменяли", pair: s.traded, dir: "up", unit: "%", tip: "Топы ходят парами: если тебя убили, напарник в ту же секунду стреляет в твоего убийцу." },
+    sk.accuracy ? { label: "Точность в бою", pair: sk.accuracy, dir: "up", unit: "%", tip: "Топы стреляют короткими очередями по 2–4 пули и останавливаются перед выстрелом." } : null,
+    sk.hs ? { label: "В голову", pair: sk.hs, dir: "up", unit: "%", tip: "У топов прицел заранее стоит на уровне головы — довод до врага минимальный." } : null,
+    sk.firstBullet ? { label: "Первая пуля", pair: sk.firstBullet, dir: "up", unit: "%", tip: "Первая пуля у топов — с полной остановки: контрстрейф, выстрел, только потом движение." } : null,
+    sk.spray ? { label: "Спрей", pair: sk.spray, dir: "up", unit: "%", tip: "Топы контролируют первые 8–10 пуль и не зажимают дальше — переходят на короткие очереди." } : null,
+    sk.shotsPerKill ? { label: "Выстрелов на убийство", pair: sk.shotsPerKill, dir: "down", tip: "Меньше пуль на убийство — значит стрельба с остановки и по голове, а не зажим на ходу." } : null,
+    sk.ttd ? { label: "Время до урона", pair: sk.ttd, dir: "down", unit: " мс", tip: "Топы попадают быстрее, потому что прицел уже стоит там, откуда выйдет враг." } : null,
+    sk.crosshair ? { label: "Довод прицела", pair: sk.crosshair, dir: "down", unit: "°", tip: "Держи прицел на уровне головы и на углу, из-за которого ждёшь врага, — доводить почти не придётся." } : null,
+    sk.counterStrafe ? { label: "Контрстрейф", pair: sk.counterStrafe, dir: "up", unit: "%", tip: "Перед выстрелом из винтовки топы гасят скорость встречной клавишей — пуля летит точно." } : null,
+    sk.enemiesPerFlash ? { label: "Врагов на флешку", pair: sk.enemiesPerFlash, dir: "up", tip: "Топы кидают флешку так, чтобы она взорвалась в воздухе перед лицом врага, а не за спиной." } : null,
+    sk.teamFlashPct ? { label: "Флешки по своим", pair: sk.teamFlashPct, dir: "down", unit: "%", tip: "Топы предупреждают о флешке и кидают её из-за укрытия, когда свои смотрят в другую сторону." } : null,
+    sk.flashKillPct ? { label: "Флешка → убийство", pair: sk.flashKillPct, dir: "up", unit: "%", tip: "Флешка работает, когда сразу за ней кто-то выходит: кинул — и выходи сам или зови напарника." } : null,
+    sk.heDmg ? { label: "Урон с одной HE", pair: sk.heDmg, dir: "up", tip: "Топы кидают HE в стандартные места сбора врага в первые секунды раунда и на добивание после контакта." } : null,
+    sk.mollyDmg ? { label: "Урон с молотова", pair: sk.mollyDmg, dir: "up", tip: "Молотов топы кидают в позицию, из которой враг обязан выйти, — и встречают его на выходе." } : null,
+    sk.utilOnDeath ? { label: "Гранат на руках при смерти", pair: sk.utilOnDeath, dir: "down", unit: " $", tip: "Топы тратят гранаты до контакта: умер с полным набором — значит раунд сыгран без них." } : null,
+    sk.tradeAttempt ? { label: "Мог разменять — пытался", pair: sk.tradeAttempt, dir: "up", unit: "%", tip: "Напарника убили рядом — топ сразу выходит на убийцу, пока тот перезаряжается или переводит прицел." } : null,
+  ];
+  return list.filter((m): m is Metric => !!m && m.pair[0] != null && m.pair[1] != null);
+}
+
+/** На сколько (в долях от уровня топов) показатель лучше или хуже: плюс — лучше топов */
+function gap(m: Metric) {
+  const [a, b] = m.pair as [number, number];
+  const d = b === 0 ? (a === 0 ? 0 : 1) : (a - b) / Math.abs(b);
+  return Math.max(-3, Math.min(3, m.dir === "up" ? d : -d));
+}
+
+function StatCard({ m }: { m: Metric }) {
+  const [me, pro] = m.pair as [number, number];
+  const good = gap(m) >= 0;
+  const top = Math.max(me, pro, 0.0001);
+  return (
+    <div className="rounded-surface border border-line-subtle bg-bg/60 p-3">
+      <div className="text-[12.5px] text-fg-2">{m.label}</div>
+      <div className="mt-1 flex items-baseline gap-2">
+        <span className={`num text-[24px] font-black ${good ? "text-ok" : "text-danger"}`}>{me}{m.unit ?? ""}</span>
+        <span className="text-[13px] text-fg-3">топы {pro}{m.unit ?? ""}</span>
+      </div>
+      {/* две полоски: ты и топы — разницу видно без чтения цифр */}
+      <div className="mt-2 space-y-1">
+        <div className="h-1.5 overflow-hidden rounded-full bg-ink/[0.07]"><div className={`h-full rounded-full ${good ? "bg-ok" : "bg-danger"}`} style={{ width: `${Math.round((100 * me) / top)}%` }} /></div>
+        <div className="h-1.5 overflow-hidden rounded-full bg-ink/[0.07]"><div className="h-full rounded-full bg-fg-3" style={{ width: `${Math.round((100 * pro) / top)}%` }} /></div>
+      </div>
+    </div>
+  );
+}
+
+function Insight({ m, good }: { m: Metric; good: boolean }) {
+  const [me, pro] = m.pair as [number, number];
+  return (
+    <li className={`rounded-surface border bg-bg/60 px-3.5 py-3 ${good ? "border-ok/30" : "border-danger/35"}`}>
+      <div className="flex flex-wrap items-baseline gap-x-2">
+        <span className="text-[15px] font-bold text-fg">{m.label}</span>
+        <span className={`num text-[15px] font-black ${good ? "text-ok" : "text-danger"}`}>{me}{m.unit ?? ""}</span>
+        <span className="text-[13px] text-fg-3">у топов {pro}{m.unit ?? ""}</span>
+      </div>
+      {!good && <p className="mt-1 text-[13.5px] leading-snug text-fg-2"><span className="font-semibold text-accent">Как играют про:</span> {m.tip}</p>}
+    </li>
+  );
+}
+
+function FindingBlock({ f, data, open, setOpen }: { f: Finding; data: Report; open: string | null; setOpen: (k: string | null) => void }) {
+  return (
+    <section className="ds-card rounded-feature border border-line-subtle bg-surface p-4 text-fg sm:p-5">
+      <h2 className="text-[18px] font-extrabold">{f.title}</h2>
+      <p className="mt-1 text-[13.5px] text-fg-2">{ABOUT[f.topic]}</p>
+      {f.topic === "aim" && f.skill && (
+        <SkillRow
+          items={[
+            ["Точность в бою", f.skill.accuracy, "up", "%"],
+            ["В голову (без AWP)", f.skill.hs, "up", "%"],
+            ["Первая пуля", f.skill.firstBullet, "up", "%"],
+            ["Спрей (винтовки, от 3 пуль)", f.skill.spray, "up", "%"],
+            ["Выстрелов на убийство", f.skill.shotsPerKill, "down"],
+            ...(f.skill.ttd ? ([["Время до урона", f.skill.ttd, "down", " мс"]] as const) : []),
+            ...(f.skill.crosshair ? ([["Довод прицела", f.skill.crosshair, "down", "°"]] as const) : []),
+            ...(f.skill.counterStrafe ? ([["Контрстрейф", f.skill.counterStrafe, "up", "%"]] as const) : []),
+          ]}
+        />
+      )}
+      {f.topic === "flashes" && f.skill && (
+        <SkillRow items={[["Врагов на флешку", f.skill.enemiesPerFlash, "up"], ["Секунд слепоты врагам", f.skill.blindSecPerFlash, "up", " с"], ["Флешки по своим", f.skill.teamFlashPct, "down", "%"], ["Флешка → убийство", f.skill.flashKillPct, "up", "%"]]} />
+      )}
+      {f.topic === "utility" && data.skill && (
+        <SkillRow
+          items={[
+            ["Урон с одной HE", data.skill.heDmg, "up"],
+            ["Урон с одного молотова", data.skill.mollyDmg, "up"],
+            ...(data.skill.utilOnDeath ? ([["Гранат на руках при смерти", data.skill.utilOnDeath, "down", " $"]] as const) : []),
+            ...(data.skill.ctSmokeStop ? ([["Смоки защиты, остановившие выход", data.skill.ctSmokeStop, "up", "%"]] as const) : []),
+          ]}
+        />
+      )}
+      {f.topic === "trades" && data.skill?.tradeAttempt && (
+        <SkillRow
+          items={[
+            ["Мог разменять — пытался", data.skill.tradeAttempt, "up", "%"],
+            ["Мог разменять — разменял", data.skill.tradeSuccess ?? [null, null], "up", "%"],
+            ["Тебя пытались разменять", data.skill.tradedAttempt ?? [null, null], "up", "%"],
+            ["Тебя разменяли (когда было кому)", data.skill.tradedSuccess ?? [null, null], "up", "%"],
+          ]}
+        />
+      )}
+      {f.moments.length === 0 && <p className="mt-3 text-[14px] text-ok">Здесь всё чисто 👍</p>}
+      <div className="mt-3 space-y-2">
+        {f.moments.map((m, i) => {
+          const key = `${f.topic}-${i}`;
+          const x = momentText(f, m);
+          const on = open === key;
+          return (
+            <div key={key} className={`rounded-xl border bg-bg/60 ${on ? "border-accent" : TONE[x.tone]}`}>
+              <button type="button" onClick={() => setOpen(on ? null : key)} className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 text-left">
+                <span className="text-[12.5px] font-bold text-fg-3">{x.head}</span>
+                {m.side && <span className="rounded px-1.5 text-[11.5px] font-black text-[#0b0d09]" style={{ background: SIDE_COLOR[m.side] }}>{m.side}</span>}
+                <span className="min-w-0 flex-1 text-[14.5px] font-semibold">{x.body}</span>
+                {x.tag && <span className={`rounded-full px-2 py-0.5 text-[11.5px] font-bold ${x.tone === "good" ? "bg-ok/15 text-ok" : "bg-warn/15 text-warn"}`}>{x.tag}</span>}
+                <span className="text-[12.5px] font-semibold text-accent">{on ? "скрыть" : m.pro || f.topic !== "positions" ? "▶ ты / про" : "▶ смотреть"}</span>
+              </button>
+              {on && <div className="px-3 pb-3"><Compare f={f} m={m} me={data.player.name} /></div>}
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+const NADE_TOPICS = ["utility", "flashes"];
+type TabKey = "main" | "mistakes" | "nades" | "rounds" | "clips";
+
+export function CoachReport({ analysisId, steamid, nick }: { analysisId: string; steamid: string; nick?: string | null }) {
   const { data, error } = useGzJson<Report>(`/api/analysis/coach/${analysisId}/${steamid}`);
   const [open, setOpen] = useState<string | null>(null);
+  const [tab, setTab] = useState<TabKey>("main");
+  const [topic, setTopic] = useState<string | null>(null);
   if (error) return <p className="text-danger">Разбор игрока не загрузился: {error}</p>;
   if (!data) return <p className="text-fg-3">Загружаем разбор…</p>;
   const s = data.stats;
   const findings = [...data.findings].sort((a, b) => ORDER.indexOf(a.topic) - ORDER.indexOf(b.topic));
+  const bad = (f: Finding) => f.moments.filter((m) => momentText(f, m).tone !== "good").length;
+  const mistakes = findings.filter((f) => !NADE_TOPICS.includes(f.topic));
+  const nades = findings.filter((f) => NADE_TOPICS.includes(f.topic));
+  const metrics = metricsOf(data);
+  const ranked = [...metrics].sort((a, b) => gap(a) - gap(b));
+  const weak = ranked.filter((m) => gap(m) < -0.08).slice(0, 4);
+  const strong = ranked.filter((m) => gap(m) > 0).reverse().slice(0, 3);
+  const level = metrics.length ? metrics.filter((m) => gap(m) >= 0).length : 0;
+  const rounds = data.rounds ?? [];
+  const clips = data.highlights ?? [];
+  const tabs: { key: TabKey; label: string; n?: number }[] = [
+    { key: "main", label: "Главное" },
+    { key: "mistakes", label: "Ошибки и как играют про", n: mistakes.reduce((a, f) => a + bad(f), 0) },
+    { key: "nades", label: "Гранаты", n: nades.reduce((a, f) => a + bad(f), 0) },
+    ...(rounds.length ? [{ key: "rounds" as const, label: "Раунды", n: rounds.length }] : []),
+    ...(clips.length ? [{ key: "clips" as const, label: "Хайлайты", n: clips.length }] : []),
+  ];
+  const shownTopic = mistakes.find((f) => f.topic === topic) ?? mistakes.find((f) => bad(f) > 0) ?? mistakes[0];
+  const go = (k: TabKey, tp?: string) => { setTab(k); if (tp) setTopic(tp); setOpen(null); };
 
   return (
     <div className="space-y-5">
-      <div className="ds-card rounded-feature border border-line-subtle bg-surface p-4 text-fg sm:p-5">
-        <div className="text-[13px] font-bold uppercase tracking-wide text-accent">Разбор игрока</div>
-        <div className="mt-1 text-[26px] font-black">{data.player.name}</div>
-        <div className="text-[14px] text-fg-2">{data.map.replace(/^de_/, "")} · {s.rounds} раундов · сравнение с {data.proMaps} картами топов на этой карте</div>
-        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-          <StatCard label="Убийств за раунд" me={s.kpr[0]} pro={s.kpr[1]} better="up" />
-          <StatCard label="Смертей за раунд" me={s.dpr[0]} pro={s.dpr[1]} better="down" />
-          <StatCard label="Урон за раунд" me={s.adr[0]} pro={s.adr[1]} better="up" />
-          <StatCard label="Убил первым, %" me={s.openingKillRate[0]} pro={s.openingKillRate[1]} better="up" />
-          <StatCard label="Умер первым, %" me={s.openingDeathRate[0]} pro={s.openingDeathRate[1]} better="down" />
-          <StatCard label="Смерти разменяли, %" me={s.traded[0]} pro={s.traded[1]} better="up" />
+      <div className="ds-card rounded-feature border border-line-subtle bg-surface p-4 text-fg sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0">
+            <div className="text-[13px] font-bold uppercase tracking-wide text-accent">Разбор игры · сравнение с про</div>
+            <div className="mt-1 truncate text-[28px] font-black leading-tight">{nick || data.player.name}</div>
+            <div className="mt-0.5 text-[14px] text-fg-2">
+              {data.map.replace(/^de_/, "")} · {s.rounds} раундов{nick && nick !== data.player.name ? ` · в игре ${data.player.name}` : ""}
+            </div>
+          </div>
+          <div className="rounded-surface border border-accent/40 bg-accent/[0.08] px-4 py-2.5 text-right">
+            <div className="num text-[26px] font-black leading-none text-accent">{level}<span className="text-[16px] text-fg-3"> / {metrics.length}</span></div>
+            <div className="mt-1 text-[12px] text-fg-2">показателей на уровне топов</div>
+          </div>
         </div>
-        <div className="mt-3 flex flex-wrap gap-3 text-[13px] text-fg-2">
-          Гранат за раунд (ты / топы):
+        <p className="mt-3 max-w-[820px] text-[13.5px] leading-relaxed text-fg-2">
+          Твою игру сравнили с {data.proMaps} картами топ-команд на {data.map.replace(/^de_/, "")}: позиции, первые дуэли, размены, стрельба, смоки, флешки и молотовы. В каждом спорном моменте справа от твоего повтора — как в такой же ситуации сыграл про.
+        </p>
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+          {metrics.slice(0, 6).map((m) => <StatCard key={m.label} m={m} />)}
+        </div>
+        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-fg-2">
+          <span className="text-fg-3">Гранат за раунд (ты / топы):</span>
           {Object.entries(s.nadesPerRound).map(([k, [a, b]]) => (
-            <span key={k}><span className="mr-1 inline-block size-2 rounded-full shadow-[0_0_0_1px_var(--color-line-strong)]" style={{ background: NADE_COLOR[k] }} />{NADE_ONE[k] ?? k} {a} / {b}</span>
+            <span key={k}><span className="mr-1 inline-block size-2 rounded-full shadow-[0_0_0_1px_var(--color-line-strong)]" style={{ background: NADE_COLOR[k] }} />{NADE_ONE[k] ?? k} <b className={a >= b ? "text-ok" : "text-danger"}>{a}</b> / {b}</span>
           ))}
         </div>
-        <p className="mt-3 text-[12.5px] text-fg-3">Цифры топов — против топов, твои — против твоих соперников. Важнее не «больше/меньше», а то, как ты играешь в каждой ситуации ниже.</p>
       </div>
 
-      {(data.highlights?.length ?? 0) > 0 && <Highlights list={data.highlights!} me={data.player.name} />}
+      <div className="sticky top-[var(--header-h,64px)] z-10 -mx-1 flex gap-1.5 overflow-x-auto rounded-surface border border-line-subtle bg-surface/95 p-1.5 backdrop-blur">
+        {tabs.map((x) => (
+          <button key={x.key} type="button" onClick={() => go(x.key)} className={`flex shrink-0 items-center gap-2 rounded-control px-3.5 py-2 text-[14px] font-bold transition-colors ${tab === x.key ? "bg-accent text-accent-ink" : "text-fg-2 hover:bg-ink/[0.07] hover:text-fg"}`}>
+            {x.label}
+            {x.n != null && x.n > 0 && <span className={`num rounded-full px-1.5 text-[12px] ${tab === x.key ? "bg-black/20" : "bg-ink/[0.1] text-fg-2"}`}>{x.n}</span>}
+          </button>
+        ))}
+      </div>
 
-      <CoachText analysisId={analysisId} steamid={steamid} />
-
-      {(data.rounds?.length ?? 0) > 0 && <RoundsList list={data.rounds!} me={data.player.name} analysisId={analysisId} />}
-
-      {findings.map((f) => (
-        <section key={f.topic} className="ds-card rounded-feature border border-line-subtle bg-surface p-4 text-fg sm:p-5">
-          <h2 className="text-[18px] font-extrabold">{f.title}</h2>
-          <p className="mt-1 text-[13.5px] text-fg-2">{ABOUT[f.topic]}</p>
-          {f.topic === "aim" && f.skill && (
-            <SkillRow
-              items={[
-                ["Точность в бою", f.skill.accuracy, "up", "%"],
-                ["В голову (без AWP)", f.skill.hs, "up", "%"],
-                ["Первая пуля", f.skill.firstBullet, "up", "%"],
-                ["Спрей (винтовки, от 3 пуль)", f.skill.spray, "up", "%"],
-                ["Выстрелов на убийство", f.skill.shotsPerKill, "down"],
-                ...(f.skill.ttd ? ([["Время до урона", f.skill.ttd, "down", " мс"]] as const) : []),
-                ...(f.skill.crosshair ? ([["Довод прицела", f.skill.crosshair, "down", "°"]] as const) : []),
-                ...(f.skill.counterStrafe ? ([["Контрстрейф", f.skill.counterStrafe, "up", "%"]] as const) : []),
-              ]}
-            />
-          )}
-          {f.topic === "flashes" && f.skill && (
-            <SkillRow items={[["Врагов на флешку", f.skill.enemiesPerFlash, "up"], ["Секунд слепоты врагам", f.skill.blindSecPerFlash, "up", " с"], ["Флешки по своим", f.skill.teamFlashPct, "down", "%"], ["Флешка → убийство", f.skill.flashKillPct, "up", "%"]]} />
-          )}
-          {f.topic === "utility" && data.skill && (
-            <SkillRow
-              items={[
-                ["Урон с одной HE", data.skill.heDmg, "up"],
-                ["Урон с одного молотова", data.skill.mollyDmg, "up"],
-                ...(data.skill.utilOnDeath ? ([["Гранат на руках при смерти", data.skill.utilOnDeath, "down", " $"]] as const) : []),
-                ...(data.skill.ctSmokeStop ? ([["Смоки защиты, остановившие выход", data.skill.ctSmokeStop, "up", "%"]] as const) : []),
-              ]}
-            />
-          )}
-          {f.topic === "trades" && data.skill?.tradeAttempt && (
-            <SkillRow
-              items={[
-                ["Мог разменять — пытался", data.skill.tradeAttempt, "up", "%"],
-                ["Мог разменять — разменял", data.skill.tradeSuccess ?? [null, null], "up", "%"],
-                ["Тебя пытались разменять", data.skill.tradedAttempt ?? [null, null], "up", "%"],
-                ["Тебя разменяли (когда было кому)", data.skill.tradedSuccess ?? [null, null], "up", "%"],
-              ]}
-            />
-          )}
-          {f.moments.length === 0 && <p className="mt-3 text-[14px] text-ok">Здесь всё чисто 👍</p>}
-          <div className="mt-3 space-y-2">
-            {f.moments.map((m, i) => {
-              const key = `${f.topic}-${i}`;
-              const x = momentText(f, m);
-              const on = open === key;
-              return (
-                <div key={key} className={`rounded-xl border bg-ink/[0.04] ${on ? "border-accent" : TONE[x.tone]}`}>
-                  <button type="button" onClick={() => setOpen(on ? null : key)} className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 text-left">
-                    <span className="text-[12.5px] font-bold text-fg-3">{x.head}</span>
-                    {m.side && <span className="rounded px-1.5 text-[11.5px] font-black text-[#0b0d09]" style={{ background: SIDE_COLOR[m.side] }}>{m.side}</span>}
-                    <span className="min-w-0 flex-1 text-[14.5px] font-semibold">{x.body}</span>
-                    {x.tag && <span className={`rounded-full px-2 py-0.5 text-[11.5px] font-bold ${x.tone === "good" ? "bg-ok/15 text-ok" : "bg-warn/15 text-warn"}`}>{x.tag}</span>}
-                    <span className="text-[12.5px] font-semibold text-accent">{on ? "скрыть" : m.pro || f.topic !== "positions" ? "▶ ты / про" : "▶ смотреть"}</span>
+      {tab === "main" && (
+        <>
+          <div className="grid gap-5 lg:grid-cols-2">
+            <section className="ds-card rounded-feature border border-line-subtle bg-surface p-4 sm:p-5">
+              <h2 className="text-[18px] font-extrabold text-fg">Что подтянуть в первую очередь</h2>
+              <p className="mt-1 text-[13.5px] text-fg-2">Показатели, где разрыв с топами самый большой, и что топы делают иначе.</p>
+              {weak.length ? <ul className="mt-3 space-y-2">{weak.map((m) => <Insight key={m.label} m={m} good={false} />)}</ul> : <p className="mt-3 text-[14px] text-ok">Заметных провалов нет — все показатели рядом с уровнем топов.</p>}
+            </section>
+            <section className="ds-card rounded-feature border border-line-subtle bg-surface p-4 sm:p-5">
+              <h2 className="text-[18px] font-extrabold text-fg">Что уже получается</h2>
+              <p className="mt-1 text-[13.5px] text-fg-2">Здесь ты сыграл не хуже топов — это стоит сохранить.</p>
+              {strong.length ? <ul className="mt-3 space-y-2">{strong.map((m) => <Insight key={m.label} m={m} good />)}</ul> : <p className="mt-3 text-[14px] text-fg-2">В этой игре показателей на уровне топов не набралось.</p>}
+              <div className="mt-4 flex flex-wrap gap-2">
+                {[...mistakes, ...nades].filter((f) => bad(f) > 0).slice(0, 5).map((f) => (
+                  <button key={f.topic} type="button" onClick={() => go(NADE_TOPICS.includes(f.topic) ? "nades" : "mistakes", f.topic)} className="rounded-full border border-line bg-bg/60 px-3 py-1.5 text-[13px] font-semibold text-fg hover:border-accent hover:text-accent">
+                    {f.title} · {bad(f)}
                   </button>
-                  {on && <div className="px-3 pb-3"><Compare f={f} m={m} me={data.player.name} /></div>}
-                </div>
-              );
-            })}
+                ))}
+              </div>
+            </section>
           </div>
-        </section>
-      ))}
+          <CoachText analysisId={analysisId} steamid={steamid} />
+        </>
+      )}
+
+      {tab === "mistakes" && (
+        <>
+          <div className="flex flex-wrap gap-1.5">
+            {mistakes.map((f) => (
+              <button key={f.topic} type="button" onClick={() => { setTopic(f.topic); setOpen(null); }} className={`rounded-full border px-3 py-1.5 text-[13.5px] font-semibold ${shownTopic?.topic === f.topic ? "border-accent bg-accent/[0.12] text-accent" : "border-line bg-surface text-fg-2 hover:text-fg"}`}>
+                {f.title}{bad(f) > 0 ? ` · ${bad(f)}` : ""}
+              </button>
+            ))}
+          </div>
+          {shownTopic ? <FindingBlock f={shownTopic} data={data} open={open} setOpen={setOpen} /> : <p className="text-[14px] text-fg-2">Для этой игры разбор ошибок не собран.</p>}
+        </>
+      )}
+
+      {tab === "nades" && (
+        <>
+          <p className="text-[13.5px] text-fg-2">Каждый твой смок, флешку и молотов сравнили с раскидками топов на этой карте: откуда брошено и куда упало. Открой момент — справа покажем, как эту гранату кидает про.</p>
+          {nades.length ? nades.map((f) => <FindingBlock key={f.topic} f={f} data={data} open={open} setOpen={setOpen} />) : <p className="text-[14px] text-fg-2">В этой игре гранаты для сравнения не найдены.</p>}
+        </>
+      )}
+
+      {tab === "rounds" && rounds.length > 0 && <RoundsList list={rounds} me={data.player.name} analysisId={analysisId} />}
+
+      {tab === "clips" && clips.length > 0 && <Highlights list={clips} me={data.player.name} />}
     </div>
   );
 }
