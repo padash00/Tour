@@ -1,17 +1,21 @@
 import { Clapperboard, Gem, Map as MapIcon, Sparkles } from "lucide-react";
 import { Section } from "@/components/ds";
 import { getT } from "@/lib/i18n/server";
-import { isPremium } from "@/lib/premium";
+import { PREMIUM_LEVELS, isPremium, premiumLevel, premiumTenure } from "@/lib/premium";
 
 /** «Подписка» — вкладка в собственном профиле: действует ли она, что даёт и как оформить. Оплаты на сайте пока нет. */
-export async function PremiumTab({ until }: { until: string | null }) {
+export async function PremiumTab({ until, days = 0 }: { until: string | null; days?: number }) {
   const t = await getT();
   const on = isPremium(until);
+  const tenure = premiumTenure(days, until);
+  const { level, next } = premiumLevel(tenure);
+  const span = next ? next.days - level.days : 1;
+  const done = next ? Math.min(100, Math.round((100 * (tenure - level.days)) / span)) : 100;
   const date = (iso: string) => new Date(iso).toLocaleDateString(t.lang === "kk" ? "kk-KZ" : "ru-RU", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Almaty" });
   const perks = [
     { icon: <Clapperboard className="size-5" aria-hidden />, title: t("Все ваши хайлайты"), text: t("Каждый клип открыт вам и всем, кому вы отправите ссылку. Без подписки открыт один хайлайт в неделю.") },
     { icon: <MapIcon className="size-5" aria-hidden />, title: t("Разбор своей игры"), text: t("2D-повтор каждого раунда, сравнение с топами и ИИ-тренер — по каждой карте, которую вы сыграли на серверах клуба.") },
-    { icon: <Sparkles className="size-5" aria-hidden />, title: t("Значок в лобби и профиле"), text: t("Золотой ник, значок подписчика и выделенная строка в лобби.") },
+    { icon: <Sparkles className="size-5" aria-hidden />, title: t("Значок в лобби и профиле"), text: t("Цветной ник, кольцо вокруг аватара, плашка PLUS и рамка в лобби.") },
   ];
   return (
     <div className="space-y-6">
@@ -39,6 +43,33 @@ export async function PremiumTab({ until }: { until: string | null }) {
         )}
         {on && <p className="mt-3 text-[15px] text-fg-2">{t("Продлить подписку можно у администратора клуба — новый срок прибавится к текущему.")}</p>}
       </div>
+      <Section title={t("Уровень подписки")} description={t("Уровень растёт от стажа: считаются дни, когда подписка действовала. Перерыв стаж не сбрасывает.")}>
+        <div className="rounded-surface bg-surface p-5 shadow-[inset_0_0_0_1px_var(--color-line-subtle)]">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <div className="text-[20px] font-extrabold" style={{ color: level.color }}>{level.label}</div>
+            <div className="num text-[14px] text-fg-2">
+              {next ? t("{n} из {m} дней до {level}", { n: tenure, m: next.days, level: next.label }) : t("{n} дней стажа — высший уровень", { n: tenure })}
+            </div>
+          </div>
+          <div className="mt-3 h-2 overflow-hidden rounded-full bg-ink/[0.08]">
+            <div className="h-full rounded-full" style={{ width: `${done}%`, background: level.color }} />
+          </div>
+          <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-5">
+            {PREMIUM_LEVELS.map((l) => {
+              const got = tenure >= l.days && (on || tenure > 0);
+              return (
+                <div key={l.key} className={`rounded-control border px-3 py-2 ${l.key === level.key ? "bg-ink/[0.06]" : "bg-bg/60"} ${got ? "" : "opacity-55"}`} style={{ borderColor: l.key === level.key ? l.color : "var(--color-line-subtle)" }}>
+                  <div className="flex items-center gap-1.5 text-[14px] font-bold" style={{ color: l.color }}>
+                    <Gem className="size-3.5" aria-hidden />
+                    {l.label}
+                  </div>
+                  <div className="num mt-0.5 text-[12px] text-fg-3">{l.days === 0 ? t("с первого дня") : t("от {n} дней", { n: l.days })}</div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </Section>
       <Section title={on ? t("Что вам открыто") : t("Что даёт подписка")}>
         <div className="grid gap-3 sm:grid-cols-3">
           {perks.map((p) => (

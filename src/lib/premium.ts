@@ -16,3 +16,26 @@ export function extendPremium(until: string | null | undefined, days: number, no
   const from = isPremium(until, now) ? new Date(until!).getTime() : now;
   return new Date(from + days * 86_400_000).toISOString();
 }
+
+/** Уровни подписки: порог — прожитые дни подписки */
+export const PREMIUM_LEVELS = [
+  { key: "subscriber", label: "Subscriber", days: 0, color: "var(--color-premium)" },
+  { key: "gold", label: "Gold", days: 30, color: "#e9b949" },
+  { key: "platinum", label: "Platinum", days: 90, color: "#8fc1e8" },
+  { key: "diamond", label: "Diamond", days: 180, color: "#b08cff" },
+  { key: "legend", label: "Legend", days: 365, color: "#ff7a45" },
+] as const;
+export type PremiumLevel = (typeof PREMIUM_LEVELS)[number];
+
+/** Стаж в днях: выданные дни минус ещё не использованный остаток срока */
+export function premiumTenure(days: number | null | undefined, until: string | null | undefined, now = Date.now()) {
+  const left = isPremium(until, now) ? (new Date(until!).getTime() - now) / 86_400_000 : 0;
+  return Math.max(0, Math.floor((days ?? 0) - left));
+}
+
+/** Уровень по стажу и следующий за ним (null — выше некуда) */
+export function premiumLevel(tenure: number): { level: PremiumLevel; next: PremiumLevel | null } {
+  let i = 0;
+  for (let k = 0; k < PREMIUM_LEVELS.length; k++) if (tenure >= PREMIUM_LEVELS[k].days) i = k;
+  return { level: PREMIUM_LEVELS[i], next: PREMIUM_LEVELS[i + 1] ?? null };
+}

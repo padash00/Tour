@@ -156,11 +156,14 @@ export async function adminSetPremium(_prev: ActionResult, formData: FormData): 
   const raw = String(formData.get("days") ?? "");
   const days = Number(raw === "custom" ? formData.get("custom") : raw);
   if (!Number.isInteger(days) || days < 0 || days > PREMIUM_MAX_DAYS || (raw === "custom" && days === 0)) return { error: `Укажите срок от 1 до ${PREMIUM_MAX_DAYS} дней` };
-  const { data: target } = await db().from("players").select("id, steam_id, premium_until").eq("id", id).maybeSingle();
+  const { data: target } = await db().from("players").select("id, steam_id, premium_until, premium_days").eq("id", id).maybeSingle();
   if (!target) return { error: "Игрок не найден" };
   if (days === 0 && !isPremium(target.premium_until)) return { error: "Подписки у игрока нет — снимать нечего" };
   const until = days === 0 ? null : extendPremium(target.premium_until, days);
-  const { error } = await db().from("players").update({ premium_until: until }).eq("id", id);
+  // стаж: выданные дни прибавляются; при снятии неиспользованный остаток из стажа вычитается
+  const left = isPremium(target.premium_until) ? Math.ceil((new Date(target.premium_until!).getTime() - Date.now()) / 86_400_000) : 0;
+  const total = days === 0 ? Math.max(0, target.premium_days - left) : target.premium_days + days;
+  const { error } = await db().from("players").update({ premium_until: until, premium_days: total }).eq("id", id);
   if (error) return { error: "Не удалось сохранить подписку" };
   await audit(admin.id, days === 0 ? "premium.revoke" : "premium.grant", { type: "player", id }, { days, from: target.premium_until, to: until });
   revalidatePath(`/players/${target.steam_id}`);

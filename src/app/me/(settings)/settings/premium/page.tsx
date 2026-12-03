@@ -15,7 +15,7 @@ export default async function SettingsPremiumPage() {
     <>
       <PageTitle>{t("Подписка")}</PageTitle>
       <div className="mt-5">
-        <PremiumTab until={player.premium_until} />
+        <PremiumTab until={player.premium_until} days={player.premium_days} />
       </div>
     </>
   );

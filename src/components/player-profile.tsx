@@ -3,7 +3,7 @@ import { ExternalLink, Gem } from "lucide-react";
 import { formatDate, mapName } from "@/lib/format";
 import type { HeadToHead, PlayerAgg, WeaponStat } from "@/lib/stats";
 import type { Player } from "@/lib/types";
-import { isPremium } from "@/lib/premium";
+import { isPremium, premiumLevel, premiumTenure } from "@/lib/premium";
 import { fmt, ratingColor, swingColor, weaponName } from "./stats-format";
 import { HeadToHeadList } from "./head-to-head";
 import {
@@ -224,7 +224,7 @@ export async function PlayerProfile({
             <div className="px-5 pt-4">
               {isPremium(player.premium_until) ? (
                 <div className="inline-flex items-center gap-1.5 rounded-chip bg-premium px-2 py-0.5 text-micro font-extrabold uppercase tracking-[0.1em] text-premium-ink" title={t("Подписчик F16")}>
-                  <Gem className="size-3.5" aria-hidden />PLUS</div>
+                  <Gem className="size-3.5" aria-hidden />PLUS · {premiumLevel(premiumTenure(player.premium_days, player.premium_until)).level.label}</div>
               ) : (
                 <div className="text-micro font-semibold uppercase tracking-[0.14em] text-accent">{t("Игрок F16 Arena")}</div>
               )}
