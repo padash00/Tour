@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Bell, Brush, ChevronDown, LayoutDashboard, LogOut, Mail, Menu as MenuIcon, Shield, User, Users, X } from "lucide-react";
+import { Bell, Brush, ChevronDown, LogOut, Mail, Menu as MenuIcon, Shield, User, Users, X } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Avatar, Menu, MenuItem, MenuSeparator, cn, useModal } from "@/components/ds";
@@ -61,11 +61,10 @@ export type UserInfo = { nickname: string; avatar: string | null; steamId: strin
 
 function userLinks(u: UserInfo) {
   return [
-    { href: "/me", label: tr("Профиль"), hint: tr("матчи, заявки, что делать дальше"), icon: <LayoutDashboard /> },
+    { href: `/players/${u.steamId}`, label: tr("Мой профиль"), hint: tr("статистика, матчи, заявки"), icon: <User /> },
     { href: "/team", label: tr("Моя команда"), hint: tr("состав и приглашения"), icon: <Users /> },
     { href: "/messages", label: tr("Сообщения"), hint: u.dmUnread ? tr("есть новые") : tr("личная переписка"), icon: <Mail />, count: u.dmUnread ?? 0 },
     { href: "/notifications", label: tr("Уведомления"), hint: u.unread ? tr("есть непрочитанные") : tr("всё прочитано"), icon: <Bell />, count: u.unread },
-    { href: `/players/${u.steamId}`, label: tr("Мой профиль"), hint: tr("как вас видят другие"), icon: <User /> },
     { href: "/me/skins", label: tr("Мои скины"), hint: tr("оружие, нож и перчатки на серверах клуба"), icon: <Brush /> },
   ];
 }
