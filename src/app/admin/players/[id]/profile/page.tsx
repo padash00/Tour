@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { adminDeleteProfile, adminSaveProfile } from "@/app/actions/player-profile";
-import { adminSetNickname, adminSetPremium } from "@/app/actions/profile";
+import { adminSetNickname, adminSetPremium, removeAvatar } from "@/app/actions/profile";
+import { Avatar } from "@/components/ds";
+import { ActionForm, SubmitButton } from "@/components/forms";
 import { PremiumForm } from "@/components/admin/premium-form";
 import { isPremium } from "@/lib/premium";
 import { NickForm } from "@/components/profile/nick-form";
@@ -23,7 +25,7 @@ export default async function AdminPlayerProfilePage(props: PageProps<"/admin/pl
   const sp = await props.searchParams;
   const back = safeNext(typeof sp.back === "string" ? sp.back : null, "/admin/players");
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const { data: player } = await db().from("players").select("id, nickname, steam_id, custom_nickname, steam_nickname, faceit_nickname, premium_until").eq("id", id).maybeSingle();
+  const { data: player } = await db().from("players").select("id, nickname, steam_id, avatar_url, steam_nickname, faceit_nickname, premium_until").eq("id", id).maybeSingle();
   if (!player) notFound();
   const [profile, suggestions, lock] = await Promise.all([getProfile(id), getOrganizationSuggestions(), profileLock(id)]);
   await auditPersonalView(admin.id, "profile.view", { type: "player", id });
@@ -44,10 +46,26 @@ export default async function AdminPlayerProfilePage(props: PageProps<"/admin/pl
         }
       />
       <div className={`${ADMIN_CARD} max-w-3xl p-6 sm:p-8`}>
+        <div className="text-[17px] font-bold">Аватар</div>
+        <div className="mt-3 flex flex-wrap items-center gap-4">
+          <Avatar src={player.avatar_url} name={player.nickname} size="xl" />
+          {player.avatar_url ? (
+            <ActionForm action={removeAvatar}>
+              <input type="hidden" name="playerId" value={id} />
+              <SubmitButton variant="danger" size="sm" confirm="Убрать аватар игрока? Останется заглушка с первой буквой ника." pendingText="Убираем…">
+                Сбросить аватар
+              </SubmitButton>
+            </ActionForm>
+          ) : (
+            <p className="text-[13px] text-fg-3">Аватар не загружен — показывается первая буква ника.</p>
+          )}
+        </div>
+      </div>
+      <div className={`${ADMIN_CARD} max-w-3xl p-6 sm:p-8`}>
         <div className="text-[17px] font-bold">Ник на сайте</div>
         <p className="mb-4 mt-1 text-[13px] text-fg-3">
-          {player.custom_nickname ? "Свой ник игрока." : "Своего ника нет — показывается ник с FACEIT или из Steam."} Steam: {player.steam_nickname ?? "—"} · FACEIT: {player.faceit_nickname ?? "—"}. Вы меняете без ограничения по сроку;
-          пустое поле — вернуть ник с FACEIT/Steam.
+          Ник игрок придумывает сам, из Steam и FACEIT он не берётся. Steam: {player.steam_nickname ?? "—"} · FACEIT: {player.faceit_nickname ?? "—"}. Вы меняете без ограничения по сроку;
+          пустое поле — сбросить: игрок получит временный ник и придумает новый при следующем заходе.
         </p>
         <NickForm action={adminSetNickname} current={player.nickname} playerId={id} labels={{ field: "Ник на сайте", save: "Сохранить ник", saving: "Сохраняем…" }} />
       </div>

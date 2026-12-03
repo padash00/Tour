@@ -8,7 +8,7 @@ import { uploadAvatar } from "@/lib/avatar";
 import { audit } from "@/lib/audit";
 import { isRateLimited } from "@/lib/data";
 import { fetchFaceitBySteamId } from "@/lib/faceit";
-import { NICK_COOLDOWN_DAYS, checkNick, displayNick, nickCooldownLeft, nickKey } from "@/lib/nick";
+import { NICK_COOLDOWN_DAYS, checkNick, nickCooldownLeft, nickKey, tempNick } from "@/lib/nick";
 import { PREMIUM_MAX_DAYS, extendPremium, isPremium } from "@/lib/premium";
 import { fetchSteamProfile } from "@/lib/steam";
 import { db } from "@/lib/supabase";
@@ -92,10 +92,10 @@ export async function adminSetNickname(_prev: ActionResult, formData: FormData):
   if (!target) return { error: "Игрок не найден" };
   const raw = String(formData.get("nickname") ?? "").trim();
   if (!raw) {
-    if (!target.custom_nickname) return { error: "Своего ника у игрока нет — сбрасывать нечего" };
-    const back = displayNick(target.steam_nickname, target.faceit_nickname) ?? target.nickname;
-    // срок смены тоже сбрасываем: игрок может сразу выбрать другой ник
-    await db().from("players").update({ custom_nickname: null, custom_nickname_key: null, nickname: back, nickname_changed_at: null }).eq("id", id);
+    const back = tempNick(target.steam_id);
+    if (target.nickname === back) return { error: "У игрока уже временный ник — сбрасывать нечего" };
+    // ник из Steam и FACEIT не подставляем: игрок придумает новый при следующем заходе, срок смены сбрасываем
+    await db().from("players").update({ custom_nickname: null, custom_nickname_key: null, nickname: back, nickname_changed_at: null, nick_pending: true }).eq("id", id);
     await audit(admin.id, "nick.reset", { type: "player", id }, { from: target.nickname, to: back });
     revalidatePath(`/players/${target.steam_id}`);
     revalidatePath(`/admin/players/${id}/profile`);
