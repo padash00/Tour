@@ -1,8 +1,9 @@
 import "server-only";
+import { isPremium } from "@/lib/premium";
 import { db } from "./supabase";
 
 /** Общий чат сайта: последние сообщения (без удалённых) с ником и аватаром автора */
-export type ChatMessage = { id: number; player_id: string; nickname: string; avatar_url: string | null; steam_id: string; body: string; created_at: string; is_admin: boolean };
+export type ChatMessage = { id: number; player_id: string; nickname: string; avatar_url: string | null; steam_id: string; body: string; created_at: string; is_admin: boolean; premium: boolean };
 
 export const CHAT_LIMIT = 80;
 export const CHAT_MAX_LEN = 300;
@@ -10,13 +11,13 @@ export const CHAT_MAX_LEN = 300;
 export async function listChat(afterId?: number): Promise<ChatMessage[]> {
   let q = db()
     .from("chat_messages")
-    .select("id, player_id, body, created_at, player:players!chat_messages_player_id_fkey(nickname, avatar_url, steam_id, is_admin)")
+    .select("id, player_id, body, created_at, player:players!chat_messages_player_id_fkey(nickname, avatar_url, steam_id, is_admin, premium_until)")
     .is("deleted_at", null)
     .order("id", { ascending: false })
     .limit(CHAT_LIMIT);
   if (afterId) q = q.gt("id", afterId);
   const { data } = await q;
-  type Row = { id: number; player_id: string; body: string; created_at: string; player: { nickname: string; avatar_url: string | null; steam_id: string; is_admin: boolean } | null };
+  type Row = { id: number; player_id: string; body: string; created_at: string; player: { nickname: string; avatar_url: string | null; steam_id: string; is_admin: boolean; premium_until: string | null } | null };
   return ((data ?? []) as unknown as Row[])
     .map((r) => ({
       id: r.id,
@@ -27,6 +28,7 @@ export async function listChat(afterId?: number): Promise<ChatMessage[]> {
       avatar_url: r.player?.avatar_url ?? null,
       steam_id: r.player?.steam_id ?? "",
       is_admin: !!r.player?.is_admin,
+      premium: isPremium(r.player?.premium_until),
     }))
     .reverse();
 }

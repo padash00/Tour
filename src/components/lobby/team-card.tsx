@@ -224,7 +224,7 @@ export function PlayerLine({
         showReady && m.ready && "bg-gradient-to-r from-ok/[0.28] via-ok/[0.16] to-ok/[0.08] shadow-[inset_3px_0_0_0_var(--color-ok)]",
       )}
     >
-      <div className="relative shrink-0">
+      <div className={cn("relative shrink-0", m.premium && "rounded-full shadow-[0_0_0_2px_var(--color-premium)]")}>
         <Avatar src={m.avatar_url} name={m.nickname} size={big ? 40 : 32} />
         <span className={cn("absolute -bottom-0.5 -right-0.5 size-3 rounded-full border-2 border-surface", m.online ? "bg-ok" : "bg-fg-4")} title={m.online ? t("в лобби") : t("не на странице")} />
       </div>

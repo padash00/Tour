@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { PlusBadge } from "@/components/plus-badge";
 import { deleteChatMessage, sendChatMessage, setChatMuted } from "@/app/actions/chat";
 import { useToast } from "@/components/toast";
 import { Avatar } from "@/components/ui";
@@ -9,7 +10,7 @@ import { cn, useConfirm } from "@/components/ds";
 import { intlLocale } from "@/lib/i18n/core";
 import { useT } from "@/lib/i18n/client";
 
-type Msg = { id: number; player_id: string; nickname: string; avatar_url: string | null; steam_id: string; body: string; created_at: string; is_admin: boolean };
+type Msg = { id: number; player_id: string; nickname: string; avatar_url: string | null; steam_id: string; body: string; created_at: string; is_admin: boolean; premium?: boolean };
 type Me = { id: string; admin: boolean; banned: boolean; muted: boolean } | null;
 
 const POLL_MS = 3000;
@@ -121,14 +122,15 @@ export function SiteChat() {
             <div key={m.id}>
               {newDay && <p className="my-2 text-center text-[12px] font-semibold text-fg-3">{d}</p>}
               <div className="group flex gap-2.5">
-                <Link href={`/players/${m.steam_id}`} className="shrink-0">
+                <Link href={`/players/${m.steam_id}`} className={cn("h-8 shrink-0", m.premium && "rounded-full shadow-[0_0_0_2px_var(--color-premium)]")}>
                   <Avatar src={m.avatar_url} name={m.nickname} size={32} />
                 </Link>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-baseline gap-x-2">
-                    <Link href={`/players/${m.steam_id}`} className={cn("text-[14px] font-semibold hover:underline", m.is_admin ? "text-accent" : "text-fg")}>
+                    <Link href={`/players/${m.steam_id}`} className={cn("text-[14px] font-semibold hover:underline", m.is_admin ? "text-accent" : m.premium ? "text-premium" : "text-fg")}>
                       {m.nickname}
                     </Link>
+                    {m.premium && <PlusBadge compact className="self-center" />}
                     {m.is_admin && <span className="text-[11px] font-semibold uppercase tracking-wide text-accent">{t("админ")}</span>}
                     <span className="num text-[11px] text-fg-4">{time.format(new Date(m.created_at))}</span>
                     {me?.admin && m.player_id !== me.id && (

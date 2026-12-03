@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { isPremium } from "@/lib/premium";
+import { PlusBadge } from "@/components/plus-badge";
 import Link from "next/link";
 import { Users } from "lucide-react";
 import { listPlayers } from "@/lib/data";
@@ -75,11 +77,12 @@ export default async function PlayersPage(props: PageProps<"/players">) {
                   <tr key={player.id} data-filter={`${player.nickname} ${player.steam_id}`.toLowerCase()}>
                     <td>
                       <Link href={`/players/${player.steam_id}`} className="group flex min-h-11 items-center gap-3 text-fg">
-                        <span className="relative shrink-0">
+                        <span className={cn("relative shrink-0", isPremium(player.premium_until) && "rounded-full shadow-[0_0_0_2px_var(--color-premium)]")}>
                           <Avatar src={player.avatar_url} name={player.nickname} size="md" />
                           {isOnline(player.last_seen_at, now) && <span className="absolute -bottom-0.5 -right-0.5 size-3 rounded-full border-2 border-surface bg-ok" title={t("в сети")} />}
                         </span>
-                        <span className="text-[15px] font-semibold transition-colors group-hover:text-accent">{player.nickname}</span>
+                        <span className={cn("text-[15px] font-semibold transition-colors group-hover:text-accent", isPremium(player.premium_until) && "text-premium")}>{player.nickname}</span>
+                        {isPremium(player.premium_until) && <PlusBadge />}
                         {player.is_banned && <span className="text-micro font-semibold uppercase tracking-[0.12em] text-danger">{t("бан")}</span>}
                       </Link>
                     </td>

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
 import { Avatar, EmptyState, Section, cn } from "@/components/ds";
+import { PlusBadge } from "@/components/plus-badge";
 import { Icon } from "@/components/lobby/icons";
 import { MapThumb } from "@/components/lobby/settings";
 import { DATA_TABLE, NUM_CELL, RankBadge, SortedHead, tableBox } from "@/components/public/data-table";
@@ -104,7 +105,8 @@ export function RatingTable({ rows, who, t, meSteamId, sort = "rating", sortHref
                     <Avatar src={p.avatar_url} name={p.nickname} size="sm" />
                     <div className="min-w-0">
                       <Link href={`/players/${r.steam_id}`} className="flex min-w-0 items-center gap-2 text-fg hover:text-accent">
-                        <span className={cn("truncate", n != null && n <= 3 ? "text-[16px] font-bold" : "font-semibold")}>{p.nickname}</span>
+                        <span className={cn("truncate", n != null && n <= 3 ? "text-[16px] font-bold" : "font-semibold", p.premium && "text-premium")}>{p.nickname}</span>
+                        {p.premium && <PlusBadge />}
                         {n === 1 && <span className="shrink-0 text-gold">{Icon.crown("size-4")}</span>}
                         {me && <span className="shrink-0 rounded-chip bg-accent px-1.5 py-0.5 text-micro font-semibold text-accent-ink">{t("вы")}</span>}
                         {r.prize != null && <span className="num shrink-0 rounded-chip bg-gold/20 px-1.5 py-0.5 text-micro font-bold text-gold">{money(r.prize, t)}</span>}
@@ -286,7 +288,8 @@ export function MapsTab({ boards, rows, who, t, images, selected, href, meSteamI
                     <td>
                       <Link href={`/players/${r.steam_id}`} className="flex min-w-0 items-center gap-3 text-fg hover:text-accent">
                         <Avatar src={p.avatar_url} name={p.nickname} size="sm" />
-                        <span className="truncate font-semibold">{p.nickname}</span>
+                        <span className={cn("truncate font-semibold", p.premium && "text-premium")}>{p.nickname}</span>
+                        {p.premium && <PlusBadge />}
                         {me && <span className="shrink-0 rounded-chip bg-accent px-1.5 py-0.5 text-micro font-semibold text-accent-ink">{t("вы")}</span>}
                       </Link>
                     </td>

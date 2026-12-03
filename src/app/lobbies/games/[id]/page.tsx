@@ -377,7 +377,7 @@ export default async function LobbyGamePage(props: PageProps<"/lobbies/games/[id
                 <Avatar src={person.get(p.steam_id)?.avatar_url} name={p.nickname} size="sm" />
                 <div className="w-[150px] shrink-0">
                   <div className="flex items-center gap-2">
-                    <Link href={`/players/${p.steam_id}`} className="min-w-0 truncate text-[14px] font-semibold text-fg hover:text-accent">{p.nickname}</Link>
+                    <Link href={`/players/${p.steam_id}`} className={cn("min-w-0 truncate text-[14px] font-semibold hover:text-accent", plus(p.steam_id) ? "text-premium" : "text-fg")}>{p.nickname}</Link>
                     {plus(p.steam_id) && <PlusBadge />}
                     {mvp?.steam_id === p.steam_id && <span className="rounded-[5px] bg-accent/15 px-1.5 text-[10px] font-bold uppercase tracking-[0.08em] text-accent">MVP</span>}
                   </div>
