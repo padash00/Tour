@@ -4,6 +4,8 @@ import { FaceitLevel, PageTitle, Panel } from "@/components/ds";
 import { ActionForm, SubmitButton } from "@/components/forms";
 import { requirePlayer } from "@/lib/auth";
 import { getT } from "@/lib/i18n/server";
+import { TelegramVerify } from "@/components/profile/profile-form";
+import { getProfile } from "@/lib/profiles";
 import { getVoiceLink } from "@/lib/voice";
 
 export const metadata: Metadata = { title: "Привязки", robots: { index: false } };
@@ -13,11 +15,11 @@ export const dynamic = "force-dynamic";
 export default async function SettingsLinksPage() {
   const t = await getT();
   const player = await requirePlayer("/me/settings/links");
-  const voice = await getVoiceLink(player.id).catch(() => null);
+  const [voice, profile] = await Promise.all([getVoiceLink(player.id).catch(() => null), getProfile(player.id)]);
   return (
     <>
       <PageTitle>{t("Привязки")}</PageTitle>
-      <p className="mt-1 text-[15px] text-fg-2">{t("Через Steam вы входите на платформу. FACEIT и TeamSpeak — дополнительно: на ник и аватар они не влияют.")}</p>
+      <p className="mt-1 text-[15px] text-fg-2">{t("Через Steam вы входите на платформу. FACEIT, Telegram и TeamSpeak — дополнительно: на ник и аватар они не влияют.")}</p>
       <div className="mt-5 space-y-5">
         <Panel className="p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -57,10 +59,20 @@ export default async function SettingsLinksPage() {
           </div>
         </Panel>
         <Panel className="p-5 sm:p-6">
+          <h2 className="text-[17px] font-bold text-fg">Telegram</h2>
+          <p className="mt-1 text-meta text-fg-3">
+            {profile?.telegram_verified_at && profile.telegram ? `@${profile.telegram} · ` : ""}
+            {t("Бот пишет о матчах, заявках и сборах на игру; запись на сбор — одним нажатием.")}
+          </p>
+          <TelegramVerify verifiedAt={profile?.telegram_verified_at ?? null} />
+        </Panel>
+        <Panel className="p-5 sm:p-6">
           <h2 className="text-[17px] font-bold text-fg">TeamSpeak</h2>
           <p className="mt-1 text-meta text-fg-3">
             {voice
-              ? t("Привязан: {name}. Бот сам переводит вас в комнату вашей команды.", { name: voice.ts_nick })
+              ? voice.ts_nick
+                ? t("Привязан: {name}. Бот сам переводит вас в комнату вашей команды.", { name: voice.ts_nick })
+                : t("Привязан. Бот сам переводит вас в комнату вашей команды.")
               : t("Не привязан. Зайдите на сервер TeamSpeak клуба в канал «Привязка» — бот пришлёт ссылку, по ней подтвердите привязку.")}
           </p>
         </Panel>

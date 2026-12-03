@@ -14,7 +14,7 @@ export function SettingsNav() {
     { href: "/me/settings", label: t("Профиль"), hint: t("ник и аватар"), icon: UserRound },
     { href: "/me/profile", label: t("Анкета"), hint: t("данные для турниров и связь"), icon: IdCard },
     { href: "/me/settings/premium", label: t("Подписка"), hint: t("что даёт и как оформить"), icon: Gem },
-    { href: "/me/settings/links", label: t("Привязки"), hint: "Steam, FACEIT, TeamSpeak", icon: Link2 },
+    { href: "/me/settings/links", label: t("Привязки"), hint: "Steam, FACEIT, Telegram, TeamSpeak", icon: Link2 },
     { href: "/me/skins", label: t("Скины"), hint: t("оружие, ножи, перчатки"), icon: Brush },
   ];
   return (

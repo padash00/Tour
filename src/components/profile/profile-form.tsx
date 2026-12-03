@@ -404,7 +404,7 @@ export function DeleteProfileButton({
 }
 
 /** Подтверждение Telegram через бота: одноразовая ссылка t.me/<бот>?start=<токен> */
-function TelegramVerify({ verifiedAt }: { verifiedAt: string | null }) {
+export function TelegramVerify({ verifiedAt }: { verifiedAt: string | null }) {
   const t = useT();
   const toast = useToast();
   const [pending, start] = useTransition();
