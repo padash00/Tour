@@ -13,7 +13,7 @@ export async function PremiumTab({ until, days = 0 }: { until: string | null; da
   const done = next ? Math.min(100, Math.round((100 * (tenure - level.days)) / span)) : 100;
   const date = (iso: string) => new Date(iso).toLocaleDateString(t.lang === "kk" ? "kk-KZ" : "ru-RU", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Almaty" });
   const perks = [
-    { icon: <Clapperboard className="size-5" aria-hidden />, title: t("Все ваши хайлайты"), text: t("Каждый клип открыт вам и всем, кому вы отправите ссылку. Без подписки открыт один хайлайт в неделю.") },
+    { icon: <Clapperboard className="size-5" aria-hidden />, title: t("Все ваши хайлайты"), text: t("Каждый клип открыт вам и всем, кому вы отправите ссылку. Без подписки хайлайты закрыты.") },
     { icon: <MapIcon className="size-5" aria-hidden />, title: t("Разбор своей игры"), text: t("2D-повтор каждого раунда, сравнение с топами и ИИ-тренер — по каждой карте, которую вы сыграли на серверах клуба.") },
     { icon: <Sparkles className="size-5" aria-hidden />, title: t("Значок в лобби и профиле"), text: t("Цветной ник, кольцо вокруг аватара, плашка PLUS и рамка в лобби.") },
   ];
