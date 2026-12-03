@@ -78,8 +78,8 @@ export default async function PlayerPage(props: PageProps<"/players/[steamId]">)
 
   const href = (key: Tab) => (key === "overview" ? `/players/${player.steam_id}` : `/players/${player.steam_id}?tab=${key}`);
   const tabList: [Tab, string, number | null][] = [
-    ...(own ? ([["me", t("Моя игра"), null]] as [Tab, string, number | null][]) : []),
     ["overview", t("Обзор"), null],
+    ...(own ? ([["me", t("Моя игра"), null]] as [Tab, string, number | null][]) : []),
     ["mix", t("Микс"), null],
     ["lobby", t("Лобби"), null],
     ["clips", t("Хайлайты"), clips.length],
