@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Bell, Brush, ChevronDown, LogOut, Mail, Menu as MenuIcon, Shield, User, Users, X } from "lucide-react";
+import { Bell, ChevronDown, Settings, LogOut, Mail, Menu as MenuIcon, Shield, User, Users, X } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Avatar, Menu, MenuItem, MenuSeparator, cn, useModal } from "@/components/ds";
@@ -11,6 +11,8 @@ import { PRIMARY_NAV, SECONDARY_NAV, isActive, noChrome } from "./shell/nav";
 import { GROUPS, HELP } from "./shell/sidebar";
 import { tr } from "@/lib/i18n/core";
 import { useT } from "@/lib/i18n/client";
+import { PlusBadge } from "@/components/plus-badge";
+import { useViewer } from "@/components/viewer";
 
 /** Публичная обёртка не нужна в F16 Control и ТВ — там своя оболочка */
 export function PublicOnly({ children }: { children: ReactNode }) {
@@ -65,7 +67,7 @@ function userLinks(u: UserInfo) {
     { href: "/team", label: tr("Моя команда"), hint: tr("состав и приглашения"), icon: <Users /> },
     { href: "/messages", label: tr("Сообщения"), hint: u.dmUnread ? tr("есть новые") : tr("личная переписка"), icon: <Mail />, count: u.dmUnread ?? 0 },
     { href: "/notifications", label: tr("Уведомления"), hint: u.unread ? tr("есть непрочитанные") : tr("всё прочитано"), icon: <Bell />, count: u.unread },
-    { href: "/me/skins", label: tr("Мои скины"), hint: tr("оружие, нож и перчатки на серверах клуба"), icon: <Brush /> },
+    { href: "/me/settings", label: tr("Настройки"), hint: tr("ник, аватар, подписка, скины"), icon: <Settings /> },
   ];
 }
 
@@ -83,6 +85,7 @@ export function UserMenu({ user }: { user: UserInfo }) {
   const router = useRouter();
   const t = useT();
   const { node, logout } = useLogout();
+  const premium = !!useViewer().player?.premium;
   return (
     <div className="hidden lg:block">
       {node}
@@ -104,9 +107,12 @@ export function UserMenu({ user }: { user: UserInfo }) {
             <Avatar src={user.avatar} name={user.nickname} size="md" className="!rounded-full" />
             <div className="min-w-0">
               <div className="truncate text-[16px] font-bold text-fg">{user.nickname}</div>
-              <span className={cn("mt-1 inline-flex rounded-full px-2 py-0.5 text-[12px] font-bold", user.admin ? "bg-accent-dim text-accent" : "bg-ink/[0.06] text-fg-2")}>
-                {user.admin ? t("Администратор") : t("Игрок F16 Arena")}
-              </span>
+              <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                <span className={cn("inline-flex rounded-full px-2 py-0.5 text-[12px] font-bold", user.admin ? "bg-accent-dim text-accent" : "bg-ink/[0.06] text-fg-2")}>
+                  {user.admin ? t("Администратор") : t("Игрок F16 Arena")}
+                </span>
+                {premium && <PlusBadge />}
+              </div>
             </div>
           </div>
           {userLinks(user).map((l) => (
@@ -127,14 +133,14 @@ export function UserMenu({ user }: { user: UserInfo }) {
                 type="button"
                 role="menuitem"
                 onClick={() => router.push("/admin")}
-                className="flex w-full items-center gap-3 rounded-control bg-fg px-2.5 py-2.5 text-left text-bg outline-none transition-opacity hover:opacity-90 focus-visible:opacity-90"
+                className="flex w-full items-center gap-3 rounded-control border border-accent/40 bg-accent/[0.1] px-2.5 py-2.5 text-left text-fg outline-none transition-colors hover:border-accent hover:bg-accent/[0.16] focus-visible:border-accent"
               >
-                <span className="grid size-9 shrink-0 place-items-center rounded-control bg-bg/15 [&>svg]:size-[18px]">
+                <span className="grid size-9 shrink-0 place-items-center rounded-control bg-accent text-accent-ink [&>svg]:size-[18px]">
                   <Shield />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-[15px] font-bold leading-tight">{t("Пульт организатора")}</span>
-                  <span className="mt-0.5 block text-[12.5px] leading-snug text-bg/70">{t("F16 Control: турниры, матчи, серверы")}</span>
+                  <span className="mt-0.5 block text-[12.5px] leading-snug text-fg-2">{t("F16 Control: турниры, матчи, серверы")}</span>
                 </span>
               </button>
             </>
