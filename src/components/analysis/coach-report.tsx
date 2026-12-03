@@ -15,6 +15,7 @@ type Moment = ClipRef & {
   died?: boolean; gotKill?: boolean; gap?: number; proDied?: number | null; proCount?: number;
   vs?: number; won?: boolean; kills?: number; route?: string[]; nades?: string[]; proWin?: number | null;
   proShare?: number;
+  at?: number; react?: number; proReact?: number; waited?: number; proTo?: string | null; proRate?: number; proStay40?: number; proRt?: number | null; traded?: boolean; zone?: string;
   shots?: number; team?: number; mate?: string; dist?: number; self?: boolean; enemies?: number; kind?: string; equip?: number; money?: number; teamAvg?: number;
   pro?: (ClipRef & { from?: string; to?: string; route?: string[]; nades?: string[] }) | null;
 };
@@ -23,7 +24,15 @@ type Skill = {
   accuracy: Pair; hs: Pair; firstBullet: Pair; spray: Pair; shotsPerKill: Pair; enemiesPerFlash: Pair; blindSecPerFlash: Pair; teamFlashPct: Pair; flashKillPct: Pair; heDmg: Pair; mollyDmg: Pair;
   counterStrafe?: Pair; ttd?: Pair; crosshair?: Pair; utilOnDeath?: Pair; ctSmokeStop?: Pair; tradeAttempt?: Pair; tradeSuccess?: Pair; tradedAttempt?: Pair; tradedSuccess?: Pair;
 };
-type Finding = { topic: string; title: string; moments: Moment[]; perRound?: Record<string, [number, number]>; skill?: Skill };
+type RoleNums = { rounds: number; win: number; kpr: number; death: number; earlyDeath: number; traded: number; stay40: number; stay60: number; leftAt: number | null; leftTo: { place: string; share: number }[]; react: number | null; reactN: number; stayedAfter: number; nadesPerRound: number };
+type Zone = {
+  side: "T" | "CT"; zone: string; rounds: number; me: RoleNums;
+  pro: (RoleNums & { share: number; pros: { name: string; team: string | null; n: number }[] }) | null;
+  nades: { type: string; to: string; pro: number; proRt: number | null; mine: number; mineRt: number | null }[];
+  odd: { type: string; to: string; rounds: number; rt: number | null }[];
+  moments: Moment[];
+};
+type Finding = { topic: string; title: string; moments: Moment[]; perRound?: Record<string, [number, number]>; skill?: Skill; zones?: Zone[] };
 type Highlight = ClipRef & { kind: string; title: string; kills: number; hs?: number; weapons?: string[] };
 type Fight = { at: number; enemy: string; place: string | null; shots: number; hits: number; head: number; dmg: number; took: number; firstHit: string; result: string; moving: number | null; rifleShots: number; ttd: number | null; aimDeg: number | null };
 type RoundStory = {
@@ -110,6 +119,119 @@ function momentText(f: Finding, m: Moment) {
     default:
       return { head, body: "", tone: "good" as const };
   }
+}
+
+/** Момент на позиции — обычными словами: что сделал и как на этой же позиции играют топы */
+function roleText(m: Moment) {
+  switch (m.kind) {
+    case "early_death":
+      return { tag: "ранняя смерть", body: `Умер на позиции на ${t(m.at)}${m.traded ? "" : " — и отомстить за тебя не успели"}. Топы здесь так рано умирают в ${m.proRate}% раундов.` };
+    case "left_early":
+      return { tag: "рано ушёл", body: `Ушёл с позиции на ${t(m.at)} → ${P(m.to)}, хотя стрельбы ещё нигде не было. Топы в ${m.proStay40}% раундов стоят здесь до 0:40.` };
+    case "slow_rotate":
+      return { tag: "поздняя перетяжка", body: `Пошёл на перетяжку через ${m.react} с после первого убийства в другом месте. Топы уходят отсюда через ${m.proReact} с.` };
+    case "no_rotate":
+      return { tag: "нет перетяжки", body: `Стрельба шла в другом месте ${m.waited} с, а ты остался на позиции. Топы уходят отсюда через ${m.proReact} с${m.proTo ? ` — обычно на ${P(m.proTo)}` : ""}.` };
+    default:
+      return { tag: "нет гранаты", body: `Не кинул ${NADE_ONE[m.type ?? ""] ?? m.type} в ${P(m.to)}. Топы с этой позиции кидают его в ${m.proShare}% раундов${m.proRt != null ? `, обычно на ${t(m.proRt)}` : ""}.` };
+  }
+}
+
+function RoleRow({ label, me, pro, unit = "%", better }: { label: string; me: number | null; pro: number | null; unit?: string; better?: "up" | "down" }) {
+  const tone = me == null || pro == null || !better ? "text-fg" : (better === "up" ? me >= pro : me <= pro) ? "text-ok" : "text-danger";
+  return (
+    <div className="flex items-baseline justify-between gap-3 rounded-control bg-bg/60 px-3 py-2 shadow-[inset_0_0_0_1px_var(--color-line-subtle)]">
+      <span className="text-[13px] text-fg-2">{label}</span>
+      <span className="num text-[14px]"><b className={tone}>{me == null ? "—" : `${me}${unit}`}</b><span className="text-fg-3"> / {pro == null ? "—" : `${pro}${unit}`}</span></span>
+    </div>
+  );
+}
+
+/** Вкладка «Позиции»: какие зоны карты играл игрок и как эти же зоны играют топы */
+function Roles({ f, data, open, setOpen }: { f: Finding; data: Report; open: string | null; setOpen: (k: string | null) => void }) {
+  return (
+    <>
+      <p className="text-[13.5px] text-fg-2">
+        Позиция — место, где ты провёл начало раунда (с 0:10 по 0:30). Для каждой смотрим, что на ней делают топы: какие гранаты кидают и когда, сколько стоят,
+        когда уходят на помощь. Цифры парами: <b className="text-fg">ты</b> / топы.
+      </p>
+      {(f.zones ?? []).map((z) => (
+        <section key={`${z.side}-${z.zone}`} className="ds-card rounded-feature border border-line-subtle bg-surface p-4 text-fg sm:p-5">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="rounded px-1.5 text-[12px] font-black text-[#0b0d09]" style={{ background: SIDE_COLOR[z.side] }}>{z.side === "T" ? "Атака" : "Защита"}</span>
+            <h2 className="text-[20px] font-extrabold">{P(z.zone)}</h2>
+            <span className="text-[13.5px] text-fg-2">{z.rounds} {z.rounds === 1 ? "раунд" : z.rounds < 5 ? "раунда" : "раундов"}</span>
+            {z.rounds < 3 && <span className="rounded-full bg-warn/15 px-2 py-0.5 text-[11.5px] font-bold text-warn">мало раундов — выводы осторожные</span>}
+          </div>
+          {z.pro ? (
+            <>
+              <p className="mt-1.5 text-[13.5px] text-fg-2">
+                У топов эту позицию чаще всех играют: <b className="text-fg">{z.pro.pros.slice(0, 4).map((p) => p.name).join(", ")}</b> — всего {z.pro.rounds} раундов в библиотеке.
+              </p>
+              <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                <RoleRow label="Раунд выигран" me={z.me.win} pro={z.pro.win} better="up" />
+                <RoleRow label="Умер в раунде" me={z.me.death} pro={z.pro.death} better="down" />
+                <RoleRow label="Умер на позиции до 0:30" me={z.me.earlyDeath} pro={z.pro.earlyDeath} better="down" />
+                <RoleRow label="На 0:40 всё ещё на позиции" me={z.me.stay40} pro={z.pro.stay40} />
+                <RoleRow label="Убийств за раунд" me={z.me.kpr} pro={z.pro.kpr} unit="" better="up" />
+                <RoleRow label="Гранат за раунд" me={z.me.nadesPerRound} pro={z.pro.nadesPerRound} unit="" better="up" />
+              </div>
+              {z.pro.leftTo.length > 0 && (
+                <p className="mt-3 text-[13.5px] text-fg-2">
+                  Куда топы уходят с этой позиции: {z.pro.leftTo.slice(0, 3).map((x) => `${P(x.place)} (${x.share}%)`).join(", ")}
+                  {z.pro.react != null && z.pro.reactN >= 8 ? ` · на перетяжку срываются через ${z.pro.react} с после первого убийства в другом месте` : ""}.
+                </p>
+              )}
+              {z.nades.length > 0 && (
+                <div className="mt-4">
+                  <div className="text-[12px] font-bold uppercase tracking-wide text-fg-3">Что топы кидают с этой позиции</div>
+                  <div className="mt-2 space-y-1.5">
+                    {z.nades.map((n) => (
+                      <div key={`${n.type}-${n.to}`} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 rounded-control bg-bg/60 px-3 py-2 text-[14px] shadow-[inset_0_0_0_1px_var(--color-line-subtle)]">
+                        <span className="inline-block size-2.5 shrink-0 rounded-full shadow-[0_0_0_1px_var(--color-line-strong)]" style={{ background: NADE_COLOR[n.type] }} />
+                        <span className="min-w-0 flex-1 font-semibold">{NADE_ONE[n.type] ?? n.type} → {P(n.to)}</span>
+                        <span className="num text-[13px] text-fg-2">топы: в {n.pro}% раундов{n.proRt != null ? `, на ${t(n.proRt)}` : ""}</span>
+                        <span className={`num text-[13px] font-bold ${n.mine > 0 ? "text-ok" : n.pro >= 40 ? "text-danger" : "text-fg-3"}`}>ты: {n.mine} из {z.rounds}{n.mine > 0 && n.mineRt != null ? `, на ${t(n.mineRt)}` : ""}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {z.odd.length > 0 && (
+                <p className="mt-3 text-[13.5px] text-fg-2">
+                  Твои гранаты отсюда, которых у топов с этой позиции нет: {z.odd.map((o) => `${NADE_ONE[o.type] ?? o.type} → ${P(o.to)}${o.rounds > 1 ? ` ×${o.rounds}` : ""}`).join(", ")}. Это не обязательно ошибка — но проверь, что она что-то закрывает.
+                </p>
+              )}
+            </>
+          ) : (
+            <p className="mt-2 text-[14px] text-fg-2">Топы в библиотеке на этой позиции почти не стоят — сравнить не с чем. Возможно, это место не для начала раунда.</p>
+          )}
+          {z.moments.length > 0 && (
+            <div className="mt-4 space-y-2">
+              <div className="text-[12px] font-bold uppercase tracking-wide text-fg-3">Что было не так</div>
+              {z.moments.map((m, i) => {
+                const key = `role-${z.side}-${z.zone}-${i}`;
+                const x = roleText(m);
+                const on = open === key;
+                return (
+                  <div key={key} className={`rounded-xl border bg-bg/60 ${on ? "border-accent" : "border-warn/40"}`}>
+                    <button type="button" onClick={() => setOpen(on ? null : key)} className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 text-left">
+                      <span className="text-[12.5px] font-bold text-fg-3">Раунд {m.round}</span>
+                      <span className="min-w-0 flex-1 text-[14.5px] font-semibold">{x.body}</span>
+                      <span className="rounded-full bg-warn/15 px-2 py-0.5 text-[11.5px] font-bold text-warn">{x.tag}</span>
+                      <span className="text-[12.5px] font-semibold text-accent">{on ? "скрыть" : "▶ ты / про"}</span>
+                    </button>
+                    {on && <div className="px-3 pb-3"><Compare f={f} m={m} me={data.player.name} /></div>}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          {z.pro && z.moments.length === 0 && <p className="mt-3 text-[14px] text-ok">Явных расхождений с топами на этой позиции не нашли.</p>}
+        </section>
+      ))}
+    </>
+  );
 }
 
 const TONE = { good: "border-ok/30", warn: "border-warn/40", bad: "border-danger/40" };
@@ -454,7 +576,7 @@ function FindingBlock({ f, data, open, setOpen }: { f: Finding; data: Report; op
 const NADE_TOPICS = ["utility", "flashes"];
 /** Короткие названия тем для кнопок: заголовок темы — целое предложение с цифрами */
 const SHORT: Record<string, string> = { trades: "Размены", opening_deaths: "Первые смерти", aim: "Стрельба", utility: "Раскидки", flashes: "Флешки", repeeks: "Повторные выходы", clutches: "Клатчи", economy: "Экономика", positions: "Позиции" };
-type TabKey = "main" | "mistakes" | "nades" | "rounds" | "clips";
+type TabKey = "main" | "mistakes" | "nades" | "roles" | "rounds" | "clips";
 
 export function CoachReport({ analysisId, steamid, nick }: { analysisId: string; steamid: string; nick?: string | null }) {
   const { data, error } = useGzJson<Report>(`/api/analysis/coach/${analysisId}/${steamid}`);
@@ -466,7 +588,8 @@ export function CoachReport({ analysisId, steamid, nick }: { analysisId: string;
   const s = data.stats;
   const findings = [...data.findings].sort((a, b) => ORDER.indexOf(a.topic) - ORDER.indexOf(b.topic));
   const bad = (f: Finding) => f.moments.filter((m) => momentText(f, m).tone !== "good").length;
-  const mistakes = findings.filter((f) => !NADE_TOPICS.includes(f.topic));
+  const role = findings.find((f) => f.topic === "role" && f.zones?.length);
+  const mistakes = findings.filter((f) => !NADE_TOPICS.includes(f.topic) && f.topic !== "role");
   const nades = findings.filter((f) => NADE_TOPICS.includes(f.topic));
   const metrics = metricsOf(data);
   const ranked = [...metrics].sort((a, b) => gap(a) - gap(b));
@@ -479,6 +602,7 @@ export function CoachReport({ analysisId, steamid, nick }: { analysisId: string;
     { key: "main", label: "Главное" },
     { key: "mistakes", label: "Ошибки и как играют про", n: mistakes.reduce((a, f) => a + bad(f), 0) },
     { key: "nades", label: "Гранаты", n: nades.reduce((a, f) => a + bad(f), 0) },
+    ...(role ? [{ key: "roles" as const, label: "Позиции", n: role.moments.length }] : []),
     ...(rounds.length ? [{ key: "rounds" as const, label: "Раунды", n: rounds.length }] : []),
     ...(clips.length ? [{ key: "clips" as const, label: "Хайлайты", n: clips.length }] : []),
   ];
@@ -569,6 +693,8 @@ export function CoachReport({ analysisId, steamid, nick }: { analysisId: string;
           {nades.length ? nades.map((f) => <FindingBlock key={f.topic} f={f} data={data} open={open} setOpen={setOpen} />) : <p className="text-[14px] text-fg-2">В этой игре гранаты для сравнения не найдены.</p>}
         </>
       )}
+
+      {tab === "roles" && role && <Roles f={role} data={data} open={open} setOpen={setOpen} />}
 
       {tab === "rounds" && rounds.length > 0 && <RoundsList list={rounds} me={data.player.name} analysisId={analysisId} />}
 

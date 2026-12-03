@@ -7,6 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import zlib from "node:zlib";
 import { situations } from "./situations.mjs";
+import { proRoles, roleNades, roleNumbers, roleRounds } from "./roles.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CACHE = path.join(HERE, "cache");
@@ -413,6 +414,54 @@ export function coach(myId, steamid) {
   for (const c of sit.clutches.filter((c) => c.hero === i)) tag(c.round, `клатч 1v${c.vs} — ${c.won ? "вытащил" : "проиграл"}`);
   for (const r of myRe) tag(r.round, r.died ? "повторный выход — умер" : "повторный выход");
   const rt = (r, tick) => Math.round(((tick - r.freezeEnd) / TR) * 10) / 10;
+  // 11. позиция: какие зоны карты играл игрок и как эти же зоны играют топы — гранаты с позиции, сколько стоит,
+  // когда уходит (перетяжка), ранние смерти. Каждое расхождение — момент с номером раунда.
+  const roleLib = proRoles(pros);
+  const myRoles = roleRounds(me).filter((x) => x.player === i).map((x) => ({ ...x, ref: ref(x.round, x.t) }));
+  const roleGroups = new Map();
+  for (const x of myRoles) { const k = `${x.side}|${x.zone}`; if (!roleGroups.has(k)) roleGroups.set(k, []); roleGroups.get(k).push(x); }
+  const zones = [];
+  for (const g of [...roleGroups.values()].sort((x, y) => y.length - x.length).slice(0, 8)) {
+    const pro = roleLib.find((p) => p.side === g[0].side && p.zone === g[0].zone) ?? null;
+    const myNadesHere = roleNades(g);
+    const nades = (pro?.nades ?? []).filter((n) => n.share >= 20).slice(0, 6).map((n) => {
+      const m = myNadesHere.find((x) => x.type === n.type && x.to === n.to);
+      return { type: n.type, to: n.to, pro: n.share, proRt: n.rt, mine: m?.rounds ?? 0, mineRt: m?.rt ?? null, example: n.examples[0] ?? null };
+    });
+    // мои гранаты с этой позиции, которых у топов отсюда нет
+    const odd = pro ? myNadesHere.filter((m) => !pro.nades.some((n) => n.type === m.type && n.to === m.to)).map((m) => ({ type: m.type, to: m.to, rounds: m.rounds, rt: m.rt })) : [];
+    const moments = [];
+    if (pro) {
+      const ex = pro.examples[0] ? { analysis: pro.examples[0].analysis, round: pro.examples[0].round, t: pro.examples[0].t, who: pro.examples[0].who } : null;
+      for (const x of g) {
+        const lived = x.died ? x.died.at : 999;
+        if (x.died?.inZone && x.died.at < 30) { moments.push({ ...ref(x.round, x.died.t), kind: "early_death", at: x.died.at, traded: x.died.traded, proRate: pro.earlyDeath, pro: ex }); tag(x.round, "умер на позиции в начале раунда"); }
+        // ушёл рано, хотя топы тут стоят, и повода (стрельбы в другом месте) ещё не было
+        if (x.left && pro.stay40 >= 55 && x.left.at < 30 && !(x.elsewhere != null && x.elsewhere <= x.left.at)) { moments.push({ ...ref(x.round, x.left.t), kind: "left_early", at: x.left.at, to: x.left.to, proStay40: pro.stay40, pro: ex }); tag(x.round, "рано ушёл с позиции"); }
+        if (pro.react != null && pro.reactN >= 8) {
+          if (x.react != null && x.react > pro.react + 6) { moments.push({ ...ref(x.round, x.left.t), kind: "slow_rotate", react: x.react, proReact: pro.react, to: x.left.to, pro: ex }); tag(x.round, "поздняя перетяжка"); }
+          else if (x.stayedAfter && pro.stayedAfter <= 15 && x.endAt - x.elsewhere >= pro.react + 10) { moments.push({ ...ref(x.round, x.t), kind: "no_rotate", waited: Math.round(x.endAt - x.elsewhere), proReact: pro.react, proTo: pro.leftTo[0]?.place ?? null, pro: ex }); tag(x.round, "не пошёл на перетяжку"); }
+        }
+        // главная граната позиции: топы кидают её отсюда чаще, чем в 40% раундов, а игрок дожил и не кинул (только при полной закупке)
+        const key = x.buy === "full" && nades.find((n) => n.pro >= 40 && lived > (n.proRt ?? 0) + 5 && !x.nades.some((q) => q.type === n.type && q.to === n.to));
+        if (key) { moments.push({ ...ref(x.round, x.t), kind: "no_nade", type: key.type, to: key.to, proShare: key.pro, proRt: key.proRt, pro: key.example ? { analysis: key.example.analysis, round: key.example.round, t: key.example.t, t1: key.example.t1, who: key.example.who } : ex }); tag(x.round, "не кинул гранату позиции"); }
+      }
+    }
+    zones.push({
+      side: g[0].side, zone: g[0].zone, rounds: g.length, me: roleNumbers(g),
+      pro: pro ? { rounds: pro.rounds, share: pro.share, win: pro.win, kpr: pro.kpr, death: pro.death, earlyDeath: pro.earlyDeath, traded: pro.traded, stay40: pro.stay40, stay60: pro.stay60, leftAt: pro.leftAt, leftTo: pro.leftTo, react: pro.react, reactN: pro.reactN, stayedAfter: pro.stayedAfter, nadesPerRound: pro.nadesPerRound, pros: pro.pros, examples: pro.examples } : null,
+      nades, odd, moments: moments.sort((x, y) => x.round - y.round),
+    });
+  }
+  if (zones.length) {
+    findings.push({
+      topic: "role",
+      title: `Твои позиции: ${zones.slice(0, 3).map((z) => `${z.zone} (${z.side === "T" ? "атака" : "защита"}, ${z.rounds} р.)`).join(", ")}`,
+      zones,
+      moments: zones.flatMap((z) => z.moments.map((m) => ({ ...m, zone: z.zone, side: z.side }))),
+    });
+  }
+
   const roundsStory = [];
   for (const r of me.rounds) {
     const start = frameAt(r, r.freezeEnd);

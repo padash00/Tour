@@ -8,6 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import zlib from "node:zlib";
 import { situations } from "./situations.mjs";
+import { proRoles } from "./roles.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CACHE = path.join(HERE, "cache");
@@ -164,8 +165,10 @@ for (const [map, list] of byMap) {
   }
 
   const knowledge = {
-    v: 2, map, at: new Date().toISOString(), demos: list.length, rounds: roundsBySide, throws: throws.length, callouts: list[0].a.callouts,
+    v: 3, map, at: new Date().toISOString(), demos: list.length, rounds: roundsBySide, throws: throws.length, callouts: list[0].a.callouts,
     lineups, openings, trades, tradeByPlace, clutchStats, clutches, repeeks, setups,
+    // позиции: как топы играют каждую зону карты — гранаты, сколько стоят, когда и куда уходят, кто из про её играет
+    roles: proRoles(list),
   };
   const gz = zlib.gzipSync(JSON.stringify(knowledge), { level: 9 });
   const top = lineups.slice(0, 5).map((l) => `${l.side} ${l.type} ${l.from}→${l.to} ×${l.count}`).join("; ");
