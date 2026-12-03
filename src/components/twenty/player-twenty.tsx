@@ -29,7 +29,7 @@ export async function PlayerTwenty({ steamId, empty = null }: { steamId: string;
       <Link href={`/players/${v.steam_id}`} className="flex items-center gap-3 rounded-control border border-line-subtle bg-shell/60 px-3 py-2.5 transition-colors hover:border-line-strong" title={hint}>
         <Avatar src={p.avatar_url} name={p.nickname} size="sm" />
         <span className="min-w-0 flex-1">
-          <span className="block text-micro font-semibold uppercase tracking-[0.1em] text-fg-3">{label}</span>
+          <span className="block truncate text-micro font-semibold uppercase tracking-[0.1em] text-fg-3">{label}</span>
           <span className="block truncate text-[14px] font-semibold text-fg">{p.nickname}</span>
         </span>
         <span className="num shrink-0 text-meta text-fg-2">{lost ? t("поражений {n} из {m}", { n: v.games - v.wins, m: v.games }) : t("побед {n} из {m}", { n: v.wins, m: v.games })}</span>
@@ -48,7 +48,7 @@ export async function PlayerTwenty({ steamId, empty = null }: { steamId: string;
           </Button>
         }
       >
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,300px)_minmax(0,1fr)_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 gap-8 md:grid-cols-2 2xl:grid-cols-[minmax(0,300px)_minmax(0,1fr)_minmax(0,1fr)]">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-3">
               <span className={cn("num rounded-control px-3 py-1.5 text-[30px] font-extrabold leading-none", ratingTone(row.rating))}>{row.rating.toFixed(2)}</span>
