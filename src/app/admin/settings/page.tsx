@@ -26,6 +26,7 @@ const TABS = [
   { key: "workshop", label: "Карты из Workshop" },
   { key: "servers", label: "Серверы" },
   { key: "broadcast", label: "Трансляция" },
+  { key: "highlights", label: "Хайлайты" },
   { key: "security", label: "Безопасность" },
 ] as const;
 type TabKey = (typeof TABS)[number]["key"];
@@ -259,6 +260,7 @@ export default async function SettingsPage(props: PageProps<"/admin/settings">) 
       )}
 
       {settingTab && byKey.get(settingTab) && <SettingForm s={byKey.get(settingTab)!} />}
+      {tab === "highlights" && (["ALLSTAR_API_KEY", "ALLSTAR_WEBHOOK_AUTH", "ALLSTAR_MODE"] as const).map((k) => byKey.get(k) && <SettingForm key={k} s={byKey.get(k)!} />)}
       {tab === "servers" && byKey.get("MAX_PARALLEL_MATCHES") && <SettingForm s={byKey.get("MAX_PARALLEL_MATCHES")!} />}
       {tab === "servers" && byKey.get("INTERNET_IP") && <SettingForm s={byKey.get("INTERNET_IP")!} />}
       {tab === "servers" && byKey.get("TEAMSPEAK_ADDRESS") && <SettingForm s={byKey.get("TEAMSPEAK_ADDRESS")!} />}
