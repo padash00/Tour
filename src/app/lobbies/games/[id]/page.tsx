@@ -16,6 +16,8 @@ import { MapThumb } from "@/components/lobby/settings";
 import { DATA_TABLE } from "@/components/public/data-table";
 import { NavSection } from "@/components/shell/nav-section";
 import { Avatar, Button, Container, Panel, cn } from "@/components/ds";
+import { PlusBadge } from "@/components/plus-badge";
+import { isPremium } from "@/lib/premium";
 
 export const dynamic = "force-dynamic";
 
@@ -199,8 +201,9 @@ export default async function LobbyGamePage(props: PageProps<"/lobbies/games/[id
   const roster = [...game.team1.players, ...game.team2.players];
   const nickOf = new Map(roster.map((player) => [player.steam_id, player.nickname]));
   const steamIds = [...new Set([...roster.map((p) => p.steam_id), ...lines.map((l) => l.steam_id)])];
-  const { data: people } = steamIds.length ? await db().from("players").select("steam_id, avatar_url, faceit_elo").in("steam_id", steamIds) : { data: [] };
+  const { data: people } = steamIds.length ? await db().from("players").select("steam_id, avatar_url, faceit_elo, premium_until").in("steam_id", steamIds) : { data: [] };
   const person = new Map((people ?? []).map((p) => [p.steam_id, p]));
+  const plus = (steamId: string) => isPremium(person.get(steamId)?.premium_until);
   const nameOf = (l: { steam_id: string; name?: string | null }) => nickOf.get(l.steam_id) ?? l.name ?? l.steam_id;
 
   const winner = game.winner;
@@ -286,6 +289,7 @@ export default async function LobbyGamePage(props: PageProps<"/lobbies/games/[id
     <Link href={`/players/${l.steam_id}`} className="flex min-w-0 items-center gap-2.5 font-medium text-fg hover:text-accent">
       <Avatar src={person.get(l.steam_id)?.avatar_url} name={nameOf(l)} size="sm" />
       <span className="truncate">{nameOf(l)}</span>
+      {plus(l.steam_id) && <PlusBadge compact />}
     </Link>
   );
 
@@ -369,11 +373,12 @@ export default async function LobbyGamePage(props: PageProps<"/lobbies/games/[id
                 ]
               : [];
             return (
-              <div key={p.steam_id} className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 rounded-control border bg-surface px-3 py-2", mvp?.steam_id === p.steam_id ? "border-accent/50" : "border-line-subtle")}>
+              <div key={p.steam_id} className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 rounded-control border bg-surface px-3 py-2", mvp?.steam_id === p.steam_id ? "border-accent/50" : plus(p.steam_id) ? "border-premium/45" : "border-line-subtle")}>
                 <Avatar src={person.get(p.steam_id)?.avatar_url} name={p.nickname} size="sm" />
                 <div className="w-[150px] shrink-0">
                   <div className="flex items-center gap-2">
                     <Link href={`/players/${p.steam_id}`} className="min-w-0 truncate text-[14px] font-semibold text-fg hover:text-accent">{p.nickname}</Link>
+                    {plus(p.steam_id) && <PlusBadge />}
                     {mvp?.steam_id === p.steam_id && <span className="rounded-[5px] bg-accent/15 px-1.5 text-[10px] font-bold uppercase tracking-[0.08em] text-accent">MVP</span>}
                   </div>
                   <div className="num text-[11px] text-fg-3" title="FACEIT ELO">ELO {person.get(p.steam_id)?.faceit_elo ?? "—"}</div>
