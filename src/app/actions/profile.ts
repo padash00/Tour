@@ -6,6 +6,7 @@ import { getCurrentPlayer, requireAdmin, requirePlayer } from "@/lib/auth";
 import { safeNext } from "@/lib/redirect";
 import { uploadAvatar } from "@/lib/avatar";
 import { audit } from "@/lib/audit";
+import { isAdmin } from "@/lib/admin";
 import { isRateLimited } from "@/lib/data";
 import { fetchFaceitBySteamId } from "@/lib/faceit";
 import { NICK_COOLDOWN_DAYS, checkNick, nickCooldownLeft, nickKey, tempNick } from "@/lib/nick";
@@ -20,7 +21,7 @@ export async function refreshProfile(): Promise<ActionResult> {
   const t = await getT();
   const player = await requirePlayer();
   // каждый вызов ходит во внешние Steam/FACEIT API — не чаще раза в 15 секунд
-  if (await isRateLimited(player.id, "profile.refresh", 15)) return { error: t("Профиль только что обновлялся — подождите немного") };
+  if (!isAdmin(player) && (await isRateLimited(player.id, "profile.refresh", 15))) return { error: t("Профиль только что обновлялся — подождите немного") };
   await audit(player.id, "profile.refresh");
   const [profile, faceit] = await Promise.all([
     fetchSteamProfile(player.steam_id),
@@ -61,17 +62,19 @@ export async function setNickname(_prev: ActionResult, formData: FormData): Prom
   const player = await getCurrentPlayer();
   if (!player) return { error: t("Войдите на сайт") };
   const first = player.nick_pending;
-  const check = checkNick(String(formData.get("nickname") ?? ""));
+  // администратору сроки и частота не мешают: он проверяет платформу на себе
+  const admin = isAdmin(player);
+  const check = checkNick(String(formData.get("nickname") ?? ""), { admin });
   if (!check.ok) return { error: t(check.error) };
   if (!first && check.nick === player.nickname && player.custom_nickname) return { error: t("Это и есть ваш ник") };
-  const left = nickCooldownLeft(player.nickname_changed_at);
+  const left = admin ? 0 : nickCooldownLeft(player.nickname_changed_at);
   if (left) return { error: t("Ник можно менять раз в {n} дней. Осталось дней: {left}", { n: NICK_COOLDOWN_DAYS, left }) };
-  if (await isRateLimited(player.id, "nick.change", 5)) return { error: t("Слишком часто — подождите немного") };
+  if (!admin && (await isRateLimited(player.id, "nick.change", 5))) return { error: t("Слишком часто — подождите немного") };
   if (await nickTaken(check.key, player.id)) return { error: t("Этот ник уже занят — выберите другой") };
   const { error } = await db()
     .from("players")
     // первый выбор ника срок следующей смены не запускает
-    .update({ custom_nickname: check.nick, custom_nickname_key: check.key, nickname: check.nick, nick_pending: false, nickname_changed_at: first ? null : new Date().toISOString() })
+    .update({ custom_nickname: check.nick, custom_nickname_key: check.key, nickname: check.nick, nick_pending: false, nickname_changed_at: first || admin ? null : new Date().toISOString() })
     .eq("id", player.id);
   // два игрока одновременно выбрали один ник — второго останавливает уникальный индекс
   if (error) return { error: error.code === "23505" ? t("Этот ник уже занят — выберите другой") : t("Не удалось сохранить ник") };
@@ -117,7 +120,7 @@ export async function setAvatar(_prev: ActionResult, formData: FormData): Promis
   const t = await getT();
   const player = await requirePlayer();
   if (player.is_banned) return { error: t("Профиль заблокирован") };
-  if (await isRateLimited(player.id, "avatar.change", 10)) return { error: t("Слишком часто — подождите немного") };
+  if (!isAdmin(player) && (await isRateLimited(player.id, "avatar.change", 10))) return { error: t("Слишком часто — подождите немного") };
   const up = await uploadAvatar(player.id, formData.get("avatar") as File | null);
   if ("error" in up) return { error: t(up.error) };
   const { error } = await db().from("players").update({ avatar_url: up.url }).eq("id", player.id);

@@ -3,7 +3,9 @@ import { Gem } from "lucide-react";
 import { removeAvatar, setAvatar, setNickname } from "@/app/actions/profile";
 import { Avatar, FaceitLevel, PageTitle, Panel } from "@/components/ds";
 import { ActionForm, SubmitButton } from "@/components/forms";
+import { ViewerSync } from "@/components/me/viewer-sync";
 import { NickForm } from "@/components/profile/nick-form";
+import { isAdmin } from "@/lib/admin";
 import { requirePlayer } from "@/lib/auth";
 import { getT } from "@/lib/i18n/server";
 import { NICK_COOLDOWN_DAYS, nickCooldownLeft } from "@/lib/nick";
@@ -16,17 +18,19 @@ export const dynamic = "force-dynamic";
 export default async function SettingsProfilePage() {
   const t = await getT();
   const player = await requirePlayer("/me/settings");
-  const nickLeft = nickCooldownLeft(player.nickname_changed_at);
+  const admin = isAdmin(player);
+  const nickLeft = admin ? 0 : nickCooldownLeft(player.nickname_changed_at);
   const premium = isPremium(player.premium_until);
   return (
     <>
+      <ViewerSync stamp={`${player.nickname}|${player.avatar_url ?? ""}`} />
       <PageTitle>{t("Профиль")}</PageTitle>
       <p className="mt-1 text-[15px] text-fg-2">{t("Как вас видят на платформе: в профиле, рейтинге, лобби и матчах. Ник и аватар не зависят от Steam и FACEIT.")}</p>
       <div className="mt-5 grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_260px]">
         <div className="space-y-5">
           <Panel className="p-5 sm:p-6">
             <h2 className="text-[17px] font-bold text-fg">{t("Ник на сайте")}</h2>
-            <p className="mb-4 mt-1 text-meta text-fg-3">{t("Менять можно раз в {n} дней.", { n: NICK_COOLDOWN_DAYS })}</p>
+            <p className="mb-4 mt-1 text-meta text-fg-3">{admin ? t("Администратор меняет ник без ограничения по сроку.") : t("Менять можно раз в {n} дней.", { n: NICK_COOLDOWN_DAYS })}</p>
             <NickForm
               action={setNickname}
               current={player.nickname}
