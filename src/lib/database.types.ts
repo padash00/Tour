@@ -137,6 +137,114 @@ export type Database = {
         }
         Relationships: []
       }
+      allstar_clips: {
+        Row: {
+          clip_url: string
+          created_at: string
+          demo_file: string | null
+          extra: Json
+          id: string
+          length_s: number | null
+          lobby_game_id: string | null
+          map_number: number | null
+          match_id: string | null
+          notified_at: string | null
+          player_id: string | null
+          request_id: string | null
+          round_number: number | null
+          seen_at: string | null
+          snapshot_url: string | null
+          status: string
+          steam_id: string | null
+          thumb_url: string | null
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          clip_url: string
+          created_at?: string
+          demo_file?: string | null
+          extra?: Json
+          id: string
+          length_s?: number | null
+          lobby_game_id?: string | null
+          map_number?: number | null
+          match_id?: string | null
+          notified_at?: string | null
+          player_id?: string | null
+          request_id?: string | null
+          round_number?: number | null
+          seen_at?: string | null
+          snapshot_url?: string | null
+          status: string
+          steam_id?: string | null
+          thumb_url?: string | null
+          title?: string
+          updated_at?: string
+        }
+        Update: {
+          clip_url?: string
+          created_at?: string
+          demo_file?: string | null
+          extra?: Json
+          id?: string
+          length_s?: number | null
+          lobby_game_id?: string | null
+          map_number?: number | null
+          match_id?: string | null
+          notified_at?: string | null
+          player_id?: string | null
+          request_id?: string | null
+          round_number?: number | null
+          seen_at?: string | null
+          snapshot_url?: string | null
+          status?: string
+          steam_id?: string | null
+          thumb_url?: string | null
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      allstar_demos: {
+        Row: {
+          created_at: string
+          error: string | null
+          file: string
+          lobby_game_id: string | null
+          map_number: number
+          match_id: string | null
+          matchzy_id: number
+          mode: string
+          request_id: string | null
+          status: string
+        }
+        Insert: {
+          created_at?: string
+          error?: string | null
+          file: string
+          lobby_game_id?: string | null
+          map_number: number
+          match_id?: string | null
+          matchzy_id: number
+          mode: string
+          request_id?: string | null
+          status?: string
+        }
+        Update: {
+          created_at?: string
+          error?: string | null
+          file?: string
+          lobby_game_id?: string | null
+          map_number?: number
+          match_id?: string | null
+          matchzy_id?: number
+          mode?: string
+          request_id?: string | null
+          status?: string
+        }
+        Relationships: []
+      }
       app_settings: {
         Row: {
           key: string

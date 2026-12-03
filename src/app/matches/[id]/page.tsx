@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Gamepad2 } from "lucide-react";
 import { notFound } from "next/navigation";
 import { SocialDownloads } from "@/components/social-downloads";
+import { clipsOfGame } from "@/lib/allstar";
+import { ClipGrid } from "@/components/clips/clips";
 import { getMapImages } from "@/lib/settings";
 import { getT } from "@/lib/i18n/server";
 import { getMatchDemos } from "@/lib/demos";
@@ -94,6 +96,7 @@ export default async function MatchPage(props: PageProps<"/matches/[id]">) {
     // разбор карт (2D-повтор) — появляется сам после каждой карты
     m.status === "finished" || m.status === "live" ? analysesOfMatch(m.id) : Promise.resolve([]),
   ]);
+  const matchClips = await clipsOfGame({ matchId: m.id }).catch(() => []);
 
   const roundMaps = ["live", "finished"].includes(m.status)
     ? await getMatchRounds(
@@ -180,6 +183,12 @@ export default async function MatchPage(props: PageProps<"/matches/[id]">) {
           {t("Демо скачивается прямо с сервера клуба. Если браузер предупредит о небезопасной загрузке — выберите «Сохранить».")}{" "}
           {t("Открыть в CS2: положите файл в папку game\\csgo и введите в консоли playdemo имя_файла.")}
         </p>
+      )}
+      {matchClips.length > 0 && (
+        <div className="mt-6">
+          <div className="mb-2 text-micro font-semibold uppercase tracking-[0.12em] text-accent">{t("Хайлайты матча")}</div>
+          <ClipGrid clips={matchClips} where="matchResults" showPlayer />
+        </div>
       )}
       {(m.status === "finished" || (m.status === "live" && m.maps.some((x) => x.status === "finished"))) && m.team1 && m.team2 && (
         <div className="mt-5">

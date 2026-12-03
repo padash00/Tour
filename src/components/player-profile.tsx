@@ -94,6 +94,8 @@ export async function PlayerProfile({
   progress = [],
   weapons = [],
   h2h = [],
+  tabs,
+  body,
 }: {
   player: Player;
   team: { name: string; tag: string; logo_url: string | null } | null;
@@ -105,6 +107,10 @@ export async function PlayerProfile({
   progress?: ProgressItem[];
   weapons?: WeaponStat[];
   h2h?: HeadToHead[];
+  /** переключатель вкладок под шапкой профиля */
+  tabs?: React.ReactNode;
+  /** содержимое другой вкладки: показывается вместо статистики */
+  body?: React.ReactNode;
 }) {
   const t = await getT();
   const main = [
@@ -195,9 +201,12 @@ export async function PlayerProfile({
             ))}
           </div>
           {!agg && <p className="mt-5 text-meta text-fg-3">{t("Статистика появится после первого матча на F16 Arena.")}</p>}
+          {tabs}
         </Container>
       </div>
 
+      {body ?? (
+      <>
       {/* без сыгранных карт блока нет вовсе — иначе пустой отступ над матчами */}
       {agg && (
         <Container width="wide" className="py-10 sm:py-12">
@@ -320,6 +329,8 @@ export async function PlayerProfile({
             </div>
           </Container>
         </Region>
+      )}
+      </>
       )}
     </>
   );

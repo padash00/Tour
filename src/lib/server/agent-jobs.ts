@@ -13,6 +13,7 @@ import { lobbyTick } from "../lobby";
 import { refreshStaleProfilesTick } from "../profile-sync";
 import { checkCs2UpToDate, pruneIngest } from "./ops";
 import { balanceServersTick } from "./server-balance";
+import { allstarTick } from "../allstar";
 
 export type AgentJobLane = "dispatch" | "maintenance";
 export type SafeJob = (name: string, job: () => Promise<unknown>) => Promise<void>;
@@ -41,6 +42,8 @@ export async function runAgentJobs(lane: AgentJobLane, safely: SafeJob, cs2Patch
   await safely("dedupe prune", pruneIngest);
   await safely("profile sync", refreshStaleProfilesTick);
   await safely("auto maintenance", autoMaintenanceTick);
+  // хайлайты: новое демо сыгранной карты уходит в Allstar (по одному за проход)
+  await safely("allstar clips", allstarTick);
   // капитанам раз в день — кто из состава ещё не подтвердил Telegram
   await safely("tg captain remind", captainLinkRemindTick);
   await safely("tg link remind", () => groupLinkRemindTick());

@@ -48,6 +48,9 @@ export const SETTINGS = {
     secret: false,
     hint: "Демо карт лежат на серверном ПК, игроки скачивают их со страницы матча. Старше этого срока агент удаляет. Пусто — 7 дней, максимум 365.",
   },
+  ALLSTAR_API_KEY: { label: "Allstar: ключ сервера (хайлайты)", secret: true, hint: "developer.allstar.gg → Dashboard → Server API Key. Сайт отдаёт Allstar демо сыгранных карт, а тот делает клипы лучших моментов." },
+  ALLSTAR_WEBHOOK_AUTH: { label: "Allstar: строка авторизации уведомлений", secret: true, hint: "Та же строка, что в кабинете Allstar в поле Webhook Auth. Адрес для поля Webhook URL: https://tournament.f16-arena.kz/api/allstar/webhook" },
+  ALLSTAR_MODE: { label: "Allstar: какие клипы делать", secret: false, hint: "bp — каждому игроку его лучший момент (до 10 клипов с карты). potg — один лучший момент карты. Пусто — клипы не делаются." },
   OBSERVER_STEAM_IDS: {
     label: "SteamID observer-аккаунтов",
     secret: false,

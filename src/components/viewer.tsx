@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useSyncExternalStore } from "react";
 import type { Activity } from "@/lib/activity";
+import type { ClipView } from "@/lib/allstar";
 
 /**
  * «Кто смотрит» на клиенте. Публичные страницы кэшируются CDN и одинаковы для всех —
@@ -18,9 +19,9 @@ export type Viewer = {
 };
 export type { Activity };
 /** profileIncomplete — анкета игрока не заполнена (напоминание под шапкой) */
-type State = { status: "loading" | "ready"; player: Viewer | null; unread: number; dmUnread: number; activity: Activity | null; moreActivity: number; profileIncomplete: boolean; contactMissing: boolean };
+type State = { status: "loading" | "ready"; player: Viewer | null; unread: number; dmUnread: number; activity: Activity | null; moreActivity: number; profileIncomplete: boolean; contactMissing: boolean; clip: ClipView | null };
 
-const EMPTY: State = { status: "loading", player: null, unread: 0, dmUnread: 0, activity: null, moreActivity: 0, profileIncomplete: false, contactMissing: false };
+const EMPTY: State = { status: "loading", player: null, unread: 0, dmUnread: 0, activity: null, moreActivity: 0, profileIncomplete: false, contactMissing: false, clip: null };
 let state: State = EMPTY;
 const listeners = new Set<() => void>();
 let inflight: Promise<void> | null = null;
@@ -30,7 +31,7 @@ function emit(next: State) {
   listeners.forEach((l) => l());
 }
 
-type MeResponse = { player: Viewer | null; unread: number; dmUnread?: number; activity?: { top: Activity | null; more: number }; profileIncomplete?: boolean; contactMissing?: boolean };
+type MeResponse = { player: Viewer | null; unread: number; dmUnread?: number; activity?: { top: Activity | null; more: number }; profileIncomplete?: boolean; contactMissing?: boolean; clip?: ClipView | null };
 
 /** Случайный id вкладки — чтобы пульт считал гостей «на сайте»; никаких личных данных */
 function visitorId() {
@@ -60,6 +61,7 @@ export function refreshViewer() {
         moreActivity: d.activity?.more ?? 0,
         profileIncomplete: !!d.player && !!d.profileIncomplete,
         contactMissing: !!d.player && !!d.contactMissing,
+        clip: d.player ? (d.clip ?? null) : null,
       }),
     )
     .catch(() => emit({ ...state, status: "ready" }))

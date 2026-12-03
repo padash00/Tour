@@ -10,6 +10,7 @@ import { ViewerSync, useViewer } from "./viewer";
 import { LangSwitch } from "./lang-switch";
 import { ThemeSwitch } from "./theme-switch";
 import { useT } from "@/lib/i18n/client";
+import { ClipToast } from "./clips/clips";
 
 /**
  * Правая часть шапки: поиск · глобальная активность · уведомления · профиль (на телефоне — меню).
@@ -24,6 +25,7 @@ export function HeaderUser() {
   return (
     <div className="ml-auto flex min-w-0 items-center gap-1.5 sm:gap-2">
       <ViewerSync />
+      <ClipToast />
       <ActivityAnnouncer />
       <GlobalActivity />
       <SearchTrigger />

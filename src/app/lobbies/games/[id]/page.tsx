@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { db } from "@/lib/supabase";
 import { getGame } from "@/lib/lobby";
 import { getMatchDemos } from "@/lib/demos";
+import { clipsOfGame } from "@/lib/allstar";
+import { ClipGrid } from "@/components/clips/clips";
 import { mapLabel } from "@/lib/maps";
 import { MODES } from "@/lib/modes";
 import { getT } from "@/lib/i18n/server";
@@ -183,6 +185,8 @@ export default async function LobbyGamePage(props: PageProps<"/lobbies/games/[id
     getMatchDemos(game.matchzy_id).catch(() => ({ demos: [], online: false })),
   ]);
   const demos = demoInfo.demos.filter((d) => game.maps[d.mapNumber - 1]?.status === "finished");
+  // хайлайты Allstar: лучшие моменты игроков этой игры
+  const gameClips = await clipsOfGame({ lobbyGameId: game.id }).catch(() => []);
   const allStats = (rows ?? []) as unknown as Stat[];
   const facts = new Map(((factRows ?? []) as unknown as Fact[]).map((f) => [`${f.map_number}:${f.steam_id}`, f]));
   // номера карт в статистике идут с нуля или с единицы — приводим к порядку карт серии
@@ -529,6 +533,12 @@ export default async function LobbyGamePage(props: PageProps<"/lobbies/games/[id
               </p>
             </div>
           </div>
+          {gameClips.length > 0 && (
+            <div>
+              <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-accent">{t("Хайлайты матча")}</div>
+              <ClipGrid clips={gameClips} where="matchResults" showPlayer openId={one("clip") || null} className="lg:grid-cols-5" />
+            </div>
+          )}
         </div>
       ) : (
         <div className="space-y-4">
