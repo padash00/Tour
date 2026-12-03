@@ -80,7 +80,7 @@ export async function teamScout(teamId: string, mapFilter: string | null): Promi
   const hits = new Map<string, { n: number; row: { id: string; title: string; map: string; created_at: string } }>();
   await Promise.all(
     [...roster.keys()].map(async (steamid) => {
-      const { data } = await db().from("demo_analyses").select("id, title, map, created_at").eq("kind", "match").contains("players", [{ steamid }]).order("created_at", { ascending: false }).limit(60);
+      const { data } = await db().from("demo_analyses").select("id, title, map, created_at").eq("kind", "match").contains("players", JSON.stringify([{ steamid }])).order("created_at", { ascending: false }).limit(60);
       for (const row of data ?? []) {
         const h = hits.get(row.id) ?? { n: 0, row };
         h.n++;

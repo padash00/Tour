@@ -114,9 +114,10 @@ export async function analysisCard(id: string): Promise<AnalysisCard | null> {
   return (data as unknown as AnalysisCard | null) ?? null;
 }
 
-/** Разборы, где играл этот игрок (по steamid), новые сверху */
+/** Разборы, где играл этот игрок (по steamid), новые сверху. Условие передаётся строкой JSON: массив объектов клиент базы
+ * превращает в запись массива Postgres, и запрос по полю jsonb падает с ошибкой — список выходил пустым */
 export async function analysesOfPlayer(steamid: string): Promise<AnalysisCard[]> {
-  const { data } = await db().from("demo_analyses").select("*").eq("kind", "match").contains("players", [{ steamid }]).order("created_at", { ascending: false }).limit(100);
+  const { data } = await db().from("demo_analyses").select("*").eq("kind", "match").contains("players", JSON.stringify([{ steamid }])).order("created_at", { ascending: false }).limit(100);
   return (data ?? []) as unknown as AnalysisCard[];
 }
 
