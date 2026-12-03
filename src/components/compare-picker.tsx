@@ -19,6 +19,7 @@ export function ComparePicker({
   side = "b",
   other,
   className,
+  align = "right",
 }: {
   /** игрок, с которым сравниваем (остаётся на своей стороне) */
   self: string;
@@ -28,6 +29,8 @@ export function ComparePicker({
   /** второй игрок, если уже выбран (для смены стороны на странице сравнения) */
   other?: string;
   className?: string;
+  /** к какому краю кнопки прижат список: в узкой колонке слева — "left", иначе он уходит за край */
+  align?: "left" | "right";
 }) {
   const t = useT();
   const router = useRouter();
@@ -76,7 +79,7 @@ export function ComparePicker({
       </button>
       {open && (
         // на телефоне — по центру экрана: кнопка может стоять у левого края, и выпадашка ушла бы за экран
-        <div className="z-40 rounded-[12px] max-sm:fixed max-sm:inset-x-5 max-sm:top-24 sm:absolute sm:right-0 sm:mt-2 sm:w-[320px] border border-line bg-surface p-2 shadow-[0_20px_60px_-20px_rgba(0,0,0,0.8)]">
+        <div className={cn(align === "left" ? "sm:left-0" : "sm:right-0", "z-40 rounded-[12px] max-sm:fixed max-sm:inset-x-5 max-sm:top-24 sm:absolute sm:mt-2 sm:w-[320px] border border-line bg-surface p-2 shadow-[0_20px_60px_-20px_rgba(0,0,0,0.8)]")}>
           <input
             autoFocus
             value={q}

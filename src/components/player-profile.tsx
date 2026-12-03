@@ -206,8 +206,8 @@ export async function PlayerProfile({
       <div className="grid gap-6 lg:grid-cols-[300px_minmax(0,1fr)] lg:items-start lg:gap-8">
         {/* слева — карточка игрока: кто это, как связаться, сколько сыграно. На большом экране остаётся на месте при прокрутке */}
         <aside className="lg:sticky lg:top-20">
-          <div className="ds-card overflow-hidden rounded-feature border border-line-subtle bg-surface">
-            <div className="relative aspect-[4/3] overflow-hidden bg-surface-3 lg:aspect-square">
+          <div className="ds-card rounded-feature border border-line-subtle bg-surface">
+            <div className="relative aspect-[4/3] overflow-hidden rounded-t-[calc(var(--radius-feature)-1px)] bg-surface-3 lg:aspect-square">
               {player.avatar_url ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={player.avatar_url.replace(/_medium\.jpg$/, "_full.jpg")} alt="" className="absolute inset-0 size-full object-cover" />

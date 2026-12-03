@@ -145,7 +145,7 @@ export default async function PlayerPage(props: PageProps<"/players/[steamId]">)
       actions={
         <>
           <PlayerContact playerId={player.id} lastSeen={player.last_seen_at ?? null} />
-          <ComparePicker self={player.steam_id} players={(pickRes.data ?? []) as PickPlayer[]} label={t("Сравнить с игроком")} />
+          <ComparePicker self={player.steam_id} players={(pickRes.data ?? []) as PickPlayer[]} label={t("Сравнить с игроком")} align="left" />
         </>
       }
     />
