@@ -1,4 +1,5 @@
 import type { Player } from "@/lib/types";
+import { AdminBadge } from "@/components/admin-badge";
 import { FaceitLevel, PlayerIdentity } from "@/components/ds";
 import { tr } from "@/lib/i18n/core";
 import { getT } from "@/lib/i18n/server";
@@ -31,6 +32,7 @@ export async function RosterList({ items, slots }: { items: RosterItem[]; slots?
             meta={it.player.is_banned ? <span className="text-danger">{t("Заблокирован")}</span> : t(roleLabel[it.role])}
             trailing={
               <div className="flex items-center gap-3">
+                {it.player.is_admin && <AdminBadge />}
                 {isPremium(it.player.premium_until) && <PlusBadge />}
                 <FaceitLevel level={it.player.faceit_level} />
                 <span className="num hidden w-12 text-right text-meta text-fg-3 sm:block">{it.player.faceit_elo ?? "—"}</span>

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { AdminBadge } from "@/components/admin-badge";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { PlusBadge } from "@/components/plus-badge";
 import { deleteChatMessage, sendChatMessage, setChatMuted } from "@/app/actions/chat";
@@ -131,7 +132,7 @@ export function SiteChat() {
                       {m.nickname}
                     </Link>
                     {m.premium && <PlusBadge compact className="self-center" />}
-                    {m.is_admin && <span className="text-[11px] font-semibold uppercase tracking-wide text-accent">{t("админ")}</span>}
+                    {m.is_admin && <AdminBadge className="self-center" />}
                     <span className="num text-[11px] text-fg-4">{time.format(new Date(m.created_at))}</span>
                     {me?.admin && m.player_id !== me.id && (
                       <span className="ml-auto flex gap-3 text-[12px] opacity-60 group-hover:opacity-100">

@@ -12,7 +12,7 @@ export { TWENTY_MIN_MAPS, MAP_MIN, ROLE_MIN_MAPS, DUO_MIN, SEASON_MIN_MAPS, SEAS
 export type { TwentyRow, MapBoard, MapCell, Nomination, RecordItem, Duo, Relations, RoleKey, Season, Achievement, AchievementBoard, HistoryPoint } from "./twenty-core";
 
 export type TwentyEvening = { code: string; finished_at: string; matches: number };
-export type TwentyPlayer = { nickname: string; avatar_url: string | null; premium?: boolean };
+export type TwentyPlayer = { nickname: string; avatar_url: string | null; premium?: boolean; admin?: boolean };
 /** fixed — записанные итоги сезонов; null — таблицы итогов ещё нет или она не прочиталась (тогда считаем по истории) */
 /** Сыгранная игра для вкладки «Игры»: кто с кем играл, счёт серии и карт, убийства и смерти каждого за матч */
 export type MixGame = {
@@ -149,9 +149,9 @@ export async function loadTwentyData(): Promise<TwentyData> {
   const players: Record<string, TwentyPlayer> = {};
   const elo: Record<string, number> = {};
   for (let i = 0; i < steamIds.length; i += 200) {
-    const { data: rows } = await db().from("players").select("steam_id, nickname, avatar_url, faceit_elo, premium_until").in("steam_id", steamIds.slice(i, i + 200)).throwOnError();
+    const { data: rows } = await db().from("players").select("steam_id, nickname, avatar_url, faceit_elo, premium_until, is_admin").in("steam_id", steamIds.slice(i, i + 200)).throwOnError();
     for (const p of rows ?? []) {
-      players[p.steam_id] = { nickname: p.nickname, avatar_url: p.avatar_url, premium: isPremium(p.premium_until) };
+      players[p.steam_id] = { nickname: p.nickname, avatar_url: p.avatar_url, premium: isPremium(p.premium_until), admin: !!p.is_admin };
       if (p.faceit_elo) elo[p.steam_id] = p.faceit_elo;
     }
   }

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AdminBadge } from "@/components/admin-badge";
 import { ExternalLink, Gem } from "lucide-react";
 import { formatDate, mapName } from "@/lib/format";
 import type { HeadToHead, PlayerAgg, WeaponStat } from "@/lib/stats";
@@ -222,6 +223,7 @@ export async function PlayerProfile({
               ) : null}
             </div>
             <div className="px-5 pt-4">
+              {player.is_admin && <div className="mb-1.5"><AdminBadge className="h-[22px] px-2 text-[11px]" /></div>}
               {isPremium(player.premium_until) ? (
                 <div className="inline-flex items-center gap-1.5 rounded-chip bg-premium px-2 py-0.5 text-micro font-extrabold uppercase tracking-[0.1em] text-premium-ink" title={t("Подписчик F16")}>
                   <Gem className="size-3.5" aria-hidden />PLUS · {premiumLevel(premiumTenure(player.premium_days, player.premium_until)).level.label}</div>

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { AdminBadge } from "@/components/admin-badge";
 import { Crown, Headphones } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import * as A from "@/app/actions/lobby";
@@ -235,6 +236,7 @@ export function PlayerLine({
           <Link href={`/players/${m.steam_id}`} className={cn("truncate text-[14px] font-medium hover:text-accent", "text-fg")}>
             {m.nickname}
           </Link>
+          {m.admin && <AdminBadge />}
           {m.premium && !big && <PlusBadge label={t("Подписка F16")} />}
           {m.voice && (
             <span className="shrink-0 text-ok" title={t("В TeamSpeak — бот переведёт в комнату команды")}>

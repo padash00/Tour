@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AdminBadge } from "@/components/admin-badge";
 import { isPremium } from "@/lib/premium";
 import { PlusBadge } from "@/components/plus-badge";
 import Link from "next/link";
@@ -82,6 +83,7 @@ export default async function PlayersPage(props: PageProps<"/players">) {
                           {isOnline(player.last_seen_at, now) && <span className="absolute -bottom-0.5 -right-0.5 size-3 rounded-full border-2 border-surface bg-ok" title={t("в сети")} />}
                         </span>
                         <span className={cn("text-[15px] font-semibold transition-colors group-hover:text-accent", isPremium(player.premium_until) && "text-premium")}>{player.nickname}</span>
+                        {player.is_admin && <AdminBadge />}
                         {isPremium(player.premium_until) && <PlusBadge />}
                         {player.is_banned && <span className="text-micro font-semibold uppercase tracking-[0.12em] text-danger">{t("бан")}</span>}
                       </Link>

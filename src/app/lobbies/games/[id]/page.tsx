@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AdminBadge } from "@/components/admin-badge";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/supabase";
@@ -201,9 +202,10 @@ export default async function LobbyGamePage(props: PageProps<"/lobbies/games/[id
   const roster = [...game.team1.players, ...game.team2.players];
   const nickOf = new Map(roster.map((player) => [player.steam_id, player.nickname]));
   const steamIds = [...new Set([...roster.map((p) => p.steam_id), ...lines.map((l) => l.steam_id)])];
-  const { data: people } = steamIds.length ? await db().from("players").select("steam_id, avatar_url, faceit_elo, premium_until").in("steam_id", steamIds) : { data: [] };
+  const { data: people } = steamIds.length ? await db().from("players").select("steam_id, avatar_url, faceit_elo, premium_until, is_admin").in("steam_id", steamIds) : { data: [] };
   const person = new Map((people ?? []).map((p) => [p.steam_id, p]));
   const plus = (steamId: string) => isPremium(person.get(steamId)?.premium_until);
+  const adm = (steamId: string) => !!person.get(steamId)?.is_admin;
   const nameOf = (l: { steam_id: string; name?: string | null }) => nickOf.get(l.steam_id) ?? l.name ?? l.steam_id;
 
   const winner = game.winner;
@@ -289,6 +291,7 @@ export default async function LobbyGamePage(props: PageProps<"/lobbies/games/[id
     <Link href={`/players/${l.steam_id}`} className="flex min-w-0 items-center gap-2.5 font-medium text-fg hover:text-accent">
       <Avatar src={person.get(l.steam_id)?.avatar_url} name={nameOf(l)} size="sm" />
       <span className="truncate">{nameOf(l)}</span>
+      {adm(l.steam_id) && <AdminBadge compact />}
       {plus(l.steam_id) && <PlusBadge compact />}
     </Link>
   );
@@ -378,6 +381,7 @@ export default async function LobbyGamePage(props: PageProps<"/lobbies/games/[id
                 <div className="w-[150px] shrink-0">
                   <div className="flex items-center gap-2">
                     <Link href={`/players/${p.steam_id}`} className={cn("min-w-0 truncate text-[14px] font-semibold hover:text-accent", plus(p.steam_id) ? "text-premium" : "text-fg")}>{p.nickname}</Link>
+                    {adm(p.steam_id) && <AdminBadge />}
                     {plus(p.steam_id) && <PlusBadge />}
                     {mvp?.steam_id === p.steam_id && <span className="rounded-[5px] bg-accent/15 px-1.5 text-[10px] font-bold uppercase tracking-[0.08em] text-accent">MVP</span>}
                   </div>

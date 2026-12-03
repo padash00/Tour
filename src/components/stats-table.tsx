@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { AdminBadge } from "@/components/admin-badge";
 import { Star } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import type { PlayerAgg, TeamStatRow } from "@/lib/stats";
@@ -12,7 +13,7 @@ import { PlusBadge } from "@/components/plus-badge";
 
 type Row = PlayerAgg & {
   team?: { name: string; tag: string } | null;
-  player?: { nickname: string; avatar_url: string | null; steam_id: string; premium?: boolean } | null;
+  player?: { nickname: string; avatar_url: string | null; steam_id: string; premium?: boolean; admin?: boolean } | null;
 };
 
 type Sort = { key: string; dir: 1 | -1 };
@@ -184,6 +185,7 @@ export function PlayerStatsTable({
                 <span className="min-w-0">
                   <span className="flex items-center gap-1.5">
                     <span className={cn("truncate font-semibold", p.player?.premium ? "text-premium" : "text-fg", compact ? "max-w-[110px] xl:max-w-[150px]" : "max-w-[180px]")}>{nick}</span>
+                    {p.player?.admin && <AdminBadge compact />}
                     {p.player?.premium && <PlusBadge compact />}
                     {mvpSteamId === p.steam_id && <Star className="size-3.5 shrink-0 fill-gold text-gold" aria-label={t("Лучший игрок команды")} />}
                     {me(p.steam_id) && <span className="shrink-0 rounded-full bg-accent-dim px-1.5 text-[11px] font-bold text-accent">{t("это вы")}</span>}

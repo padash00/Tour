@@ -45,6 +45,7 @@ export type ViewMember = {
   slot: Slot;
   /** действует подписка — значок у ника и подсветка строки */
   premium: boolean;
+  admin?: boolean;
   ready: boolean;
   online: boolean;
   /** на сервере TeamSpeak клуба с привязкой к профилю — бот переведёт его в комнату команды */
@@ -366,6 +367,7 @@ export async function buildLobbyView(code: string, viewer: Player | null, opts: 
             faceit_elo: elo,
             slot: m.slot,
             premium: isPremium(m.player.premium_until),
+            admin: !!m.player.is_admin,
             ready: m.ready,
             online: isOnline(m),
             voice: inVoice.has(m.player_id),
