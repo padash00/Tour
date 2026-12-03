@@ -63,11 +63,11 @@ const ABOUT: Record<string, string> = {
 function StatCard({ label, me, pro, better }: { label: string; me: number; pro: number; better: "up" | "down"; }) {
   const good = better === "up" ? me >= pro : me <= pro;
   return (
-    <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3">
-      <div className="text-[12.5px] text-white/55">{label}</div>
+    <div className="rounded-xl border border-line-subtle bg-ink/[0.04] p-3">
+      <div className="text-[12.5px] text-fg-2">{label}</div>
       <div className="mt-1 flex items-baseline gap-2">
-        <span className={`num text-[24px] font-black ${good ? "text-[#9fe870]" : "text-[#ff8a7a]"}`}>{me}</span>
-        <span className="text-[13px] text-white/45">топы {pro}</span>
+        <span className={`num text-[24px] font-black ${good ? "text-ok" : "text-danger"}`}>{me}</span>
+        <span className="text-[13px] text-fg-3">топы {pro}</span>
       </div>
     </div>
   );
@@ -79,11 +79,11 @@ function SkillRow({ items }: { items: (readonly [string, Pair, "up" | "down", st
       {items.map(([label, [me, pro], better, unit]) => {
         const good = me == null || pro == null ? null : better === "up" ? me >= pro : me <= pro;
         return (
-          <div key={label} className="rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2">
-            <div className="text-[12px] text-white/55">{label}</div>
+          <div key={label} className="rounded-lg border border-line-subtle bg-ink/[0.04] px-3 py-2">
+            <div className="text-[12px] text-fg-2">{label}</div>
             <div className="mt-0.5 flex items-baseline gap-1.5">
-              <span className={`num text-[19px] font-black ${good == null ? "text-white" : good ? "text-[#9fe870]" : "text-[#ff8a7a]"}`}>{me ?? "—"}{me != null ? unit ?? "" : ""}</span>
-              <span className="text-[12px] text-white/45">топы {pro ?? "—"}{pro != null ? unit ?? "" : ""}</span>
+              <span className={`num text-[19px] font-black ${good == null ? "text-fg" : good ? "text-ok" : "text-danger"}`}>{me ?? "—"}{me != null ? unit ?? "" : ""}</span>
+              <span className="text-[12px] text-fg-3">топы {pro ?? "—"}{pro != null ? unit ?? "" : ""}</span>
             </div>
           </div>
         );
@@ -125,7 +125,7 @@ function momentText(f: Finding, m: Moment) {
   }
 }
 
-const TONE = { good: "border-[#9fe870]/30", warn: "border-[#ffb347]/40", bad: "border-[#ff6a5a]/40" };
+const TONE = { good: "border-ok/30", warn: "border-warn/40", bad: "border-danger/40" };
 
 function Compare({ f, m, me }: { f: Finding; m: Moment; me: string }) {
   const myEnd = f.topic === "clutches" ? (m.end ?? m.t) + 2 * TR : (m.t1 ?? m.t) + (f.topic === "utility" && m.type === "smoke" ? 5 : 3) * TR;
@@ -135,17 +135,17 @@ function Compare({ f, m, me }: { f: Finding; m: Moment; me: string }) {
   return (
     <div className="mt-3 grid gap-3 lg:grid-cols-2">
       <div>
-        <div className="mb-1.5 text-[13px] font-bold text-white/80">Ты · {me} · раунд {m.round}</div>
+        <div className="mb-1.5 text-[13px] font-bold text-fg">Ты · {me} · раунд {m.round}</div>
         <ClipView analysisId={m.analysis} clip={{ round: m.round, from: myFrom, to: f.topic === "positions" ? m.t + 4 * TR : myEnd }} focusName={me} />
       </div>
       <div>
         {pro ? (
           <>
-            <div className="mb-1.5 text-[13px] font-bold text-[#d4ff1f]">Про · {pro.who} · раунд {pro.round}{pro.from ? ` · ${P(pro.from)} → ${P(pro.to)}` : ""}</div>
+            <div className="mb-1.5 text-[13px] font-bold text-accent">Про · {pro.who} · раунд {pro.round}{pro.from ? ` · ${P(pro.from)} → ${P(pro.to)}` : ""}</div>
             <ClipView analysisId={pro.analysis} clip={{ round: pro.round, from: f.topic === "clutches" ? pro.t - TR : pro.t - 5 * TR, to: proEnd }} focusName={pro.who} />
           </>
         ) : (
-          <div className="flex h-full min-h-40 items-center justify-center rounded-2xl border border-dashed border-white/15 p-6 text-center text-[14px] text-white/55">
+          <div className="flex h-full min-h-40 items-center justify-center rounded-2xl border border-dashed border-line p-6 text-center text-[14px] text-fg-2">
             {f.topic === "trades"
               ? "Здесь сравнивать не с кем: суть ошибки — ты был один. Держись в 1–2 секундах от напарника, чтобы он мог разменять."
               : f.topic === "aim"
@@ -162,21 +162,21 @@ function Compare({ f, m, me }: { f: Finding; m: Moment; me: string }) {
 
 /** Простая разметка ответа тренера: ### заголовки, списки, **жирный** */
 function Md({ text }: { text: string }) {
-  const inline = (s: string): ReactNode[] => s.split(/(\*\*[^*]+\*\*)/g).map((x, i) => (x.startsWith("**") && x.endsWith("**") ? <strong key={i} className="text-white">{x.slice(2, -2)}</strong> : x));
+  const inline = (s: string): ReactNode[] => s.split(/(\*\*[^*]+\*\*)/g).map((x, i) => (x.startsWith("**") && x.endsWith("**") ? <strong key={i} className="text-fg">{x.slice(2, -2)}</strong> : x));
   const out: ReactNode[] = [];
   let list: ReactNode[] = [];
   const flush = () => { if (list.length) { out.push(<ul key={`u${out.length}`} className="ml-5 list-disc space-y-1.5">{list}</ul>); list = []; } };
   text.split("\n").forEach((line, i) => {
     const l = line.trim();
     if (!l) { flush(); return; }
-    if (l.startsWith("### ")) { flush(); out.push(<h3 key={i} className="mt-4 text-[16px] font-extrabold text-[#d4ff1f] first:mt-0">{l.slice(4)}</h3>); return; }
+    if (l.startsWith("### ")) { flush(); out.push(<h3 key={i} className="mt-4 text-[16px] font-extrabold text-accent first:mt-0">{l.slice(4)}</h3>); return; }
     const li = /^(?:[-•*]|\d+[.)])\s+(.*)$/.exec(l);
     if (li) { list.push(<li key={i}>{inline(li[1])}</li>); return; }
     flush();
     out.push(<p key={i}>{inline(l)}</p>);
   });
   flush();
-  return <div className="space-y-2 text-[14.5px] leading-relaxed text-white/85">{out}</div>;
+  return <div className="space-y-2 text-[14.5px] leading-relaxed text-fg">{out}</div>;
 }
 
 function CoachText({ analysisId, steamid }: { analysisId: string; steamid: string }) {
@@ -192,16 +192,16 @@ function CoachText({ analysisId, steamid }: { analysisId: string; steamid: strin
     setState(r.ok ? { text: d.text, at: d.at, loading: false } : { text: state.text, loading: false, error: d.error ?? `HTTP ${r.status}` });
   };
   return (
-    <div className="rounded-2xl border border-[#d4ff1f]/30 bg-[#0f120c] p-4 text-white sm:p-5">
+    <div className="ds-card rounded-feature border border-accent/40 bg-surface p-4 text-fg sm:p-5">
       <div className="flex flex-wrap items-center gap-3">
-        <div className="text-[13px] font-bold uppercase tracking-wide text-[#d4ff1f]">ИИ-тренер</div>
-        {state.at && <span className="text-[12px] text-white/40">написан {new Date(state.at).toLocaleString("ru-RU")}</span>}
-        <button type="button" onClick={write} disabled={state.loading} className="ml-auto rounded-md bg-[#d4ff1f] px-3 py-1.5 text-[13px] font-bold text-[#0b0d09] disabled:opacity-50">
+        <div className="text-[13px] font-bold uppercase tracking-wide text-accent">ИИ-тренер</div>
+        {state.at && <span className="text-[12px] text-fg-3">написан {new Date(state.at).toLocaleString("ru-RU")}</span>}
+        <button type="button" onClick={write} disabled={state.loading} className="ml-auto rounded-md bg-accent px-3 py-1.5 text-[13px] font-bold text-accent-ink disabled:opacity-50">
           {state.loading ? "Тренер пишет… (до минуты)" : state.text ? "Переписать" : "Написать разбор"}
         </button>
       </div>
-      {state.error && <p className="mt-2 text-[13.5px] text-[#ff8a7a]">Не получилось: {state.error}</p>}
-      {state.text ? <div className="mt-3"><Md text={state.text} /></div> : !state.loading && <p className="mt-2 text-[14px] text-white/55">Тренер посмотрит все сравнения ниже и напишет, что главное, где ошибки (с раундами и примером про) и что делать в следующей игре.</p>}
+      {state.error && <p className="mt-2 text-[13.5px] text-danger">Не получилось: {state.error}</p>}
+      {state.text ? <div className="mt-3"><Md text={state.text} /></div> : !state.loading && <p className="mt-2 text-[14px] text-fg-2">Тренер посмотрит все сравнения ниже и напишет, что главное, где ошибки (с раундами и примером про) и что делать в следующей игре.</p>}
     </div>
   );
 }
@@ -222,54 +222,54 @@ function RoundsList({ list, me, analysisId }: { list: RoundStory[]; me: string; 
   const [onlyBad, setOnlyBad] = useState(false);
   const shown = onlyBad ? list.filter((r) => r.tags.some((x) => BAD_TAGS.includes(x)) || !r.won) : list;
   return (
-    <section className="rounded-2xl bg-[#0f120c] p-4 text-white sm:p-5">
+    <section className="ds-card rounded-feature border border-line-subtle bg-surface p-4 text-fg sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-[18px] font-extrabold">Каждый раунд: что ты делал</h2>
-        <button type="button" onClick={() => setOnlyBad((v) => !v)} className="rounded-lg bg-white/10 px-3 py-1.5 text-[13px] font-bold text-white/85 hover:bg-white/15">
+        <button type="button" onClick={() => setOnlyBad((v) => !v)} className="rounded-lg bg-ink/[0.07] px-3 py-1.5 text-[13px] font-bold text-fg hover:bg-ink/[0.11]">
           {onlyBad ? "Показать все раунды" : "Только проигранные и с ошибками"}
         </button>
       </div>
-      <p className="mt-1 text-[13.5px] text-white/55">Путь по карте, гранаты, каждая перестрелка (сколько стрелял и попал, кто попал первым, стрелял ли на ходу), как умер и был ли рядом свой. Нажми на раунд — откроется повтор.</p>
+      <p className="mt-1 text-[13.5px] text-fg-2">Путь по карте, гранаты, каждая перестрелка (сколько стрелял и попал, кто попал первым, стрелял ли на ходу), как умер и был ли рядом свой. Нажми на раунд — откроется повтор.</p>
       <div className="mt-3 space-y-2">
         {shown.map((r) => {
           const bad = r.tags.filter((x) => BAD_TAGS.includes(x));
           const good = r.tags.filter((x) => !BAD_TAGS.includes(x));
           return (
-            <div key={r.n} className={`rounded-xl border bg-white/[0.03] ${bad.length ? "border-[#ff6a5a]/35" : "border-white/10"}`}>
+            <div key={r.n} className={`rounded-xl border bg-ink/[0.04] ${bad.length ? "border-danger/35" : "border-line-subtle"}`}>
               <button type="button" onClick={() => setOpen(open === r.n ? null : r.n)} className="flex w-full flex-wrap items-center gap-2 px-3 py-2.5 text-left">
                 <span className="text-[15px] font-black">Раунд {r.n}</span>
                 <span className="rounded px-1.5 py-0.5 text-[12px] font-bold" style={{ background: SIDE_COLOR[r.side], color: "#0b0d09" }}>{r.side === "T" ? "атака" : "защита"}</span>
-                <span className={`rounded px-1.5 py-0.5 text-[12px] font-bold ${r.won ? "bg-[#9fe870]/20 text-[#9fe870]" : "bg-[#ff6a5a]/20 text-[#ff8a7a]"}`}>{r.won ? "выигран" : "проигран"}</span>
-                {r.buy && <span className="text-[12.5px] text-white/50">{r.buy}{r.equip ? ` · $${r.equip}` : ""}</span>}
-                {bad.map((x) => <span key={x} className="rounded bg-[#ff6a5a]/15 px-1.5 py-0.5 text-[12px] text-[#ff8a7a]">{x}</span>)}
-                {good.map((x) => <span key={x} className="rounded bg-[#d4ff1f]/15 px-1.5 py-0.5 text-[12px] text-[#d4ff1f]">{x}</span>)}
-                <span className="ml-auto text-[12.5px] text-white/40">{open === r.n ? "свернуть" : "подробнее"}</span>
+                <span className={`rounded px-1.5 py-0.5 text-[12px] font-bold ${r.won ? "bg-ok/20 text-ok" : "bg-danger/20 text-danger"}`}>{r.won ? "выигран" : "проигран"}</span>
+                {r.buy && <span className="text-[12.5px] text-fg-3">{r.buy}{r.equip ? ` · $${r.equip}` : ""}</span>}
+                {bad.map((x) => <span key={x} className="rounded bg-danger/15 px-1.5 py-0.5 text-[12px] text-danger">{x}</span>)}
+                {good.map((x) => <span key={x} className="rounded bg-accent/15 px-1.5 py-0.5 text-[12px] text-accent">{x}</span>)}
+                <span className="ml-auto text-[12.5px] text-fg-3">{open === r.n ? "свернуть" : "подробнее"}</span>
               </button>
               {open === r.n && (
-                <div className="grid gap-3 border-t border-white/10 p-3 lg:grid-cols-[1fr_minmax(0,420px)]">
-                  <div className="space-y-2 text-[14px] leading-relaxed text-white/85">
+                <div className="grid gap-3 border-t border-line-subtle p-3 lg:grid-cols-[1fr_minmax(0,420px)]">
+                  <div className="space-y-2 text-[14px] leading-relaxed text-fg">
                     {r.route.length > 0 && (
-                      <p><b className="text-white">Путь:</b> {r.route.map((x) => `${P(x.place)} (${t(x.at)})`).join(" → ")}</p>
+                      <p><b className="text-fg">Путь:</b> {r.route.map((x) => `${P(x.place)} (${t(x.at)})`).join(" → ")}</p>
                     )}
                     {r.at20 && r.at20Pro != null && (
-                      <p className={r.at20Pro < 3 ? "text-[#ffb347]" : ""}>
-                        <b className="text-white">На 0:20:</b> {P(r.at20)} — {r.at20Pro < 3 ? `топы здесь почти не стоят (${r.at20Pro}%)` : `обычная позиция топов (${r.at20Pro}%)`}
+                      <p className={r.at20Pro < 3 ? "text-warn" : ""}>
+                        <b className="text-fg">На 0:20:</b> {P(r.at20)} — {r.at20Pro < 3 ? `топы здесь почти не стоят (${r.at20Pro}%)` : `обычная позиция топов (${r.at20Pro}%)`}
                       </p>
                     )}
                     <p>
-                      <b className="text-white">Гранаты:</b>{" "}
+                      <b className="text-fg">Гранаты:</b>{" "}
                       {r.nades.length ? r.nades.map((n) => `${n.type} ${P(n.from)} → ${P(n.to)}${n.enemies != null ? ` (ослепил ${n.enemies})` : ""}`).join(", ") : "не бросал"}
                     </p>
                     {r.fights.length > 0 && (
                       <div>
-                        <b className="text-white">Перестрелки:</b>
+                        <b className="text-fg">Перестрелки:</b>
                         <ul className="mt-1 space-y-1">
                           {r.fights.map((f, k) => {
                             const l = fightLine(f);
                             return (
-                              <li key={k} className={`rounded-lg px-2.5 py-1.5 ${f.result === "убил" ? "bg-[#9fe870]/10" : f.result === "умер" ? "bg-[#ff6a5a]/10" : "bg-white/5"}`}>
+                              <li key={k} className={`rounded-lg px-2.5 py-1.5 ${f.result === "убил" ? "bg-ok/10" : f.result === "умер" ? "bg-danger/10" : "bg-ink/[0.04]"}`}>
                                 <span className="font-bold">{f.result === "убил" ? "✓ убил" : f.result === "умер" ? "✗ умер" : "— разошлись"}</span> · {l.main}
-                                {l.notes.length > 0 && <div className="text-[13px] text-white/60">{l.notes.join(" · ")}</div>}
+                                {l.notes.length > 0 && <div className="text-[13px] text-fg-2">{l.notes.join(" · ")}</div>}
                               </li>
                             );
                           })}
@@ -277,16 +277,16 @@ function RoundsList({ list, me, analysisId }: { list: RoundStory[]; me: string; 
                       </div>
                     )}
                     {r.death ? (
-                      <p className="text-[#ff8a7a]">
+                      <p className="text-danger">
                         <b>Смерть:</b> {t(r.death.at)}{r.death.place ? ` на ${P(r.death.place)}` : ""} от {r.death.by ?? "?"}
                         {r.death.nearestMate != null ? (r.death.nearestMate >= 15 ? ` — ближайший свой в ${r.death.nearestMate} м, разменять было некому` : ` — свой был в ${r.death.nearestMate} м`) : ""}
                         {r.death.traded ? ", тебя разменяли" : ", без размена"}
                         {r.death.util ? ` · не использовал гранат на $${r.death.util}` : ""}
                       </p>
                     ) : (
-                      <p className="text-[#9fe870]"><b>Выжил</b>{r.damage ? ` · урон ${r.damage}` : ""}</p>
+                      <p className="text-ok"><b>Выжил</b>{r.damage ? ` · урон ${r.damage}` : ""}</p>
                     )}
-                    {r.bomb && <p><b className="text-white">Бомба:</b> {r.bomb}</p>}
+                    {r.bomb && <p><b className="text-fg">Бомба:</b> {r.bomb}</p>}
                   </div>
                   <ClipView analysisId={analysisId} clip={{ round: r.n, from: r.start - 2 * TR, to: r.end }} focusName={me} />
                 </div>
@@ -305,11 +305,11 @@ function Highlights({ list, me }: { list: Highlight[]; me: string }) {
   const [cur, setCur] = useState(0);
   const h = list[cur];
   return (
-    <div className="rounded-2xl bg-[#0f120c] p-4 text-white sm:p-5">
-      <div className="text-[13px] font-bold uppercase tracking-wide text-[#d4ff1f]">Хайлайты</div>
+    <div className="ds-card rounded-feature border border-line-subtle bg-surface p-4 text-fg sm:p-5">
+      <div className="text-[13px] font-bold uppercase tracking-wide text-accent">Хайлайты</div>
       <div className="mt-2 flex flex-wrap gap-1.5">
         {list.map((x, i) => (
-          <button key={i} type="button" onClick={() => setCur(i)} className={`rounded-lg px-3 py-1.5 text-[13.5px] font-bold ${i === cur ? "bg-[#d4ff1f] text-[#0b0d09]" : "bg-white/10 text-white/85 hover:bg-white/15"}`}>
+          <button key={i} type="button" onClick={() => setCur(i)} className={`rounded-lg px-3 py-1.5 text-[13.5px] font-bold ${i === cur ? "bg-accent text-accent-ink" : "bg-ink/[0.07] text-fg hover:bg-ink/[0.11]"}`}>
             {HL_ICON[x.kind] ?? "★"} {x.title}
           </button>
         ))}
@@ -317,7 +317,7 @@ function Highlights({ list, me }: { list: Highlight[]; me: string }) {
       {h && (
         <div className="mt-3 max-w-[760px]">
           <ClipView key={cur} analysisId={h.analysis} clip={{ round: h.round, from: h.t - 4 * TR, to: (h.end ?? h.t) + 3 * TR }} focusName={me} />
-          {h.weapons?.length ? <p className="mt-1.5 text-[12.5px] text-white/45">Оружие: {h.weapons.join(", ")}</p> : null}
+          {h.weapons?.length ? <p className="mt-1.5 text-[12.5px] text-fg-3">Оружие: {h.weapons.join(", ")}</p> : null}
         </div>
       )}
     </div>
@@ -334,10 +334,10 @@ export function CoachReport({ analysisId, steamid }: { analysisId: string; steam
 
   return (
     <div className="space-y-5">
-      <div className="rounded-2xl bg-[#0f120c] p-4 text-white sm:p-5">
-        <div className="text-[13px] font-bold uppercase tracking-wide text-[#d4ff1f]">Разбор игрока</div>
+      <div className="ds-card rounded-feature border border-line-subtle bg-surface p-4 text-fg sm:p-5">
+        <div className="text-[13px] font-bold uppercase tracking-wide text-accent">Разбор игрока</div>
         <div className="mt-1 text-[26px] font-black">{data.player.name}</div>
-        <div className="text-[14px] text-white/60">{data.map.replace(/^de_/, "")} · {s.rounds} раундов · сравнение с {data.proMaps} картами топов на этой карте</div>
+        <div className="text-[14px] text-fg-2">{data.map.replace(/^de_/, "")} · {s.rounds} раундов · сравнение с {data.proMaps} картами топов на этой карте</div>
         <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
           <StatCard label="Убийств за раунд" me={s.kpr[0]} pro={s.kpr[1]} better="up" />
           <StatCard label="Смертей за раунд" me={s.dpr[0]} pro={s.dpr[1]} better="down" />
@@ -346,13 +346,13 @@ export function CoachReport({ analysisId, steamid }: { analysisId: string; steam
           <StatCard label="Умер первым, %" me={s.openingDeathRate[0]} pro={s.openingDeathRate[1]} better="down" />
           <StatCard label="Смерти разменяли, %" me={s.traded[0]} pro={s.traded[1]} better="up" />
         </div>
-        <div className="mt-3 flex flex-wrap gap-3 text-[13px] text-white/65">
+        <div className="mt-3 flex flex-wrap gap-3 text-[13px] text-fg-2">
           Гранат за раунд (ты / топы):
           {Object.entries(s.nadesPerRound).map(([k, [a, b]]) => (
-            <span key={k}><span className="mr-1 inline-block size-2 rounded-full" style={{ background: NADE_COLOR[k] }} />{NADE_ONE[k] ?? k} {a} / {b}</span>
+            <span key={k}><span className="mr-1 inline-block size-2 rounded-full shadow-[0_0_0_1px_var(--color-line-strong)]" style={{ background: NADE_COLOR[k] }} />{NADE_ONE[k] ?? k} {a} / {b}</span>
           ))}
         </div>
-        <p className="mt-3 text-[12.5px] text-white/40">Цифры топов — против топов, твои — против твоих соперников. Важнее не «больше/меньше», а то, как ты играешь в каждой ситуации ниже.</p>
+        <p className="mt-3 text-[12.5px] text-fg-3">Цифры топов — против топов, твои — против твоих соперников. Важнее не «больше/меньше», а то, как ты играешь в каждой ситуации ниже.</p>
       </div>
 
       {(data.highlights?.length ?? 0) > 0 && <Highlights list={data.highlights!} me={data.player.name} />}
@@ -362,9 +362,9 @@ export function CoachReport({ analysisId, steamid }: { analysisId: string; steam
       {(data.rounds?.length ?? 0) > 0 && <RoundsList list={data.rounds!} me={data.player.name} analysisId={analysisId} />}
 
       {findings.map((f) => (
-        <section key={f.topic} className="rounded-2xl bg-[#0f120c] p-4 text-white sm:p-5">
+        <section key={f.topic} className="ds-card rounded-feature border border-line-subtle bg-surface p-4 text-fg sm:p-5">
           <h2 className="text-[18px] font-extrabold">{f.title}</h2>
-          <p className="mt-1 text-[13.5px] text-white/55">{ABOUT[f.topic]}</p>
+          <p className="mt-1 text-[13.5px] text-fg-2">{ABOUT[f.topic]}</p>
           {f.topic === "aim" && f.skill && (
             <SkillRow
               items={[
@@ -402,20 +402,20 @@ export function CoachReport({ analysisId, steamid }: { analysisId: string; steam
               ]}
             />
           )}
-          {f.moments.length === 0 && <p className="mt-3 text-[14px] text-[#9fe870]">Здесь всё чисто 👍</p>}
+          {f.moments.length === 0 && <p className="mt-3 text-[14px] text-ok">Здесь всё чисто 👍</p>}
           <div className="mt-3 space-y-2">
             {f.moments.map((m, i) => {
               const key = `${f.topic}-${i}`;
               const x = momentText(f, m);
               const on = open === key;
               return (
-                <div key={key} className={`rounded-xl border bg-white/[0.03] ${on ? "border-[#d4ff1f]" : TONE[x.tone]}`}>
+                <div key={key} className={`rounded-xl border bg-ink/[0.04] ${on ? "border-accent" : TONE[x.tone]}`}>
                   <button type="button" onClick={() => setOpen(on ? null : key)} className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 text-left">
-                    <span className="text-[12.5px] font-bold text-white/50">{x.head}</span>
+                    <span className="text-[12.5px] font-bold text-fg-3">{x.head}</span>
                     {m.side && <span className="rounded px-1.5 text-[11.5px] font-black text-[#0b0d09]" style={{ background: SIDE_COLOR[m.side] }}>{m.side}</span>}
                     <span className="min-w-0 flex-1 text-[14.5px] font-semibold">{x.body}</span>
-                    {x.tag && <span className={`rounded-full px-2 py-0.5 text-[11.5px] font-bold ${x.tone === "good" ? "bg-[#9fe870]/15 text-[#9fe870]" : "bg-[#ffb347]/15 text-[#ffb347]"}`}>{x.tag}</span>}
-                    <span className="text-[12.5px] font-semibold text-[#d4ff1f]">{on ? "скрыть" : m.pro || f.topic !== "positions" ? "▶ ты / про" : "▶ смотреть"}</span>
+                    {x.tag && <span className={`rounded-full px-2 py-0.5 text-[11.5px] font-bold ${x.tone === "good" ? "bg-ok/15 text-ok" : "bg-warn/15 text-warn"}`}>{x.tag}</span>}
+                    <span className="text-[12.5px] font-semibold text-accent">{on ? "скрыть" : m.pro || f.topic !== "positions" ? "▶ ты / про" : "▶ смотреть"}</span>
                   </button>
                   {on && <div className="px-3 pb-3"><Compare f={f} m={m} me={data.player.name} /></div>}
                 </div>

@@ -33,7 +33,7 @@ function SideSwitch({ side, setSide }: { side: "T" | "CT"; setSide: (s: "T" | "C
   return (
     <div className="flex gap-1">
       {(["T", "CT"] as const).map((s) => (
-        <button key={s} type="button" onClick={() => setSide(s)} className={`rounded-md px-3 py-1.5 text-[14px] font-bold ${side === s ? "text-[#0b0d09]" : "text-white/60"}`} style={side === s ? { background: SIDE_COLOR[s] } : undefined}>
+        <button key={s} type="button" onClick={() => setSide(s)} className={`rounded-md px-3 py-1.5 text-[14px] font-bold ${side === s ? "text-[#0b0d09]" : "text-fg-2"}`} style={side === s ? { background: SIDE_COLOR[s] } : undefined}>
           {s === "T" ? "Атака (T)" : "Защита (CT)"}
         </button>
       ))}
@@ -66,7 +66,7 @@ function Clip({ r, before = 4, after = 2, end }: { r: Ref; before?: number; afte
 
 export function Situations({ map, data, tab }: { map: string; data: KnowledgeV2; tab: string }) {
   return (
-    <div className="rounded-2xl bg-[#0f120c] p-3 text-white sm:p-4">
+    <div className="rounded-2xl bg-surface p-3 text-fg sm:p-4">
       {tab === "openings" && <Openings map={map} data={data} />}
       {tab === "clutches" && <Clutches data={data} />}
       {tab === "repeeks" && <Repeeks map={map} data={data} />}
@@ -107,7 +107,7 @@ function Openings({ map, data }: { map: string; data: KnowledgeV2 }) {
     <div>
       <div className="flex flex-wrap items-center gap-3">
         <SideSwitch side={side} setSide={(s) => { setSide(s); setSel(null); }} />
-        <span className="text-[13px] text-white/55">Кто первым убивает в раунде: откуда стрелял → где стоял убитый. Красная точка — где умирает первый.</span>
+        <span className="text-[13px] text-fg-2">Кто первым убивает в раунде: откуда стрелял → где стоял убитый. Красная точка — где умирает первый.</span>
       </div>
       <div className="mt-3 grid gap-4 xl:grid-cols-2">
         <Radar map={map} data={data} draw={draw} />
@@ -115,30 +115,30 @@ function Openings({ map, data }: { map: string; data: KnowledgeV2 }) {
           {cur ? (
             <div>
               <div className="text-[19px] font-extrabold">{P(cur.from)} → {P(cur.to)}</div>
-              <div className="mt-1 text-[14px] text-white/70">{cur.count} раз первым убийством раунда · после этого раунд выигран в {cur.roundWin}% · обычно на {fmt(cur.rt)}</div>
-              <div className="mt-1 text-[13.5px] text-white/60">Кто: {cur.pros.map((p) => `${p.name} ×${p.n}`).join(", ")}</div>
+              <div className="mt-1 text-[14px] text-fg-2">{cur.count} раз первым убийством раунда · после этого раунд выигран в {cur.roundWin}% · обычно на {fmt(cur.rt)}</div>
+              <div className="mt-1 text-[13.5px] text-fg-2">Кто: {cur.pros.map((p) => `${p.name} ×${p.n}`).join(", ")}</div>
               <div className="mt-3 flex flex-wrap gap-1.5">
                 {cur.examples.map((e, i) => (
-                  <button key={i} type="button" onClick={() => setEx(i)} className={`rounded-md px-2.5 py-1 text-[13px] font-semibold ${i === ex ? "bg-[#d4ff1f] text-[#0b0d09]" : "bg-white/10 text-white/80"}`}>
+                  <button key={i} type="button" onClick={() => setEx(i)} className={`rounded-md px-2.5 py-1 text-[13px] font-semibold ${i === ex ? "bg-accent text-accent-ink" : "bg-ink/[0.07] text-fg"}`}>
                     {e.who} → {e.victim} · {e.weapon}
                   </button>
                 ))}
               </div>
               {cur.examples[ex] && <div className="mt-3"><Clip r={cur.examples[ex]} before={5} after={2} /></div>}
-              <button type="button" onClick={() => setSel(null)} className="mt-3 text-[13px] font-semibold text-white/60 hover:text-white">← все дуэли</button>
+              <button type="button" onClick={() => setSel(null)} className="mt-3 text-[13px] font-semibold text-fg-2 hover:text-fg">← все дуэли</button>
             </div>
           ) : (
             <div className="space-y-1.5">
-              {list.length === 0 && <p className="text-[14px] text-white/55">Пока мало данных — нужно больше про-демок.</p>}
+              {list.length === 0 && <p className="text-[14px] text-fg-2">Пока мало данных — нужно больше про-демок.</p>}
               {list.slice(0, 30).map((o, i) => (
-                <button key={i} type="button" onClick={() => { setSel(i); setEx(0); }} className="flex w-full items-center gap-3 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2 text-left hover:bg-white/[0.08]">
+                <button key={i} type="button" onClick={() => { setSel(i); setEx(0); }} className="flex w-full items-center gap-3 rounded-lg border border-line-subtle bg-ink/[0.04] px-3 py-2 text-left hover:bg-ink/[0.08]">
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[14.5px] font-bold">{P(o.from)} → {P(o.to)}</span>
-                    <span className="block text-[12.5px] text-white/55">{o.pros.slice(0, 3).map((p) => p.name).join(", ")} · на {fmt(o.rt)}</span>
+                    <span className="block text-[12.5px] text-fg-2">{o.pros.slice(0, 3).map((p) => p.name).join(", ")} · на {fmt(o.rt)}</span>
                   </span>
                   <span className="text-right">
                     <span className="num block text-[15px] font-black">{o.count}×</span>
-                    <span className="block text-[11.5px] text-white/45">раунд: {o.roundWin}%</span>
+                    <span className="block text-[11.5px] text-fg-3">раунд: {o.roundWin}%</span>
                   </span>
                 </button>
               ))}
@@ -162,28 +162,28 @@ function Clutches({ data }: { data: KnowledgeV2 }) {
     <div>
       <div className="grid grid-cols-5 gap-2">
         {data.clutchStats.map((s) => (
-          <button key={s.vs} type="button" onClick={() => { setVs(vs === s.vs ? null : s.vs); setSel(null); }} className={`rounded-lg border px-3 py-2 text-left ${vs === s.vs ? "border-[#d4ff1f] bg-white/10" : "border-white/10 bg-white/[0.04]"}`}>
-            <div className="text-[13px] font-bold text-white/70">1 против {s.vs}</div>
+          <button key={s.vs} type="button" onClick={() => { setVs(vs === s.vs ? null : s.vs); setSel(null); }} className={`rounded-lg border px-3 py-2 text-left ${vs === s.vs ? "border-accent bg-ink/[0.07]" : "border-line-subtle bg-ink/[0.04]"}`}>
+            <div className="text-[13px] font-bold text-fg-2">1 против {s.vs}</div>
             <div className="num text-[20px] font-black">{s.count ? Math.round((s.won / s.count) * 100) : 0}%</div>
-            <div className="text-[11.5px] text-white/45">выиграно {s.won} из {s.count}</div>
+            <div className="text-[11.5px] text-fg-3">выиграно {s.won} из {s.count}</div>
           </button>
         ))}
       </div>
-      <label className="mt-3 inline-flex items-center gap-2 text-[13.5px] text-white/70">
+      <label className="mt-3 inline-flex items-center gap-2 text-[13.5px] text-fg-2">
         <input type="checkbox" checked={onlyWon} onChange={(e) => { setOnlyWon(e.target.checked); setSel(null); }} /> только выигранные — учиться у тех, кто вытащил
       </label>
       <div className="mt-3 grid gap-4 xl:grid-cols-2">
         <div className="space-y-1.5">
-          {list.length === 0 && <p className="text-[14px] text-white/55">Нет клатчей с такими условиями.</p>}
+          {list.length === 0 && <p className="text-[14px] text-fg-2">Нет клатчей с такими условиями.</p>}
           {list.slice(0, 40).map((c, i) => (
-            <button key={i} type="button" onClick={() => setSel(i)} className={`block w-full rounded-lg border px-3 py-2 text-left ${sel === i ? "border-[#d4ff1f] bg-white/10" : "border-white/10 bg-white/[0.04] hover:bg-white/[0.08]"}`}>
+            <button key={i} type="button" onClick={() => setSel(i)} className={`block w-full rounded-lg border px-3 py-2 text-left ${sel === i ? "border-accent bg-ink/[0.07]" : "border-line-subtle bg-ink/[0.04] hover:bg-ink/[0.08]"}`}>
               <div className="flex items-center gap-2">
                 <span className="rounded px-1.5 text-[12px] font-black text-[#0b0d09]" style={{ background: SIDE_COLOR[c.side] }}>{c.side}</span>
                 <span className="text-[14.5px] font-bold">{c.hero}</span>
-                <span className="text-[12.5px] text-white/50">{c.team}</span>
-                <span className={`ml-auto text-[13px] font-bold ${c.won ? "text-[#9fe870]" : "text-[#ff6a5a]"}`}>1v{c.vs} · {c.won ? "вытащил" : "проиграл"}</span>
+                <span className="text-[12.5px] text-fg-3">{c.team}</span>
+                <span className={`ml-auto text-[13px] font-bold ${c.won ? "text-ok" : "text-danger"}`}>1v{c.vs} · {c.won ? "вытащил" : "проиграл"}</span>
               </div>
-              <div className="mt-1 text-[12.5px] text-white/60">
+              <div className="mt-1 text-[12.5px] text-fg-2">
                 {c.route.length ? c.route.map(P).join(" → ") : P(c.startPlace)} · убил {c.kills}
                 {c.nades.length ? ` · ${c.nades.map((n) => NADE_ONE[n] ?? n).join(", ")}` : " · без гранат"}
                 {c.bombPlanted ? " · бомба стоит" : ""}
@@ -195,10 +195,10 @@ function Clutches({ data }: { data: KnowledgeV2 }) {
           {cur ? (
             <>
               <Clip r={{ analysis: cur.analysis, round: cur.round, t: cur.t, who: cur.hero }} before={1} after={2} end={cur.end} />
-              <p className="mt-1.5 text-[12.5px] text-white/45">Клатч целиком по кругу: с момента, когда {cur.hero} остался один, до конца. Подсвечен он и его путь.</p>
+              <p className="mt-1.5 text-[12.5px] text-fg-3">Клатч целиком по кругу: с момента, когда {cur.hero} остался один, до конца. Подсвечен он и его путь.</p>
             </>
           ) : (
-            <p className="text-[14px] text-white/55">Выберите клатч слева — покажу, как его играли.</p>
+            <p className="text-[14px] text-fg-2">Выберите клатч слева — покажу, как его играли.</p>
           )}
         </div>
       </div>
@@ -233,7 +233,7 @@ function Repeeks({ map, data }: { map: string; data: KnowledgeV2 }) {
     <div>
       <div className="flex flex-wrap items-center gap-3">
         <SideSwitch side={side} setSide={(s) => { setSide(s); setSel(null); }} />
-        <span className="text-[13px] text-white/55">Повторный выход в тот же угол после того, как спрятался. Зелёный — чаще убивают сами, красный — чаще умирают. У топов в среднем {diedAll}% таких выходов кончаются смертью.</span>
+        <span className="text-[13px] text-fg-2">Повторный выход в тот же угол после того, как спрятался. Зелёный — чаще убивают сами, красный — чаще умирают. У топов в среднем {diedAll}% таких выходов кончаются смертью.</span>
       </div>
       <div className="mt-3 grid gap-4 xl:grid-cols-2">
         <Radar map={map} data={data} draw={draw} />
@@ -241,22 +241,22 @@ function Repeeks({ map, data }: { map: string; data: KnowledgeV2 }) {
           {cur ? (
             <div>
               <div className="text-[19px] font-extrabold">{P(cur.place)}</div>
-              <div className="mt-1 text-[14px] text-white/70">{cur.count} повторных выходов · убили сами в {cur.killed}% · умерли в {cur.died}% · пауза обычно {cur.gap ?? "—"} с</div>
+              <div className="mt-1 text-[14px] text-fg-2">{cur.count} повторных выходов · убили сами в {cur.killed}% · умерли в {cur.died}% · пауза обычно {cur.gap ?? "—"} с</div>
               {cur.examples[0] ? (
                 <div className="mt-3"><Clip r={cur.examples[0]} before={5} after={3} /></div>
               ) : (
-                <p className="mt-3 text-[14px] text-white/55">Удачных примеров тут нет — топы на этом месте повторно выходить почти не рискуют.</p>
+                <p className="mt-3 text-[14px] text-fg-2">Удачных примеров тут нет — топы на этом месте повторно выходить почти не рискуют.</p>
               )}
-              <button type="button" onClick={() => setSel(null)} className="mt-3 text-[13px] font-semibold text-white/60 hover:text-white">← все места</button>
+              <button type="button" onClick={() => setSel(null)} className="mt-3 text-[13px] font-semibold text-fg-2 hover:text-fg">← все места</button>
             </div>
           ) : (
             <div className="space-y-1.5">
               {list.slice(0, 25).map((r, i) => (
-                <button key={i} type="button" onClick={() => setSel(i)} className="flex w-full items-center gap-3 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2 text-left hover:bg-white/[0.08]">
+                <button key={i} type="button" onClick={() => setSel(i)} className="flex w-full items-center gap-3 rounded-lg border border-line-subtle bg-ink/[0.04] px-3 py-2 text-left hover:bg-ink/[0.08]">
                   <span className="min-w-0 flex-1 truncate text-[14.5px] font-bold">{P(r.place)}</span>
-                  <span className="text-[12.5px] text-[#9fe870]">убили {r.killed}%</span>
-                  <span className="text-[12.5px] text-[#ff6a5a]">умерли {r.died}%</span>
-                  <span className="num w-10 text-right text-[13px] text-white/50">{r.count}×</span>
+                  <span className="text-[12.5px] text-ok">убили {r.killed}%</span>
+                  <span className="text-[12.5px] text-danger">умерли {r.died}%</span>
+                  <span className="num w-10 text-right text-[13px] text-fg-3">{r.count}×</span>
                 </button>
               ))}
             </div>
@@ -295,10 +295,10 @@ function Setups({ map, data }: { map: string; data: KnowledgeV2 }) {
         <SideSwitch side={side} setSide={setSide} />
         <div className="flex gap-1">
           {[20, 40].map((s) => (
-            <button key={s} type="button" onClick={() => setAt(s)} className={`rounded-md px-3 py-1.5 text-[14px] font-semibold ${at === s ? "bg-white/15 text-white" : "text-white/55"}`}>0:{s}</button>
+            <button key={s} type="button" onClick={() => setAt(s)} className={`rounded-md px-3 py-1.5 text-[14px] font-semibold ${at === s ? "bg-ink/[0.11] text-fg" : "text-fg-2"}`}>0:{s}</button>
           ))}
         </div>
-        <span className="text-[13px] text-white/55">Где стоят топы через {at} секунд после закупки — расстановка и позиции.</span>
+        <span className="text-[13px] text-fg-2">Где стоят топы через {at} секунд после закупки — расстановка и позиции.</span>
       </div>
       <div className="mt-3 grid gap-4 xl:grid-cols-2">
         <Radar map={map} data={data} draw={draw} />
@@ -306,8 +306,8 @@ function Setups({ map, data }: { map: string; data: KnowledgeV2 }) {
           {(cur?.places ?? []).slice(0, 20).map((p) => (
             <div key={p.place} className="flex items-center gap-3 text-[14px]">
               <span className="w-40 truncate font-semibold">{P(p.place)}</span>
-              <span className="h-2 flex-1 overflow-hidden rounded bg-white/10"><span className="block h-full rounded" style={{ width: `${Math.min(100, p.share * 2.5)}%`, background: SIDE_COLOR[side] }} /></span>
-              <span className="num w-12 text-right text-white/70">{p.share}%</span>
+              <span className="h-2 flex-1 overflow-hidden rounded bg-ink/[0.07]"><span className="block h-full rounded" style={{ width: `${Math.min(100, p.share * 2.5)}%`, background: SIDE_COLOR[side] }} /></span>
+              <span className="num w-12 text-right text-fg-2">{p.share}%</span>
             </div>
           ))}
         </div>
@@ -323,21 +323,21 @@ function Trades({ data }: { data: KnowledgeV2 }) {
     <div>
       <div className="grid gap-3 sm:grid-cols-2">
         {(["T", "CT"] as const).map((s) => (
-          <div key={s} className="rounded-lg border border-white/10 bg-white/[0.04] p-4">
+          <div key={s} className="rounded-lg border border-line-subtle bg-ink/[0.04] p-4">
             <div className="text-[13px] font-bold" style={{ color: SIDE_COLOR[s] }}>{s === "T" ? "Атака" : "Защита"}</div>
             <div className="num mt-1 text-[28px] font-black">{data.trades[s]}%</div>
-            <div className="text-[13px] text-white/55">смертей топы разменивают — напарник убивает обидчика за 3 секунды</div>
+            <div className="text-[13px] text-fg-2">смертей топы разменивают — напарник убивает обидчика за 3 секунды</div>
           </div>
         ))}
       </div>
       <div className="mt-4 text-[14px] font-bold">Где разменивают чаще и реже</div>
       <div className="mt-2 grid gap-1.5 sm:grid-cols-2">
         {data.tradeByPlace.slice(0, 30).map((t) => (
-          <div key={`${t.side}-${t.place}`} className="flex items-center gap-3 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-1.5 text-[13.5px]">
+          <div key={`${t.side}-${t.place}`} className="flex items-center gap-3 rounded-lg border border-line-subtle bg-ink/[0.04] px-3 py-1.5 text-[13.5px]">
             <span className="rounded px-1.5 text-[11.5px] font-black text-[#0b0d09]" style={{ background: SIDE_COLOR[t.side] }}>{t.side}</span>
             <span className="min-w-0 flex-1 truncate font-semibold">{P(t.place)}</span>
-            <span className="num text-white/70">{t.traded}%</span>
-            <span className="num w-14 text-right text-white/40">{t.deaths} смертей</span>
+            <span className="num text-fg-2">{t.traded}%</span>
+            <span className="num w-14 text-right text-fg-3">{t.deaths} смертей</span>
           </div>
         ))}
       </div>

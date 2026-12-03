@@ -112,30 +112,30 @@ function Lineups({ map, data }: { map: string; data: Knowledge }) {
   const ex = sel?.examples[exIdx];
 
   return (
-    <div className="rounded-2xl bg-[#0f120c] p-3 text-white sm:p-4">
+    <div className="rounded-2xl bg-surface p-3 text-fg sm:p-4">
       <div className="flex flex-wrap items-center gap-2">
         {(["T", "CT"] as const).map((s) => (
-          <button key={s} type="button" onClick={() => { setSide(s); setSelId(null); }} className={`rounded-md px-3 py-1.5 text-[14px] font-bold ${side === s ? "text-[#0b0d09]" : "text-white/60"}`} style={side === s ? { background: SIDE_COLOR[s] } : undefined}>
+          <button key={s} type="button" onClick={() => { setSide(s); setSelId(null); }} className={`rounded-md px-3 py-1.5 text-[14px] font-bold ${side === s ? "text-[#0b0d09]" : "text-fg-2"}`} style={side === s ? { background: SIDE_COLOR[s] } : undefined}>
             {s === "T" ? "Атака (T)" : "Защита (CT)"}
           </button>
         ))}
-        <span className="mx-1 h-5 w-px bg-white/15" />
+        <span className="mx-1 h-5 w-px bg-ink/[0.11]" />
         {["smoke", "flash", "molotov", "he"].map((t) => {
           const n = (data.lineups ?? []).filter((l) => l.side === side && l.type === t).length;
           return (
-            <button key={t} type="button" onClick={() => { setType(t); setSelId(null); }} className={`rounded-md px-3 py-1.5 text-[14px] font-semibold ${type === t ? "bg-white/15 text-white" : "text-white/55"}`}>
+            <button key={t} type="button" onClick={() => { setType(t); setSelId(null); }} className={`rounded-md px-3 py-1.5 text-[14px] font-semibold ${type === t ? "bg-ink/[0.11] text-fg" : "text-fg-2"}`}>
               <span className="mr-1.5 inline-block size-2.5 rounded-full" style={{ background: NADE_COLOR[t] }} />
-              {NADE_NAME[t]} <span className="text-white/45">{n}</span>
+              {NADE_NAME[t]} <span className="text-fg-3">{n}</span>
             </button>
           );
         })}
-        <span className="ml-auto text-[12.5px] text-white/45">{data.demos} карт · {data.throws} бросков · собрано {new Date(data.at).toLocaleString("ru-RU")}</span>
+        <span className="ml-auto text-[12.5px] text-fg-3">{data.demos} карт · {data.throws} бросков · собрано {new Date(data.at).toLocaleString("ru-RU")}</span>
       </div>
 
       <div className="mt-3 grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div>
           <canvas ref={ref} width={1024} height={1024} onClick={onCanvasClick} className="aspect-square w-full cursor-pointer rounded-xl" />
-          <p className="mt-1.5 text-[12.5px] text-white/45">Кружок цвета стороны — откуда бросают, точка — куда ложится граната. Нажмите на раскидку на карте или в списке.</p>
+          <p className="mt-1.5 text-[12.5px] text-fg-3">Кружок цвета стороны — откуда бросают, точка — куда ложится граната. Нажмите на раскидку на карте или в списке.</p>
         </div>
         <div className="min-w-0">
           {sel && ex ? (
@@ -143,13 +143,13 @@ function Lineups({ map, data }: { map: string; data: Knowledge }) {
               <div className="text-[19px] font-extrabold">
                 {TYPE_ONE[sel.type]}: {sel.from ? placeLabel(sel.from) : "?"} → {sel.to ? placeLabel(sel.to) : "?"}
               </div>
-              <div className="mt-1 text-[14px] text-white/70">
+              <div className="mt-1 text-[14px] text-fg-2">
                 Кидают в {sel.rate}% раундов за {sel.side} · обычно на {sec(sel.rt)} · всего {sel.count} раз
               </div>
-              <div className="mt-1 text-[13.5px] text-white/60">Кто кидает: {sel.pros.map((p) => `${p.name} ×${p.n}`).join(", ")}</div>
+              <div className="mt-1 text-[13.5px] text-fg-2">Кто кидает: {sel.pros.map((p) => `${p.name} ×${p.n}`).join(", ")}</div>
               <div className="mt-3 flex flex-wrap gap-1.5">
                 {sel.examples.map((e, i) => (
-                  <button key={i} type="button" onClick={() => setExIdx(i)} className={`rounded-md px-2.5 py-1 text-[13px] font-semibold ${i === exIdx ? "bg-[#d4ff1f] text-[#0b0d09]" : "bg-white/10 text-white/80"}`}>
+                  <button key={i} type="button" onClick={() => setExIdx(i)} className={`rounded-md px-2.5 py-1 text-[13px] font-semibold ${i === exIdx ? "bg-accent text-accent-ink" : "bg-ink/[0.07] text-fg"}`}>
                     {e.who ?? "?"} · раунд {e.round}
                   </button>
                 ))}
@@ -157,28 +157,28 @@ function Lineups({ map, data }: { map: string; data: Knowledge }) {
               <div className="mt-3">
                 <ClipView analysisId={ex.analysis} clip={{ round: ex.round, from: ex.t0 - 4 * 64, to: ex.t1 + (sel.type === "smoke" ? 5 : 3) * 64 }} focusName={ex.who} />
               </div>
-              <p className="mt-1.5 text-[12.5px] text-white/45">Клип идёт по кругу: 4 секунды до броска и пару секунд после. Подсвечен игрок, который кидает.</p>
+              <p className="mt-1.5 text-[12.5px] text-fg-3">Клип идёт по кругу: 4 секунды до броска и пару секунд после. Подсвечен игрок, который кидает.</p>
             </div>
           ) : (
             <div className="space-y-1.5">
-              {list.length === 0 && <p className="text-[14px] text-white/55">Для этой стороны и гранаты раскидок пока нет — нужно больше про-демок.</p>}
+              {list.length === 0 && <p className="text-[14px] text-fg-2">Для этой стороны и гранаты раскидок пока нет — нужно больше про-демок.</p>}
               {list.slice(0, 40).map((l) => (
-                <button key={l.id} type="button" onClick={() => { setSelId(l.id); setExIdx(0); }} className="flex w-full items-center gap-3 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2 text-left hover:bg-white/[0.08]">
+                <button key={l.id} type="button" onClick={() => { setSelId(l.id); setExIdx(0); }} className="flex w-full items-center gap-3 rounded-lg border border-line-subtle bg-ink/[0.04] px-3 py-2 text-left hover:bg-ink/[0.08]">
                   <span className="size-3 shrink-0 rounded-full" style={{ background: NADE_COLOR[l.type] }} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[14.5px] font-bold">{l.from ? placeLabel(l.from) : "?"} → {l.to ? placeLabel(l.to) : "?"}</span>
-                    <span className="block text-[12.5px] text-white/55">{l.pros.slice(0, 3).map((p) => p.name).join(", ")} · на {sec(l.rt)}</span>
+                    <span className="block text-[12.5px] text-fg-2">{l.pros.slice(0, 3).map((p) => p.name).join(", ")} · на {sec(l.rt)}</span>
                   </span>
                   <span className="text-right">
                     <span className="num block text-[15px] font-black">{l.rate}%</span>
-                    <span className="block text-[11.5px] text-white/45">{l.count} раз</span>
+                    <span className="block text-[11.5px] text-fg-3">{l.count} раз</span>
                   </span>
                 </button>
               ))}
             </div>
           )}
           {sel && (
-            <button type="button" onClick={() => setSelId(null)} className="mt-3 text-[13px] font-semibold text-white/60 hover:text-white">← все раскидки</button>
+            <button type="button" onClick={() => setSelId(null)} className="mt-3 text-[13px] font-semibold text-fg-2 hover:text-fg">← все раскидки</button>
           )}
         </div>
       </div>

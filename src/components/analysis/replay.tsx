@@ -89,7 +89,7 @@ export function AnalysisView({ url, map }: { url: string; map: string }) {
 export function ClipView({ analysisId, clip, focusName }: { analysisId: string; clip: Omit<Clip, "focus">; focusName: string | null }) {
   const { data, error } = useGzJson<Analysis>(`/api/analysis/${analysisId}`);
   if (error) return <p className="text-[14px] text-danger">Не удалось загрузить момент: {error}</p>;
-  if (!data) return <div className="flex aspect-square w-full items-center justify-center rounded-2xl bg-[#0f120c] text-[14px] text-white/50">Загружаем момент…</div>;
+  if (!data) return <div className="flex aspect-square w-full items-center justify-center rounded-2xl bg-surface text-[14px] text-fg-3">Загружаем момент…</div>;
   const meta = radars[data.map];
   if (!meta) return null;
   const focus = focusName ? data.players.findIndex((p) => p.name === focusName) : -1;
@@ -609,33 +609,33 @@ function Replay({ data, meta, clip, compact = false }: { data: Analysis; meta: R
               key={i}
               type="button"
               onClick={() => setSel(sel === i ? null : i)}
-              className={`block w-full rounded-lg border px-2.5 py-2 text-left transition-colors ${sel === i ? "border-[#d4ff1f] bg-white/10" : "border-white/10 bg-white/[0.04] hover:bg-white/[0.08]"} ${dead ? "opacity-45" : ""}`}
+              className={`block w-full rounded-lg border px-2.5 py-2 text-left transition-colors ${sel === i ? "border-accent bg-ink/[0.07]" : "border-line-subtle bg-ink/[0.04] hover:bg-ink/[0.08]"} ${dead ? "opacity-45" : ""}`}
             >
               <div className="flex items-center gap-2">
                 <span className="flex size-5 shrink-0 items-center justify-center rounded text-[12px] font-black text-[#0b0d09]" style={{ background: SIDE_COLOR[side] }}>{slot.get(i)}</span>
-                <span className="truncate text-[14px] font-bold text-white">{data.players[i]?.name}</span>
-                {(roundKills.get(i) ?? 0) > 0 && <span className="rounded bg-white/15 px-1 text-[11px] font-bold text-white">{roundKills.get(i)}K</span>}
-                <span className="num ml-auto text-[13px] text-[#9fe870]">{p?.[10] != null ? `$${p[10]}` : ""}</span>
+                <span className="truncate text-[14px] font-bold text-fg">{data.players[i]?.name}</span>
+                {(roundKills.get(i) ?? 0) > 0 && <span className="rounded bg-ink/[0.11] px-1 text-[11px] font-bold text-fg">{roundKills.get(i)}K</span>}
+                <span className="num ml-auto text-[13px] text-ok">{p?.[10] != null ? `$${p[10]}` : ""}</span>
               </div>
               {dead ? (
-                <div className="mt-1 truncate text-[12px] text-white/60">✕ {k ? `убил ${k.a != null ? data.players[k.a]?.name : "мир"} · ${weaponName(k.w)}${k.hs ? " · в голову" : ""}` : "мёртв"}</div>
+                <div className="mt-1 truncate text-[12px] text-fg-2">✕ {k ? `убил ${k.a != null ? data.players[k.a]?.name : "мир"} · ${weaponName(k.w)}${k.hs ? " · в голову" : ""}` : "мёртв"}</div>
               ) : (
                 <>
                   <div className="mt-1.5 flex items-center gap-2">
-                    <span className="h-1.5 flex-1 overflow-hidden rounded bg-white/15">
+                    <span className="h-1.5 flex-1 overflow-hidden rounded bg-ink/[0.11]">
                       <span className="block h-full rounded" style={{ width: `${p![6]}%`, background: p![6] > 50 ? "#e9ece4" : p![6] > 20 ? "#ffb347" : "#ff5a4a" }} />
                     </span>
-                    <span className="num w-7 text-right text-[12px] font-bold text-white">{p![6]}</span>
-                    <span className="flex items-center gap-0.5 text-white/60" title={`${p![7] > 0 ? ((flags & 1) ? "броня и шлем" : "броня") : "без брони"}${(flags & 2) ? ", дефузер" : ""}`}>
+                    <span className="num w-7 text-right text-[12px] font-bold text-fg">{p![6]}</span>
+                    <span className="flex items-center gap-0.5 text-fg-2" title={`${p![7] > 0 ? ((flags & 1) ? "броня и шлем" : "броня") : "без брони"}${(flags & 2) ? ", дефузер" : ""}`}>
                       {p![7] > 0 && ((flags & 1) ? <ShieldPlus className="size-3.5" /> : <Shield className="size-3.5" />)}
                       {(flags & 2) !== 0 && <Wrench className="size-3.5" />}
                     </span>
                   </div>
-                  <div className="mt-1 flex items-center gap-2 text-[12px] text-white/70">
+                  <div className="mt-1 flex items-center gap-2 text-[12px] text-fg-2">
                     <span className="truncate">{weaponName(p![8])}</span>
-                    <span className="ml-auto truncate text-white/50">{p![9] != null && p![9] >= 0 ? placeLabel(data.places?.[p![9]] ?? "") : ""}</span>
+                    <span className="ml-auto truncate text-fg-3">{p![9] != null && p![9] >= 0 ? placeLabel(data.places?.[p![9]] ?? "") : ""}</span>
                   </div>
-                  {(roundDmg.get(i) ?? 0) > 0 && <div className="mt-0.5 text-[11px] text-white/45">урон в раунде: {roundDmg.get(i)}</div>}
+                  {(roundDmg.get(i) ?? 0) > 0 && <div className="mt-0.5 text-[11px] text-fg-3">урон в раунде: {roundDmg.get(i)}</div>}
                 </>
               )}
             </button>
@@ -646,23 +646,23 @@ function Replay({ data, meta, clip, compact = false }: { data: Analysis; meta: R
   };
 
   const toggle = (k: keyof Layers, label: string) => (
-    <button key={k} type="button" onClick={() => setLayers((l) => ({ ...l, [k]: !l[k] }))} className={`rounded-md px-2.5 py-1 text-[12.5px] font-semibold ${layers[k] ? "bg-white/15 text-white" : "text-white/45 hover:text-white/70"}`}>
+    <button key={k} type="button" onClick={() => setLayers((l) => ({ ...l, [k]: !l[k] }))} className={`rounded-md px-2.5 py-1 text-[12.5px] font-semibold ${layers[k] ? "bg-ink/[0.11] text-fg" : "text-fg-3 hover:text-fg-2"}`}>
       {label}
     </button>
   );
 
   return (
-    <div ref={box} className={`bg-[#0f120c] text-white ${full ? "h-screen overflow-y-auto p-3" : "rounded-2xl p-3 sm:p-4"}`}>
+    <div ref={box} className={`bg-surface text-fg ${full ? "h-screen overflow-y-auto p-3" : "rounded-2xl p-3 sm:p-4"}`}>
       {/* табло */}
-      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 rounded-xl bg-white/[0.05] px-4 py-2.5">
+      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 rounded-xl bg-ink/[0.05] px-4 py-2.5">
         <div className="flex items-center justify-end gap-3">
           <span className="truncate text-[17px] font-extrabold" style={{ color: SIDE_COLOR[sideOfTeamNow("A")] }}>{data.teams.A}</span>
           <span className="num text-[28px] font-black">{sa}</span>
         </div>
         <div className="text-center">
           <div className="num text-[24px] font-black leading-none">{clock}</div>
-          <div className="mt-1 text-[12px] font-semibold text-white/60">Раунд {round.n}{phase ? ` · ${phase}` : ""}</div>
-          <div className="mt-0.5 text-[12px] font-bold"><span style={{ color: SIDE_COLOR[sideOfTeamNow("A")] }}>{alive("A")}</span> <span className="text-white/40">vs</span> <span style={{ color: SIDE_COLOR[sideOfTeamNow("B")] }}>{alive("B")}</span></div>
+          <div className="mt-1 text-[12px] font-semibold text-fg-2">Раунд {round.n}{phase ? ` · ${phase}` : ""}</div>
+          <div className="mt-0.5 text-[12px] font-bold"><span style={{ color: SIDE_COLOR[sideOfTeamNow("A")] }}>{alive("A")}</span> <span className="text-fg-3">vs</span> <span style={{ color: SIDE_COLOR[sideOfTeamNow("B")] }}>{alive("B")}</span></div>
         </div>
         <div className="flex items-center gap-3">
           <span className="num text-[28px] font-black">{sb}</span>
@@ -698,33 +698,33 @@ function Replay({ data, meta, clip, compact = false }: { data: Analysis; meta: R
 
       {/* управление */}
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        <button type="button" onClick={() => setPlaying((v) => !v)} className="inline-flex size-10 items-center justify-center rounded-full bg-[#d4ff1f] text-[#0b0d09]" aria-label={playing ? "Пауза" : "Играть"}>
+        <button type="button" onClick={() => setPlaying((v) => !v)} className="inline-flex size-10 items-center justify-center rounded-full bg-accent text-accent-ink" aria-label={playing ? "Пауза" : "Играть"}>
           {playing ? <Pause className="size-5" /> : <Play className="size-5" />}
         </button>
-        <button type="button" onClick={() => selectRound(ri - 1)} className="rounded-md px-2 py-1 text-[13px] font-semibold text-white/70 hover:text-white" aria-label="Предыдущий раунд">⏮</button>
-        <button type="button" onClick={() => selectRound(ri + 1)} className="rounded-md px-2 py-1 text-[13px] font-semibold text-white/70 hover:text-white" aria-label="Следующий раунд">⏭</button>
+        <button type="button" onClick={() => selectRound(ri - 1)} className="rounded-md px-2 py-1 text-[13px] font-semibold text-fg-2 hover:text-fg" aria-label="Предыдущий раунд">⏮</button>
+        <button type="button" onClick={() => selectRound(ri + 1)} className="rounded-md px-2 py-1 text-[13px] font-semibold text-fg-2 hover:text-fg" aria-label="Следующий раунд">⏭</button>
         {[0.5, 1, 2, 4].map((s) => (
-          <button key={s} type="button" onClick={() => setSpeed(s)} className={`rounded-md px-2 py-1 text-[13px] font-bold ${speed === s ? "bg-white/15 text-white" : "text-white/50"}`}>×{s}</button>
+          <button key={s} type="button" onClick={() => setSpeed(s)} className={`rounded-md px-2 py-1 text-[13px] font-bold ${speed === s ? "bg-ink/[0.11] text-fg" : "text-fg-3"}`}>×{s}</button>
         ))}
-        <span className="mx-1 h-5 w-px bg-white/15" />
+        <span className="mx-1 h-5 w-px bg-ink/[0.11]" />
         {toggle("places", "Места")}
         {toggle("names", "Ники")}
         {toggle("trails", "Следы")}
         {toggle("shots", "Выстрелы")}
         {meta.lower && (
-          <button type="button" onClick={() => setLower((v) => !v)} className="rounded-md bg-white/10 px-2.5 py-1 text-[12.5px] font-semibold">{lower ? "Нижний уровень" : "Верхний уровень"}</button>
+          <button type="button" onClick={() => setLower((v) => !v)} className="rounded-md bg-ink/[0.07] px-2.5 py-1 text-[12.5px] font-semibold">{lower ? "Нижний уровень" : "Верхний уровень"}</button>
         )}
-        <span className="ml-auto hidden text-[12px] text-white/40 lg:inline">пробел — пауза · ←/→ — 5 с · ↑/↓ — раунд · F — весь экран</span>
-        <button type="button" onClick={toggleFull} className="rounded-md bg-white/10 px-3 py-1 text-[12.5px] font-bold hover:bg-white/20">{full ? "Выйти из полного экрана" : "⛶ На весь экран"}</button>
+        <span className="ml-auto hidden text-[12px] text-fg-3 lg:inline">пробел — пауза · ←/→ — 5 с · ↑/↓ — раунд · F — весь экран</span>
+        <button type="button" onClick={toggleFull} className="rounded-md bg-ink/[0.07] px-3 py-1 text-[12.5px] font-bold hover:bg-ink/[0.15]">{full ? "Выйти из полного экрана" : "⛶ На весь экран"}</button>
       </div>
 
       {/* шкала раунда: убийства, плент, разминирование */}
       <div className="relative mt-3 h-9">
-        <div className="absolute inset-x-0 top-4 h-1.5 rounded bg-white/10" />
-        <div className="absolute top-4 h-1.5 rounded bg-white/35" style={{ left: 0, width: pct(Math.min(tick, round.end + TAIL)) }} />
-        <div className="absolute top-2.5 h-4 w-0.5 bg-white/40" style={{ left: pct(round.freezeEnd) }} title="Конец закупки" />
+        <div className="absolute inset-x-0 top-4 h-1.5 rounded bg-ink/[0.07]" />
+        <div className="absolute top-4 h-1.5 rounded bg-ink/[0.3]" style={{ left: 0, width: pct(Math.min(tick, round.end + TAIL)) }} />
+        <div className="absolute top-2.5 h-4 w-0.5 bg-ink/[0.4]" style={{ left: pct(round.freezeEnd) }} title="Конец закупки" />
         {round.kills.map((k, i) => (
-          <div key={i} className="absolute top-1 size-3 -translate-x-1/2 rounded-full border-2 border-[#0f120c]" style={{ left: pct(k.t), background: k.vs ? SIDE_COLOR[k.vs === "T" ? "CT" : "T"] : "#ccc" }} title={`${k.a != null ? data.players[k.a]?.name : "мир"} → ${data.players[k.v]?.name}`} />
+          <div key={i} className="absolute top-1 size-3 -translate-x-1/2 rounded-full border-2 border-surface" style={{ left: pct(k.t), background: k.vs ? SIDE_COLOR[k.vs === "T" ? "CT" : "T"] : "#ccc" }} title={`${k.a != null ? data.players[k.a]?.name : "мир"} → ${data.players[k.v]?.name}`} />
         ))}
         {round.bomb?.planted && <div className="absolute top-0 -translate-x-1/2 text-[13px]" style={{ left: pct(round.bomb.planted.t) }} title="Плент">💣</div>}
         {round.bomb?.defused && <div className="absolute top-0 -translate-x-1/2 text-[13px]" style={{ left: pct(round.bomb.defused.t) }} title="Разминирование">🔧</div>}
@@ -747,12 +747,12 @@ function Replay({ data, meta, clip, compact = false }: { data: Analysis; meta: R
           const aWon = r.winner && r.aSide ? r.winner === r.aSide : null;
           return (
             <span key={r.n} className="contents">
-              {r.n === 13 && <span className="mx-1 h-6 w-px bg-white/20" title="Смена сторон" />}
+              {r.n === 13 && <span className="mx-1 h-6 w-px bg-ink/[0.15]" title="Смена сторон" />}
               <button
                 type="button"
                 onClick={() => selectRound(i)}
                 title={`Раунд ${r.n}: ${aWon == null ? "—" : aWon ? data.teams.A : data.teams.B} · ${REASON[r.reason ?? ""] ?? r.reason ?? ""}`}
-                className={`h-7 min-w-7 rounded-md px-1 text-[12px] font-bold ${i === ri ? "ring-2 ring-[#d4ff1f]" : ""}`}
+                className={`h-7 min-w-7 rounded-md px-1 text-[12px] font-bold ${i === ri ? "ring-2 ring-accent" : ""}`}
                 style={{ background: r.winner ? SIDE_COLOR[r.winner] : "rgba(255,255,255,0.1)", opacity: aWon ? 1 : 0.45, color: "#0b0d09" }}
               >
                 {r.n}
@@ -761,7 +761,7 @@ function Replay({ data, meta, clip, compact = false }: { data: Analysis; meta: R
           );
         })}
       </div>
-      <p className="mt-1.5 text-[12px] text-white/45">Яркие — раунды {data.teams.A}, бледные — {data.teams.B}; цвет — сторона, которая выиграла. Клик по игроку — подсветить и показать его путь.</p>
+      <p className="mt-1.5 text-[12px] text-fg-3">Яркие — раунды {data.teams.A}, бледные — {data.teams.B}; цвет — сторона, которая выиграла. Клик по игроку — подсветить и показать его путь.</p>
       </>}
     </div>
   );
