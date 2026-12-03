@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { Link2, Play, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { clipsSeen } from "@/app/actions/clips";
 import type { ClipView } from "@/lib/allstar";
 import { playerSrc } from "@/lib/allstar-core";
@@ -135,19 +136,26 @@ export function ClipGrid({ clips, where, openId, showPlayer = false, className }
   );
 }
 
-/** Плашка в углу: готов новый клип игрока. Ставится один раз в шапке */
+const noSub = () => () => {};
+
+/**
+ * Плашка в углу: готов новый клип игрока. Ставится один раз в шапке, но рисуется прямо в body:
+ * шапка размывает фон, а внутри такого блока «fixed» считается от шапки, и плашка уезжала за верх экрана.
+ */
 export function ClipToast() {
   const t = useT();
   const { clip } = useViewer();
   const [open, setOpen] = useState<ClipView | null>(null);
   const [hidden, setHidden] = useState<string | null>(null);
+  // на сервере body нет: в браузере true, при серверной отрисовке false
+  const mounted = useSyncExternalStore(noSub, () => true, () => false);
   const done = () => {
     if (clip) setHidden(clip.id);
     void clipsSeen().then(() => refreshViewer());
   };
   return (
     <>
-      {clip && clip.id !== hidden && !open && (
+      {mounted && clip && clip.id !== hidden && !open && createPortal(
         <div role="status" className="fixed bottom-4 right-4 z-40 w-[min(320px,calc(100vw-2rem))] overflow-hidden rounded-surface border border-line bg-elevated shadow-[var(--shadow-pop)] animate-[pop_var(--dur-modal)_cubic-bezier(.2,.8,.2,1)]">
           <div className="flex items-center justify-between gap-3 px-4 pt-3">
             <span className="text-[14px] font-semibold text-fg">{t("Новый хайлайт матча")}</span>
@@ -186,7 +194,8 @@ export function ClipToast() {
               {t("Закрыть")}
             </Button>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
       <ClipDialog clip={open} onClose={() => setOpen(null)} where="homePage" />
     </>
