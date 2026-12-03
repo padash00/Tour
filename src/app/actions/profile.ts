@@ -1,11 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requirePlayer } from "@/lib/auth";
+import { requireAdmin, requirePlayer } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { isRateLimited } from "@/lib/data";
 import { fetchFaceitBySteamId } from "@/lib/faceit";
-import { displayNick } from "@/lib/nick";
+import { NICK_COOLDOWN_DAYS, checkNick, displayNick, nickCooldownLeft, nickKey } from "@/lib/nick";
 import { fetchSteamProfile } from "@/lib/steam";
 import { db } from "@/lib/supabase";
 import { markLoginRefreshed } from "@/lib/profile-sync";
@@ -42,6 +42,65 @@ export async function refreshProfile(): Promise<ActionResult> {
   revalidatePath(`/players/${player.steam_id}`);
   if (!profile.ok) return { error: t("Steam не ответил — попробуйте позже") };
   return faceit ? { success: t("Профиль и FACEIT обновлены") } : { success: t("Профиль Steam обновлён. FACEIT-профиль не найден.") };
+}
+
+/** Занят ли ник другим игроком: сравниваем «сжатые» ключи с основным ником и ником FACEIT каждого */
+async function nickTaken(key: string, exceptId: string): Promise<boolean> {
+  const { data } = await db().from("players").select("id, nickname, faceit_nickname").neq("id", exceptId).limit(10000);
+  return (data ?? []).some((p) => nickKey(p.nickname) === key || (!!p.faceit_nickname && nickKey(p.faceit_nickname) === key));
+}
+
+/** Игрок ставит свой ник: он заменяет ник из FACEIT и Steam везде на сайте */
+export async function setNickname(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
+  const t = await getT();
+  const player = await requirePlayer();
+  const check = checkNick(String(formData.get("nickname") ?? ""));
+  if (!check.ok) return { error: t(check.error) };
+  if (check.nick === player.nickname && player.custom_nickname) return { error: t("Это и есть ваш ник") };
+  const left = nickCooldownLeft(player.nickname_changed_at);
+  if (left) return { error: t("Ник можно менять раз в {n} дней. Осталось дней: {left}", { n: NICK_COOLDOWN_DAYS, left }) };
+  if (await isRateLimited(player.id, "nick.change", 5)) return { error: t("Слишком часто — подождите немного") };
+  if (await nickTaken(check.key, player.id)) return { error: t("Этот ник уже занят — выберите другой") };
+  const { error } = await db()
+    .from("players")
+    .update({ custom_nickname: check.nick, custom_nickname_key: check.key, nickname: check.nick, nickname_changed_at: new Date().toISOString() })
+    .eq("id", player.id);
+  // два игрока одновременно выбрали один ник — второго останавливает уникальный индекс
+  if (error) return { error: error.code === "23505" ? t("Этот ник уже занят — выберите другой") : t("Не удалось сохранить ник") };
+  await audit(player.id, "nick.change", { type: "player", id: player.id }, { from: player.nickname, to: check.nick });
+  revalidatePath("/me");
+  revalidatePath("/me/profile");
+  revalidatePath(`/players/${player.steam_id}`);
+  return { success: t("Ник изменён: {name}", { name: check.nick }) };
+}
+
+/** Админ ставит игроку ник без ограничения по сроку; пустое значение — вернуть ник с FACEIT/Steam */
+export async function adminSetNickname(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
+  const admin = await requireAdmin();
+  const id = String(formData.get("playerId") ?? "");
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return { error: "Игрок не найден" };
+  const { data: target } = await db().from("players").select("id, steam_id, nickname, custom_nickname, steam_nickname, faceit_nickname").eq("id", id).maybeSingle();
+  if (!target) return { error: "Игрок не найден" };
+  const raw = String(formData.get("nickname") ?? "").trim();
+  if (!raw) {
+    if (!target.custom_nickname) return { error: "Своего ника у игрока нет — сбрасывать нечего" };
+    const back = displayNick(target.steam_nickname, target.faceit_nickname) ?? target.nickname;
+    // срок смены тоже сбрасываем: игрок может сразу выбрать другой ник
+    await db().from("players").update({ custom_nickname: null, custom_nickname_key: null, nickname: back, nickname_changed_at: null }).eq("id", id);
+    await audit(admin.id, "nick.reset", { type: "player", id }, { from: target.nickname, to: back });
+    revalidatePath(`/players/${target.steam_id}`);
+    revalidatePath(`/admin/players/${id}/profile`);
+    return { success: `Ник сброшен: ${back}` };
+  }
+  const check = checkNick(raw, { admin: true });
+  if (!check.ok) return { error: check.error };
+  if (await nickTaken(check.key, id)) return { error: "Этот ник уже занят другим игроком" };
+  const { error } = await db().from("players").update({ custom_nickname: check.nick, custom_nickname_key: check.key, nickname: check.nick }).eq("id", id);
+  if (error) return { error: error.code === "23505" ? "Этот ник уже занят другим игроком" : "Не удалось сохранить ник" };
+  await audit(admin.id, "nick.set", { type: "player", id }, { from: target.nickname, to: check.nick });
+  revalidatePath(`/players/${target.steam_id}`);
+  revalidatePath(`/admin/players/${id}/profile`);
+  return { success: `Ник изменён: ${check.nick}` };
 }
 
 export async function markNotificationsRead(): Promise<ActionResult> {

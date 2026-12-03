@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { adminDeleteProfile, adminSaveProfile } from "@/app/actions/player-profile";
+import { adminSetNickname } from "@/app/actions/profile";
+import { NickForm } from "@/components/profile/nick-form";
 import { ADMIN_CARD, AdminHeader } from "@/components/admin/control";
 import { DeleteProfileButton, ProfileForm } from "@/components/profile/profile-form";
 import { requireAdmin } from "@/lib/auth";
@@ -19,7 +21,7 @@ export default async function AdminPlayerProfilePage(props: PageProps<"/admin/pl
   const sp = await props.searchParams;
   const back = safeNext(typeof sp.back === "string" ? sp.back : null, "/admin/players");
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const { data: player } = await db().from("players").select("id, nickname, steam_id").eq("id", id).maybeSingle();
+  const { data: player } = await db().from("players").select("id, nickname, steam_id, custom_nickname, steam_nickname, faceit_nickname").eq("id", id).maybeSingle();
   if (!player) notFound();
   const [profile, suggestions, lock] = await Promise.all([getProfile(id), getOrganizationSuggestions(), profileLock(id)]);
   await auditPersonalView(admin.id, "profile.view", { type: "player", id });
@@ -39,6 +41,14 @@ export default async function AdminPlayerProfilePage(props: PageProps<"/admin/pl
           </span>
         }
       />
+      <div className={`${ADMIN_CARD} max-w-3xl p-6 sm:p-8`}>
+        <div className="text-[17px] font-bold">Ник на сайте</div>
+        <p className="mb-4 mt-1 text-[13px] text-fg-3">
+          {player.custom_nickname ? "Свой ник игрока." : "Своего ника нет — показывается ник с FACEIT или из Steam."} Steam: {player.steam_nickname ?? "—"} · FACEIT: {player.faceit_nickname ?? "—"}. Вы меняете без ограничения по сроку;
+          пустое поле — вернуть ник с FACEIT/Steam.
+        </p>
+        <NickForm action={adminSetNickname} current={player.nickname} playerId={id} labels={{ field: "Ник на сайте", save: "Сохранить ник", saving: "Сохраняем…" }} />
+      </div>
       <div className={`${ADMIN_CARD} max-w-3xl p-6 sm:p-8`}>
         {!isProfileComplete(profile) && <p className="mb-5 rounded-control bg-warn-dim px-4 py-3 text-[14.5px] font-medium text-warn">Не заполнено: {missing.join(", ")}.</p>}
         <ProfileForm

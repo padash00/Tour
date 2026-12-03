@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Brush, FileText, Gamepad2, IdCard, RefreshCw, Trophy, User, Users } from "lucide-react";
+import { ArrowRight, Brush, FileText, Gamepad2, IdCard, Pencil, RefreshCw, Trophy, User, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import { LiveRefresh } from "@/components/live-refresh";
 import { refreshProfile } from "@/app/actions/profile";
@@ -247,6 +247,9 @@ export default async function MyGamePage() {
                 {t("Скачать заявку")}{printable.length > 1 ? ` · ${r.tournament.name}` : ""}
               </Button>
             ))}
+            <Button href="/me/profile#nick" variant="secondary" size="sm" icon={<Pencil />}>
+              {t("Сменить ник")}
+            </Button>
             <Button href="/me/profile" variant="secondary" size="sm" icon={<IdCard />}>
               {t("Анкета игрока")}
             </Button>

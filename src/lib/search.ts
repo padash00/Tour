@@ -26,7 +26,7 @@ export async function searchAll(raw: string): Promise<SearchResult> {
   const quoted = `"${pattern.replace(/["\\]/g, "\\$&")}"`;
 
   const [byNick, bySteam, byName, byTag, tournaments] = await Promise.all([
-    db().from("players").select("id, nickname, avatar_url, steam_id, faceit_level").eq("is_banned", false).or(`nickname.ilike.${quoted},steam_nickname.ilike.${quoted}`).order("nickname").limit(6),
+    db().from("players").select("id, nickname, avatar_url, steam_id, faceit_level").eq("is_banned", false).or(`nickname.ilike.${quoted},steam_nickname.ilike.${quoted},faceit_nickname.ilike.${quoted}`).order("nickname").limit(6),
     steamId ? db().from("players").select("id, nickname, avatar_url, steam_id, faceit_level").eq("steam_id", steamId).limit(1) : Promise.resolve({ data: [] }),
     db().from("teams").select("id, name, tag, logo_url").is("disbanded_at", null).ilike("name", pattern).order("name").limit(5),
     db().from("teams").select("id, name, tag, logo_url").is("disbanded_at", null).ilike("tag", pattern).order("tag").limit(5),

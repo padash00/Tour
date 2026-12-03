@@ -1858,6 +1858,9 @@ export type Database = {
           last_seen_at: string | null
           country: string | null
           created_at: string
+          custom_nickname: string | null
+          custom_nickname_key: string | null
+          nickname_changed_at: string | null
           faceit_elo: number | null
           faceit_id: string | null
           faceit_level: number | null
@@ -1883,6 +1886,9 @@ export type Database = {
           last_seen_at?: string | null
           country?: string | null
           created_at?: string
+          custom_nickname?: string | null
+          custom_nickname_key?: string | null
+          nickname_changed_at?: string | null
           faceit_elo?: number | null
           faceit_id?: string | null
           faceit_level?: number | null
@@ -1908,6 +1914,9 @@ export type Database = {
           last_seen_at?: string | null
           country?: string | null
           created_at?: string
+          custom_nickname?: string | null
+          custom_nickname_key?: string | null
+          nickname_changed_at?: string | null
           faceit_elo?: number | null
           faceit_id?: string | null
           faceit_level?: number | null
