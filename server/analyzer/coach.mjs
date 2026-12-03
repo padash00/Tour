@@ -211,7 +211,8 @@ export function coach(myId, steamid) {
   const proClutch = new Map(); // vs → [клатчей, побед]
   const proSetup = new Map(); // side|place → доля
   const proSetupTotal = { T: 0, CT: 0 };
-  for (const { a } of pros) {
+  const proTraded = new Map(); // side|место смерти → смерти топов, за которые отомстили: пример «как стоят рядом и разменивают»
+  for (const { id, a } of pros) {
     const s = situations(a);
     for (let p = 0; p < a.players.length; p++) {
       const k = skillNumbers(a, p);
@@ -226,6 +227,12 @@ export function coach(myId, steamid) {
       for (const t of NADES) base.nades[t] += n.nades[t];
     }
     for (const t of s.trades) if (t.victimSide) { base.traded[t.victimSide][1]++; if (t.traded) base.traded[t.victimSide][0]++; }
+    for (const t of s.trades) {
+      if (!t.traded || !t.victimSide || !t.victimPlace) continue;
+      const k = `${t.victimSide}|${t.victimPlace}`;
+      if (!proTraded.has(k)) proTraded.set(k, []);
+      proTraded.get(k).push({ analysis: id, round: t.round, t: t.t, tradeS: t.tradeS, victim: a.players[t.victim]?.name ?? null, by: a.players[t.tradeBy]?.name ?? null });
+    }
     for (const r of s.repeeks) { const k = `${r.side}|${r.place}`; const v = proRepeek.get(k) ?? [0, 0]; v[0]++; if (r.died) v[1]++; proRepeek.set(k, v); }
     for (const c of s.clutches) { const v = proClutch.get(c.vs) ?? [0, 0]; v[0]++; if (c.won) v[1]++; proClutch.set(c.vs, v); }
     for (const p of s.setups) if (p.at === 20 && p.place) { proSetup.set(`${p.side}|${p.place}`, (proSetup.get(`${p.side}|${p.place}`) ?? 0) + 1); proSetupTotal[p.side]++; }
@@ -268,17 +275,25 @@ export function coach(myId, steamid) {
 
   // 3. неразменянные смерти
   const untraded = sit.trades.filter((t) => t.victim === i && !t.traded);
+  // пример про для размена: на том же месте и стороне, самый быстрый размен; who — за кем следить в клипе
+  const tradeExample = (side, place, role) => {
+    // размен за 0.3–2 с нагляднее всего: мгновенный (0–0.2 с) — это два одновременных выстрела, смотреть там нечего
+    const list = [...(proTraded.get(`${side}|${place}`) ?? [])].sort((x, y) => x.tradeS - y.tradeS);
+    const ex = list.find((x) => x.tradeS >= 0.3 && x.tradeS <= 2) ?? list[0];
+    return ex ? { analysis: ex.analysis, round: ex.round, t: ex.t, t1: ex.t + Math.round(ex.tradeS * TR), who: role === "trader" ? ex.by ?? ex.victim : ex.victim ?? ex.by, tradeS: ex.tradeS, victim: ex.victim, by: ex.by } : null;
+  };
   const skMe = skillNumbers(me, i);
   findings.push({
     topic: "trades",
     title: `Твои смерти разменяли в ${stats.traded[0]}% случаев, у топов — ${stats.traded[1]}%`,
     moments: [
-      ...untraded.slice(0, 8).map((t) => ({ ...ref(t.round, t.t), place: t.victimPlace, rt: t.rt })),
+      ...untraded.slice(0, 8).map((t) => ({ ...ref(t.round, t.t), place: t.victimPlace, rt: t.rt, pro: tradeExample(t.victimSide, t.victimPlace, "victim") })),
       // напарника убили рядом с тобой, а ты не вступил в бой с убийцей
       ...skMe.missedTrades.slice(0, 6).map((m) => {
         const r = me.rounds.find((x) => x.n === m.round);
         const p = r ? posAt(r, m.t, m.mate) : null;
-        return { ...ref(m.round, m.t), kind: "missed", mate: me.players[m.mate]?.name, by: me.players[m.killer]?.name, dist: m.dist, place: p && p[9] >= 0 ? me.places[p[9]] : null, rt: r ? Math.round(((m.t - r.freezeEnd) / TR) * 10) / 10 : null };
+        const mPlace = p && p[9] >= 0 ? me.places[p[9]] : null;
+        return { ...ref(m.round, m.t), kind: "missed", mate: me.players[m.mate]?.name, by: me.players[m.killer]?.name, dist: m.dist, place: mPlace, pro: mPlace && p ? tradeExample(p[1] === 0 ? "T" : "CT", mPlace, "trader") : null, rt: r ? Math.round(((m.t - r.freezeEnd) / TR) * 10) / 10 : null };
       }),
     ],
   });

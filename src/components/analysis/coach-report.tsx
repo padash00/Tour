@@ -17,7 +17,7 @@ type Moment = ClipRef & {
   proShare?: number;
   at?: number; react?: number; proReact?: number; waited?: number; proTo?: string | null; proRate?: number; proStay40?: number; proRt?: number | null; traded?: boolean; zone?: string;
   shots?: number; team?: number; mate?: string; dist?: number; self?: boolean; enemies?: number; kind?: string; equip?: number; money?: number; teamAvg?: number;
-  pro?: (ClipRef & { from?: string; to?: string; route?: string[]; nades?: string[] }) | null;
+  pro?: (ClipRef & { from?: string; to?: string; route?: string[]; nades?: string[]; tradeS?: number; victim?: string | null; by?: string | null }) | null;
 };
 type Pair = [number | null, number | null];
 type Skill = {
@@ -250,7 +250,7 @@ function Compare({ f, m, me }: { f: Finding; m: Moment; me: string }) {
       <div>
         {pro ? (
           <>
-            <div className="mb-1.5 text-[13px] font-bold text-accent">Про · {pro.who} · раунд {pro.round}{pro.from ? ` · ${P(pro.from)} → ${P(pro.to)}` : ""}</div>
+            <div className="mb-1.5 text-[13px] font-bold text-accent">Про · {pro.who} · раунд {pro.round}{pro.from ? ` · ${P(pro.from)} → ${P(pro.to)}` : ""}{pro.tradeS != null ? ` · ${pro.victim ?? "игрок"} умер — ${pro.by ?? "напарник"} отомстил за ${pro.tradeS} с` : ""}</div>
             <ClipView analysisId={pro.analysis} clip={{ round: pro.round, from: f.topic === "clutches" ? pro.t - TR : pro.t - 5 * TR, to: proEnd }} focusName={pro.who} />
           </>
         ) : (
