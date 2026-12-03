@@ -20,7 +20,7 @@ import { MyGame } from "@/components/me/my-game";
 import { MyAnalyses } from "@/components/me/my-analyses";
 import { PremiumCard } from "@/components/premium-card";
 import { ClipGrid } from "@/components/clips/clips";
-import { EmptyState, Section, cn } from "@/components/ds";
+import { Button, EmptyState, Section, cn } from "@/components/ds";
 
 type Tab = "overview" | "mix" | "lobby" | "clips" | "me" | "analysis";
 
@@ -158,10 +158,9 @@ export default async function PlayerPage(props: PageProps<"/players/[steamId]">)
       actions={
         <>
           {own && (
-            <Link href="/me/settings" className="inline-flex items-center gap-2 text-[14px] font-semibold text-fg-2 hover:text-accent">
-              <Pencil className="size-4" aria-hidden />
+            <Button href="/me/settings" size="sm" icon={<Pencil />} className="w-full justify-center">
               {t("Ред. профиль")}
-            </Link>
+            </Button>
           )}
           <PlayerContact playerId={player.id} lastSeen={player.last_seen_at ?? null} />
           <ComparePicker self={player.steam_id} players={(pickRes.data ?? []) as PickPlayer[]} label={t("Сравнить с игроком")} align="left" />
