@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Gamepad2, Inbox, Lock, Trophy, Users } from "lucide-react";
+import { ArrowRight, Gamepad2, Inbox, Lock, Search, ShieldPlus, Trophy, Users } from "lucide-react";
 import { LiveRefresh } from "@/components/live-refresh";
 import { requirePlayer } from "@/lib/auth";
 import { getPlayerApplications, getTeamApplications } from "@/lib/applications";
@@ -57,16 +57,46 @@ export default async function MyTeamPage(props: PageProps<"/team">) {
       <Container width="read" className="pt-12 sm:pt-16">
         <PageTitle>{t("У вас пока нет команды")}</PageTitle>
         <p className="mt-3 text-[15px] leading-relaxed text-fg-2">
-          {t("Создайте команду — вы станете капитаном и получите ссылку-приглашение. Или найдите команду, которой нужен игрок.")}
+          {t("Команда нужна для турниров. Выберите, как удобнее: собрать свою или вступить в готовую.")}
         </p>
-        <div className="mt-8 flex flex-wrap gap-3">
-          <Button href="/team/create" size="lg">
-            {t("Создать команду")}
-          </Button>
-          <Button href="/find" size="lg" variant="secondary">
-            {t("Найти команду")}
-          </Button>
+        <div className="mt-8 grid gap-4 sm:grid-cols-2">
+          <div className="flex flex-col rounded-surface border border-accent/40 bg-accent/[0.06] p-5">
+            <span className="grid size-11 place-items-center rounded-control bg-accent text-accent-ink">
+              <ShieldPlus className="size-5" aria-hidden />
+            </span>
+            <h2 className="mt-4 text-[18px] font-bold text-fg">{t("Создать свою команду")}</h2>
+            <ul className="mt-2 flex-1 space-y-1.5 text-[14px] leading-relaxed text-fg-2">
+              <li>{t("Вы — капитан: название, тег и логотип выбираете сами.")}</li>
+              <li>{t("Зовёте игроков ссылкой или по нику.")}</li>
+              <li>{t("Состав: до {main} основных и {subs} запасных.", { main: MAX_MAIN, subs: MAX_SUBS })}</li>
+            </ul>
+            <Button href="/team/create" size="lg" className="mt-5 w-full justify-center">
+              {t("Создать команду")}
+            </Button>
+          </div>
+          <div className="flex flex-col rounded-surface border border-line bg-surface p-5">
+            <span className="grid size-11 place-items-center rounded-control bg-ink/[0.06] text-fg shadow-[inset_0_0_0_1px_var(--color-line)]">
+              <Search className="size-5" aria-hidden />
+            </span>
+            <h2 className="mt-4 text-[18px] font-bold text-fg">{t("Вступить в команду")}</h2>
+            <ul className="mt-2 flex-1 space-y-1.5 text-[14px] leading-relaxed text-fg-2">
+              <li>{t("Смотрите команды, которым нужен игрок.")}</li>
+              <li>{t("Отправляете заявку — решает капитан.")}</li>
+              <li>{t("Приглашения от капитанов появятся ниже на этой странице.")}</li>
+            </ul>
+            <Button href="/find" size="lg" variant="secondary" className="mt-5 w-full justify-center">
+              {t("Найти команду")}
+            </Button>
+          </div>
         </div>
+        <Link href="/lobbies" className="group mt-4 flex items-center gap-3 rounded-surface border border-line-subtle bg-surface px-5 py-4 transition-colors hover:border-line-strong">
+          <Gamepad2 className="size-5 shrink-0 text-accent" aria-hidden />
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-semibold text-fg">{t("Играть можно и без команды")}</span>
+            <span className="block text-[14px] text-fg-2">{t("В лобби и Миксе составы собираются на месте — команда нужна только для турниров.")}</span>
+          </span>
+          <ArrowRight className="size-4 shrink-0 text-fg-3 transition-transform group-hover:translate-x-0.5" aria-hidden />
+        </Link>
         <MyInvites items={invites} inTeam={false} className="mt-10" />
         <CoachedTeams teams={coached} className="mt-10" />
         {applications.length > 0 && <MyApplications items={applications} className="mt-10" />}

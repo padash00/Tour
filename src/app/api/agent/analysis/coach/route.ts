@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { ANALYSIS_BUCKET } from "@/lib/analysis";
 import { notify } from "@/lib/audit";
+import { mapLabel } from "@/lib/maps";
 import { checkBearer } from "@/lib/server/state";
 import { db } from "@/lib/supabase";
 
@@ -61,7 +62,7 @@ export async function PUT(request: NextRequest) {
       if (player) {
         const report = JSON.parse(new TextDecoder().decode(await new Response(new Blob([body]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer())) as Report;
         const map = String(report.map ?? "").replace(/^de_/, "");
-        await notify([player.id], `Разбор твоей игры на ${map || "карте"} готов`, summary(report), `/analysis/${analysis}/player/${steamid}`);
+        await notify([player.id], `Разбор твоей игры на ${map ? mapLabel(`de_${map}`) : "карте"} готов`, summary(report), `/analysis/${analysis}/player/${steamid}`);
         notified = true;
       }
     } catch (e) {
