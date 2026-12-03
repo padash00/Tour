@@ -452,6 +452,8 @@ function FindingBlock({ f, data, open, setOpen }: { f: Finding; data: Report; op
 }
 
 const NADE_TOPICS = ["utility", "flashes"];
+/** Короткие названия тем для кнопок: заголовок темы — целое предложение с цифрами */
+const SHORT: Record<string, string> = { trades: "Размены", opening_deaths: "Первые смерти", aim: "Стрельба", utility: "Раскидки", flashes: "Флешки", repeeks: "Повторные выходы", clutches: "Клатчи", economy: "Экономика", positions: "Позиции" };
 type TabKey = "main" | "mistakes" | "nades" | "rounds" | "clips";
 
 export function CoachReport({ analysisId, steamid, nick }: { analysisId: string; steamid: string; nick?: string | null }) {
@@ -534,10 +536,11 @@ export function CoachReport({ analysisId, steamid, nick }: { analysisId: string;
               <h2 className="text-[18px] font-extrabold text-fg">Что уже получается</h2>
               <p className="mt-1 text-[13.5px] text-fg-2">Здесь ты сыграл не хуже топов — это стоит сохранить.</p>
               {strong.length ? <ul className="mt-3 space-y-2">{strong.map((m) => <Insight key={m.label} m={m} good />)}</ul> : <p className="mt-3 text-[14px] text-fg-2">В этой игре показателей на уровне топов не набралось.</p>}
-              <div className="mt-4 flex flex-wrap gap-2">
+              <div className="mt-5 text-[12px] font-bold uppercase tracking-wide text-fg-3">Разобрать по моментам</div>
+              <div className="mt-2 flex flex-wrap gap-2">
                 {[...mistakes, ...nades].filter((f) => bad(f) > 0).slice(0, 5).map((f) => (
                   <button key={f.topic} type="button" onClick={() => go(NADE_TOPICS.includes(f.topic) ? "nades" : "mistakes", f.topic)} className="rounded-full border border-line bg-bg/60 px-3 py-1.5 text-[13px] font-semibold text-fg hover:border-accent hover:text-accent">
-                    {f.title} · {bad(f)}
+                    {SHORT[f.topic] ?? f.title} · {bad(f)}
                   </button>
                 ))}
               </div>
@@ -552,7 +555,7 @@ export function CoachReport({ analysisId, steamid, nick }: { analysisId: string;
           <div className="flex flex-wrap gap-1.5">
             {mistakes.map((f) => (
               <button key={f.topic} type="button" onClick={() => { setTopic(f.topic); setOpen(null); }} className={`rounded-full border px-3 py-1.5 text-[13.5px] font-semibold ${shownTopic?.topic === f.topic ? "border-accent bg-accent/[0.12] text-accent" : "border-line bg-surface text-fg-2 hover:text-fg"}`}>
-                {f.title}{bad(f) > 0 ? ` · ${bad(f)}` : ""}
+                {SHORT[f.topic] ?? f.title}{bad(f) > 0 ? ` · ${bad(f)}` : ""}
               </button>
             ))}
           </div>
