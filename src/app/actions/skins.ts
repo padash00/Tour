@@ -3,7 +3,6 @@
 import { revalidatePath } from "next/cache";
 import catalogJson from "../../../public/skins/catalog.json";
 import { requirePlayer } from "@/lib/auth";
-import { isAdmin } from "@/lib/admin";
 import { isPremium } from "@/lib/premium";
 import { isRateLimited } from "@/lib/data";
 import { getT } from "@/lib/i18n/server";
@@ -41,7 +40,7 @@ export async function saveSkins(raw: unknown[]): Promise<{ ok?: true; error?: st
     ops.push(op);
   }
   // раскраски оружия и ножа, перчатки — по подписке; нож без раскраски доступен всем
-  if (!isPremium(player.premium_until) && !isAdmin(player) && !ops.every(free)) return { error: t("Раскраски и перчатки открываются с подпиской F16. Без неё доступен любой нож без раскраски") };
+  if (!isPremium(player.premium_until) && !ops.every(free)) return { error: t("Раскраски и перчатки открываются с подпиской F16. Без неё доступен любой нож без раскраски") };
   if (await isRateLimited(player.id, "skins.save", 1)) return { error: t("Слишком часто — попробуйте через пару секунд") };
   if (!(await queueOps(player.steam_id, ops))) return { error: t("Слишком много изменений ждёт отправки на сервер — попробуйте через минуту") };
   revalidatePath("/me/skins");

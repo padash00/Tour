@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, Crown } from "lucide-react";
 import { requirePlayer } from "@/lib/auth";
-import { isAdmin } from "@/lib/admin";
 import { isPremium } from "@/lib/premium";
 import { getT } from "@/lib/i18n/server";
 import { isServerSkins } from "@/lib/settings";
@@ -33,7 +32,7 @@ export default async function SkinsPage() {
           {t("Соберите набор для каждой стороны: оружие, нож, перчатки, износ. Он привязан к вашему Steam-аккаунту и действует на серверах клуба — в лобби и свободной игре. То, что вы выбрали в игре через !skins, уже здесь.")}
         </p>
       </header>
-      {!isPremium(player.premium_until) && !isAdmin(player) && (
+      {!isPremium(player.premium_until) && (
         <div className="mb-6 flex flex-wrap items-center gap-4 rounded-surface border border-premium/45 bg-premium/[0.08] p-4">
           <span className="grid size-11 shrink-0 place-items-center rounded-full bg-premium/[0.18] text-premium">
             <Crown className="size-5" aria-hidden />

@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { EmptyState, Section } from "@/components/ds";
 import { PremiumLock } from "@/components/premium-lock";
-import { isAdmin } from "@/lib/admin";
 import { analysesOfPlayer } from "@/lib/analysis";
 import { formatDateTime } from "@/lib/format";
 import { getT } from "@/lib/i18n/server";
@@ -13,7 +12,7 @@ const mapTitle = (m: string) => m.replace(/^de_/, "").replace(/^./, (c) => c.toU
 /** «Разбор» — вкладка в собственном профиле: карты, где играл сам игрок. Открывается только с подпиской. */
 export async function MyAnalyses({ player }: { player: Player }) {
   const t = await getT();
-  if (!isAdmin(player) && !isPremium(player.premium_until)) return <PremiumLock />;
+  if (!isPremium(player.premium_until)) return <PremiumLock />;
   const mine = await analysesOfPlayer(player.steam_id);
   return (
     <Section title={t("Разбор моих игр")}>
