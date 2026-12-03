@@ -1,3 +1,4 @@
+import { isPremium } from "./premium";
 import "server-only";
 import { cache } from "react";
 import { db } from "./supabase";
@@ -293,10 +294,12 @@ async function buildLeaderboard(rows: MapStatRow[]) {
   const pids = agg.map((a) => a.player_id).filter(Boolean) as string[];
   const [{ data: teams }, { data: players }] = await Promise.all([
     ids.length ? db().from("teams").select("id, name, tag, logo_url").in("id", ids) : Promise.resolve({ data: [] }),
-    pids.length ? db().from("players").select("id, nickname, avatar_url, steam_id").in("id", pids) : Promise.resolve({ data: [] }),
+    pids.length ? db().from("players").select("id, nickname, avatar_url, steam_id, premium_until").in("id", pids) : Promise.resolve({ data: [] }),
   ]);
   const teamById = new Map((teams ?? []).map((t) => [t.id, t as Pick<Team, "id" | "name" | "tag" | "logo_url">]));
-  const playerById = new Map((players ?? []).map((p) => [p.id, p as Pick<Player, "id" | "nickname" | "avatar_url" | "steam_id">]));
+  const playerById = new Map(
+    (players ?? []).map((p) => [p.id, { id: p.id, nickname: p.nickname, avatar_url: p.avatar_url, steam_id: p.steam_id, premium: isPremium(p.premium_until) } as Pick<Player, "id" | "nickname" | "avatar_url" | "steam_id"> & { premium: boolean }]),
+  );
   return agg
     .map((a) => ({
       ...a,
