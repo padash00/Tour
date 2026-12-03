@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { deleteOwnProfile, saveProfile } from "@/app/actions/player-profile";
 import { requirePlayer } from "@/lib/auth";
 import { PRIVACY_VERSION, isProfileComplete, missingProfileFields } from "@/lib/profile";
 import { getOrganizationSuggestions, getProfile, isProfileRequired, profileLock } from "@/lib/profiles";
 import { safeNext } from "@/lib/redirect";
-import { Callout, Container, Eyebrow, PageTitle, Panel } from "@/components/ds";
+import { Callout, Eyebrow, PageTitle, Panel } from "@/components/ds";
 import { DeleteProfileButton, ProfileForm } from "@/components/profile/profile-form";
 import { getT } from "@/lib/i18n/server";
 
@@ -28,12 +27,8 @@ export default async function ProfilePage(props: PageProps<"/me/profile">) {
   const hasData = !!profile && !!(profile.last_name || profile.birth_date || profile.phone);
 
   return (
-    <Container width="read" className="pb-16 pt-6 sm:pt-8">
-      <Link href="/me" className="-ml-1 inline-flex min-h-11 items-center gap-1 text-meta text-fg-3 hover:text-fg sm:min-h-0">
-        <ArrowLeft className="size-4" aria-hidden />
-        {t("Профиль")}
-      </Link>
-      <header className="mt-3">
+    <div className="max-w-read">
+      <header>
         <Eyebrow tone={complete ? "ok" : "accent"}>{complete ? t("Анкета заполнена") : t("Анкета игрока")}</Eyebrow>
         <PageTitle className="mt-1">{welcome ? t("{name}, добро пожаловать!", { name: player.nickname }) : t("Анкета игрока")}</PageTitle>
         <p className="mt-2 text-[15px] leading-relaxed text-fg-2">
@@ -78,6 +73,6 @@ export default async function ProfilePage(props: PageProps<"/me/profile">) {
           </div>
         )}
       </div>
-    </Container>
+    </div>
   );
 }

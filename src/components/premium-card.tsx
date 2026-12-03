@@ -8,8 +8,8 @@ export async function PremiumCard({ until, href }: { until: string | null; href:
   const t = await getT();
   const on = isPremium(until);
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-surface border border-gold/40 bg-gradient-to-r from-gold/[0.14] via-gold/[0.05] to-transparent px-5 py-4">
-      <span className="grid size-11 shrink-0 place-items-center rounded-full bg-gold/[0.18] text-gold">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-surface border border-premium/40 bg-gradient-to-r from-premium/[0.14] via-premium/[0.05] to-transparent px-5 py-4">
+      <span className="grid size-11 shrink-0 place-items-center rounded-full bg-premium/[0.18] text-premium">
         <Gem className="size-5" aria-hidden />
       </span>
       <div className="min-w-0 flex-1 basis-64">
@@ -24,7 +24,7 @@ export async function PremiumCard({ until, href }: { until: string | null; href:
             : t("Все ваши хайлайты, разбор каждой вашей игры с 2D-повтором и значок в лобби. Оформить можно у администратора клуба.")}
         </p>
       </div>
-      <Link href={href} scroll={false} className="inline-flex h-10 shrink-0 items-center rounded-control bg-gold/[0.18] px-4 text-[14px] font-semibold text-gold hover:bg-gold/[0.28]">
+      <Link href={href} scroll={false} className="inline-flex h-10 shrink-0 items-center rounded-control bg-premium/[0.18] px-4 text-[14px] font-semibold text-premium hover:bg-premium/[0.28]">
         {on ? t("Что открыто") : t("Как оформить")}
       </Link>
     </div>

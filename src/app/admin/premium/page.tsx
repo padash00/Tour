@@ -67,7 +67,7 @@ export default async function AdminPremiumPage(props: PageProps<"/admin/premium"
                   </td>
                   <td className="text-[14px]">
                     {on ? (
-                      <span className="font-semibold text-gold">до {formatShortDateTime(p.premium_until!)}</span>
+                      <span className="font-semibold text-premium">до {formatShortDateTime(p.premium_until!)}</span>
                     ) : p.premium_until ? (
                       <span className="text-fg-3">закончилась {formatShortDateTime(p.premium_until)}</span>
                     ) : (

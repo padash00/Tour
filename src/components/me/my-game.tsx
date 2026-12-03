@@ -1,11 +1,7 @@
 import Link from "next/link";
-import { ArrowRight, Brush, FileText, Gamepad2, IdCard, RefreshCw, Trophy, Users } from "lucide-react";
+import { ArrowRight, FileText, Gamepad2, Settings, Trophy, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import { LiveRefresh } from "@/components/live-refresh";
-import { refreshProfile, removeAvatar, setAvatar, setNickname } from "@/app/actions/profile";
-import { AvatarButton } from "@/components/profile/avatar-button";
-import { NickButton } from "@/components/profile/nick-button";
-import { NICK_COOLDOWN_DAYS, nickCooldownLeft } from "@/lib/nick";
 import { MarkAllReadButton } from "@/components/notifications/actions";
 import { refreshIfStale } from "@/lib/profile-sync";
 import { getActiveMembership, getSoloTeam, getTeamMembers, getTeamRegistrations, getUnreadCount, isActiveRegistration, listPublicTournaments, type TeamRegistration } from "@/lib/data";
@@ -16,7 +12,6 @@ import { getTeamMatches } from "@/lib/matches";
 import { tournamentEta } from "@/lib/schedule";
 import { getPlayerActivity, type Activity } from "@/lib/activity";
 import { modeOf } from "@/lib/modes";
-import { ActionForm, SubmitButton } from "@/components/forms";
 import { getT } from "@/lib/i18n/server";
 import { tr } from "@/lib/i18n/core";
 import { CopyConnect } from "@/components/copy-connect";
@@ -68,7 +63,6 @@ const ACTIVITY_COPY: Record<Activity["kind"], { eyebrow: string; text: string; c
 /** «Моя игра» — вкладка в собственном профиле игрока: что делать сейчас, заявки, команда, матчи, уведомления */
 export async function MyGame({ player }: { player: Player }) {
   const t = await getT();
-  const nickLeft = nickCooldownLeft(player.nickname_changed_at);
   refreshIfStale(player); // профиль Steam/FACEIT обновится после ответа, если старше 6 ч
   const membership = await getActiveMembership(player.id);
   const [members, teamRegs, solo, notificationsRes, ownMatches, activity, tournaments] = await Promise.all([
@@ -214,50 +208,13 @@ export async function MyGame({ player }: { player: Player }) {
         {/* ── настройки игрока */}
         <header>
           <div className="flex flex-wrap gap-2">
-            <ActionForm action={refreshProfile} inline>
-              <SubmitButton variant="ghost" size="sm" pendingText={t("Обновляем…")}>
-                <RefreshCw className="mr-1.5 size-4" />
-                {t("Обновить FACEIT")}
-              </SubmitButton>
-            </ActionForm>
             {printable.map((r) => (
               <Button key={r.id} href={`/tournaments/${r.tournament.slug}/application`} size="sm" icon={<FileText />}>
                 {t("Скачать заявку")}{printable.length > 1 ? ` · ${r.tournament.name}` : ""}
               </Button>
             ))}
-            <NickButton
-              action={setNickname}
-              current={player.nickname}
-              disabled={nickLeft ? t("Следующая смена ника — через {left} дн.", { left: nickLeft }) : undefined}
-              labels={{
-                button: t("Сменить ник"),
-                title: t("Ник на сайте"),
-                text: t("Под этим ником вас видят в профиле, рейтинге, лобби и матчах. Он не зависит от Steam и FACEIT. Менять можно раз в {n} дней.", { n: NICK_COOLDOWN_DAYS }),
-                field: t("Ник на сайте"),
-                save: t("Сохранить ник"),
-                saving: t("Сохраняем…"),
-              }}
-            />
-            <AvatarButton
-              upload={setAvatar}
-              remove={removeAvatar}
-              current={player.avatar_url}
-              name={player.nickname}
-              labels={{
-                button: t("Аватар"),
-                title: t("Аватар на сайте"),
-                text: t("Эту картинку видят в профиле, лобби и матчах. Из Steam и FACEIT она не берётся. PNG, JPG или WEBP, квадратная, до 1 МБ."),
-                field: t("Файл картинки"),
-                save: t("Загрузить аватар"),
-                saving: t("Сохраняем…"),
-                remove: t("Убрать аватар"),
-              }}
-            />
-            <Button href="/me/profile" variant="secondary" size="sm" icon={<IdCard />}>
-              {t("Анкета игрока")}
-            </Button>
-            <Button href="/me/skins" variant="secondary" size="sm" icon={<Brush />}>
-              {t("Мои скины")}
+            <Button href="/me/settings" variant="secondary" size="sm" icon={<Settings />}>
+              {t("Настройки профиля")}
             </Button>
           </div>
         </header>

@@ -67,6 +67,9 @@
   --color-side-t: #c98a12;
   /* призовые места */
   --color-gold: #b8860b;
+  /* подписка: рамка и плашка подписчика */
+  --color-premium: #6d5efc;
+  --color-premium-ink: #ffffff;
   --color-silver: #6b7380;
   --color-bronze: #b0612a;
 
@@ -171,6 +174,8 @@
   --color-side-ct: #5aa2f0;
   --color-side-t: #e3a93a;
   --color-gold: #f2c14e;
+  --color-premium: #2ee6a6;
+  --color-premium-ink: #04130d;
   --color-silver: #aeb6c2;
   --color-bronze: #d98a52;
 

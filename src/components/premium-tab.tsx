@@ -15,13 +15,13 @@ export async function PremiumTab({ until }: { until: string | null }) {
   ];
   return (
     <div className="space-y-6">
-      <div className="rounded-surface border border-gold/40 bg-gradient-to-r from-gold/[0.16] via-gold/[0.05] to-transparent p-6">
+      <div className="rounded-surface border border-premium/40 bg-gradient-to-r from-premium/[0.16] via-premium/[0.05] to-transparent p-6">
         <div className="flex items-center gap-3">
-          <span className="grid size-12 shrink-0 place-items-center rounded-full bg-gold/[0.18] text-gold">
+          <span className="grid size-12 shrink-0 place-items-center rounded-full bg-premium/[0.18] text-premium">
             <Gem className="size-6" aria-hidden />
           </span>
           <div className="min-w-0">
-            <div className="text-micro font-semibold uppercase tracking-[0.14em] text-gold">{t("Подписка F16")}</div>
+            <div className="text-micro font-semibold uppercase tracking-[0.14em] text-premium">{t("Подписка F16")}</div>
             <div className="text-[22px] font-bold leading-tight text-fg">
               {on ? t("Активна до {date}", { date: date(until!) }) : until ? t("Закончилась {date}", { date: date(until) }) : t("Не оформлена")}
             </div>
@@ -43,7 +43,7 @@ export async function PremiumTab({ until }: { until: string | null }) {
         <div className="grid gap-3 sm:grid-cols-3">
           {perks.map((p) => (
             <div key={p.title} className="rounded-surface bg-surface p-4 shadow-[inset_0_0_0_1px_var(--color-line-subtle)]">
-              <span className="grid size-10 place-items-center rounded-full bg-gold/[0.14] text-gold">{p.icon}</span>
+              <span className="grid size-10 place-items-center rounded-full bg-premium/[0.14] text-premium">{p.icon}</span>
               <div className="mt-3 text-[16px] font-bold text-fg">{p.title}</div>
               <p className="mt-1 text-[14px] leading-relaxed text-fg-2">{p.text}</p>
             </div>

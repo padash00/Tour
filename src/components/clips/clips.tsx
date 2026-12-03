@@ -37,7 +37,7 @@ export function ClipDialog({ clip, onClose, where }: { clip: ClipView | null; on
               <img src={clip.thumb} alt="" className="size-full object-cover opacity-40 blur-[3px]" />
             )}
           </div>
-          <span className="absolute left-1/2 top-1/2 grid size-12 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-black/60 text-gold">
+          <span className="absolute left-1/2 top-1/2 grid size-12 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-black/60 text-premium">
             <Lock className="size-5" aria-hidden />
           </span>
         </div>
@@ -111,10 +111,10 @@ function ClipCard({ clip, onOpen, showPlayer }: { clip: ClipView; onOpen: () => 
           <img src={clip.thumb} alt="" loading="lazy" className={cn("absolute inset-0 size-full object-cover transition-transform duration-300 group-hover:scale-[1.03]", clip.locked && "opacity-60 blur-[2px]")} />
         )}
         <span className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" aria-hidden />
-        <span className={cn("absolute left-1/2 top-1/2 grid size-11 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-black/55 backdrop-blur-sm transition-colors", clip.locked ? "text-gold" : "text-white group-hover:bg-accent group-hover:text-accent-ink")}>
+        <span className={cn("absolute left-1/2 top-1/2 grid size-11 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-black/55 backdrop-blur-sm transition-colors", clip.locked ? "text-premium" : "text-white group-hover:bg-accent group-hover:text-accent-ink")}>
           {clip.locked ? <Lock className="size-5" aria-hidden /> : <Play className="size-5 translate-x-px" aria-hidden />}
         </span>
-        {clip.locked && <span className="absolute left-2 top-2 rounded-full bg-black/65 px-2 py-0.5 text-micro font-semibold text-gold">{t("По подписке")}</span>}
+        {clip.locked && <span className="absolute left-2 top-2 rounded-full bg-black/65 px-2 py-0.5 text-micro font-semibold text-premium">{t("По подписке")}</span>}
         {!clip.locked && (pending || clip.status === "OnDemand") && (
           <span className="absolute left-2 top-2 rounded-full bg-black/65 px-2 py-0.5 text-micro font-semibold text-white">{pending ? t("Готовится") : t("По нажатию")}</span>
         )}
@@ -201,7 +201,7 @@ export function ClipToast() {
               // eslint-disable-next-line @next/next/no-img-element
               <img src={clip.thumb} alt="" className="absolute inset-0 size-full object-cover" />
             )}
-            <span className={cn("absolute left-1/2 top-1/2 grid size-10 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-black/55", clip.locked ? "text-gold" : "text-white group-hover:bg-accent group-hover:text-accent-ink")}>
+            <span className={cn("absolute left-1/2 top-1/2 grid size-10 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-black/55", clip.locked ? "text-premium" : "text-white group-hover:bg-accent group-hover:text-accent-ink")}>
               {clip.locked ? <Lock className="size-5" aria-hidden /> : <Play className="size-5 translate-x-px" aria-hidden />}
             </span>
           </button>

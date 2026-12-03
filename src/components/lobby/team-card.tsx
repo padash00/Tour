@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Gem, Headphones } from "lucide-react";
+import { Crown, Headphones } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import * as A from "@/app/actions/lobby";
 import type { LobbyView, ViewMember } from "@/lib/lobby-view";
@@ -93,7 +93,13 @@ export function TeamCard({
       {/* карточка не обрезает содержимое: меню игрока выходит за её край; низ последней строки скругляем сами */}
       <div className="divide-y divide-line [&>*:last-child]:rounded-b-surface">
         {members.map((m) => (
-          <div key={m.id}>
+          <div
+            key={m.id}
+            className={cn(
+              m.premium &&
+                "relative z-[1] m-1.5 rounded-[14px] !border-0 bg-premium/[0.07] shadow-[0_0_0_1.5px_var(--color-premium),0_0_24px_-6px_var(--color-premium)]",
+            )}
+          >
             <PlayerLine m={m} view={view} isHost={isHost} run={run} code={code} big captain={m.id === captain} />
             <MixStats mix={m.mix} />
           </div>
@@ -160,6 +166,16 @@ function MixStats({ mix }: { mix: ViewMember["mix"] }) {
   );
 }
 
+/** Плашка подписчика: видна сразу, в цвете подписки */
+function PlusBadge({ label }: { label: string }) {
+  return (
+    <span className="inline-flex h-[22px] shrink-0 items-center gap-1 rounded-full border border-premium bg-premium/[0.14] px-2 text-[11px] font-extrabold uppercase tracking-[0.06em] text-premium" title={label}>
+      <Crown className="size-3.5" aria-hidden />
+      Plus
+    </span>
+  );
+}
+
 export function PlayerLine({
   m,
   view,
@@ -202,12 +218,13 @@ export function PlayerLine({
         "relative flex items-center gap-3 transition-[background-color,box-shadow] duration-300",
         big ? "h-[64px] px-4" : "rounded-control bg-ink/[0.03] px-3 py-2",
         self && big && !(showReady && m.ready) && !m.premium && "bg-accent/[0.05]",
-        // подписчик: мягкая золотая полоса слева направо; отметка готовности важнее и перекрывает её
-        m.premium && !(showReady && m.ready) && "bg-gradient-to-r from-gold/[0.16] via-gold/[0.05] to-transparent shadow-[inset_3px_0_0_0_var(--color-gold)]",
+        // подписчик в узкой строке (не в карточке команды): рамка вокруг самой строки
+        m.premium && !big && "bg-premium/[0.07] shadow-[0_0_0_1.5px_var(--color-premium)]",
+        m.premium && big && "rounded-t-[14px]",
         showReady && m.ready && "bg-gradient-to-r from-ok/[0.28] via-ok/[0.16] to-ok/[0.08] shadow-[inset_3px_0_0_0_var(--color-ok)]",
       )}
     >
-      <div className={cn("relative shrink-0 rounded-full", m.premium && "shadow-[0_0_0_2px_var(--color-gold)]")}>
+      <div className="relative shrink-0">
         <Avatar src={m.avatar_url} name={m.nickname} size={big ? 40 : 32} />
         <span className={cn("absolute -bottom-0.5 -right-0.5 size-3 rounded-full border-2 border-surface", m.online ? "bg-ok" : "bg-fg-4")} title={m.online ? t("в лобби") : t("не на странице")} />
       </div>
@@ -215,15 +232,10 @@ export function PlayerLine({
         <div className="flex min-w-0 items-center gap-1.5">
           {host && <span className="text-warn" title={t("Хост")}>{Icon.crown("size-3.5")}</span>}
           {captain && !host && <span className="text-accent" title={t("Капитан")}>★</span>}
-          <Link href={`/players/${m.steam_id}`} className={cn("truncate text-[14px] font-medium hover:text-accent", m.premium ? "font-semibold text-gold" : "text-fg")}>
+          <Link href={`/players/${m.steam_id}`} className={cn("truncate text-[14px] font-medium hover:text-accent", "text-fg")}>
             {m.nickname}
           </Link>
-          {m.premium && (
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-chip bg-gold px-1.5 text-[10.5px] font-extrabold uppercase leading-[18px] tracking-[0.06em] text-black" title={t("Подписка F16")}>
-              <Gem className="size-3" aria-hidden />
-              Premium
-            </span>
-          )}
+          {m.premium && !big && <PlusBadge label={t("Подписка F16")} />}
           {m.voice && (
             <span className="shrink-0 text-ok" title={t("В TeamSpeak — бот переведёт в комнату команды")}>
               <Headphones className="size-3.5" aria-label={t("в голосе")} />
@@ -247,6 +259,7 @@ export function PlayerLine({
         </div>
       </div>
       {big && <PaidChip m={m} view={view} isHost={isHost} run={run} code={code} />}
+      {m.premium && big && <PlusBadge label={t("Подписка F16")} />}
       {m.faceit_level && !m.tier && !slim ? <FaceitLevel level={m.faceit_level} /> : null}
       {showReady &&
         (m.ready ? (
