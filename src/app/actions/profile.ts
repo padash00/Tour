@@ -120,6 +120,7 @@ export async function adminSetPremium(_prev: ActionResult, formData: FormData): 
   await audit(admin.id, days === 0 ? "premium.revoke" : "premium.grant", { type: "player", id }, { days, from: target.premium_until, to: until });
   revalidatePath(`/players/${target.steam_id}`);
   revalidatePath(`/admin/players/${id}/profile`);
+  revalidatePath("/admin/premium");
   return { success: until ? `Подписка действует до ${new Date(until).toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Almaty" })}` : "Подписка снята" };
 }
 
