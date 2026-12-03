@@ -6,12 +6,9 @@ import type { Player } from "@/lib/types";
 import { fmt, ratingColor, swingColor, weaponName } from "./stats-format";
 import { HeadToHeadList } from "./head-to-head";
 import {
-  Avatar,
   Container,
-  EmptyState,
   FaceitLevel,
   Panel,
-  Region,
   RowList,
   Section,
   TeamLogo,
@@ -96,6 +93,8 @@ export async function PlayerProfile({
   h2h = [],
   tabs,
   body,
+  top,
+  facts = [],
 }: {
   player: Player;
   team: { name: string; tag: string; logo_url: string | null } | null;
@@ -111,6 +110,10 @@ export async function PlayerProfile({
   tabs?: React.ReactNode;
   /** содержимое другой вкладки: показывается вместо статистики */
   body?: React.ReactNode;
+  /** блок над статистикой турниров на вкладке «Обзор» (хайлайты, микс) */
+  top?: React.ReactNode;
+  /** строки «История игр» в карточке слева */
+  facts?: { label: string; value: React.ReactNode; href?: string }[];
 }) {
   const t = await getT();
   const main = [
@@ -125,213 +128,253 @@ export async function PlayerProfile({
   const form = history.slice(0, 5).map((h) => (h.scoreFor > h.scoreAgainst ? "W" : "L") as "W" | "L");
   const won = history.filter((h) => h.scoreFor > h.scoreAgainst).length;
 
-  return (
-    <>
-      <div className="border-b border-line-subtle bg-shell">
-        <Container width="wide" className="py-8 sm:py-10">
-          <div className="flex flex-col gap-7 lg:flex-row lg:items-start lg:justify-between">
-            <div className="flex min-w-0 items-center gap-5 sm:gap-6">
-              <div className="relative shrink-0">
-                <Avatar src={player.avatar_url} name={player.nickname} size="xl" />
-                {player.faceit_level ? (
-                  <span className="absolute -bottom-1 -right-1 rounded-full bg-shell p-1">
-                    <FaceitLevel level={player.faceit_level} />
-                  </span>
-                ) : null}
-              </div>
+  const info: { label: string; value: React.ReactNode }[] = [
+    {
+      label: t("Команда"),
+      value: team ? (
+        <Link href={`/teams/${team.tag}`} className="inline-flex items-center gap-2 hover:text-accent">
+          <TeamLogo src={team.logo_url} tag={team.tag} size="xs" />
+          {team.name}
+        </Link>
+      ) : (
+        <span className="text-fg-3">{t("Без команды")}</span>
+      ),
+    },
+    ...(player.country ? [{ label: t("Страна"), value: player.country }] : []),
+    { label: t("На платформе"), value: t("с {date}", { date: formatDate(player.created_at, t.lang) }) },
+    {
+      label: "FACEIT",
+      value: player.faceit_nickname ? (
+        <a href={`https://www.faceit.com/ru/players/${player.faceit_nickname}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 hover:text-accent">
+          <FaceitLevel level={player.faceit_level} />
+          <span className="num">{player.faceit_elo ?? "—"}</span> ELO
+        </a>
+      ) : (
+        <span className="text-fg-3">{t("не найден")}</span>
+      ),
+    },
+    ...(player.profile_url
+      ? [
+          {
+            label: "Steam",
+            value: (
+              <a href={player.profile_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:text-accent">
+                <span className="max-w-[150px] truncate">{player.steam_nickname || t("профиль")}</span> <ExternalLink className="size-3.5 shrink-0" aria-hidden />
+              </a>
+            ),
+          },
+        ]
+      : []),
+  ];
 
-              <div className="min-w-0">
-                <div className="text-micro font-semibold uppercase tracking-[0.14em] text-fg-3">{t("Игрок F16 Arena")}</div>
-                <h1 className="mt-1 truncate text-[30px] font-semibold tracking-[-0.025em] text-fg sm:text-[36px]">{player.nickname}</h1>
-                <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-[14px] text-fg-2">
-                  {team ? (
-                    <Link href={`/teams/${team.tag}`} className="inline-flex items-center gap-2 hover:text-accent">
-                      <TeamLogo src={team.logo_url} tag={team.tag} size="xs" />
-                      {team.name}
+  const tournamentCard = (
+    <div className="ds-card rounded-surface border border-line-subtle bg-surface p-5 sm:p-6">
+      <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
+        <div>
+          <div className="text-micro font-semibold uppercase tracking-[0.14em] text-accent">{t("Турниры F16 Arena")}</div>
+          <div className="mt-1 text-meta text-fg-3">
+            {agg ? t("Карт: {maps} · матчей: {matches} · турниров: {n}", { maps: agg.maps, matches: agg.matches, n: tournaments }) : t("Статистика появится после первого матча на F16 Arena.")}
+          </div>
+        </div>
+        <div>
+          <div className="text-micro font-semibold uppercase tracking-[0.14em] text-fg-3 lg:text-right">{t("Форма · последние карты")}</div>
+          {form.length ? (
+            <div className="mt-2 flex items-center gap-3">
+              <FormStrip results={form} />
+              <span className="num text-meta text-fg-2">
+                <span className="text-ok">{won}W</span> · <span className="text-danger">{history.length - won}L</span>
+              </span>
+            </div>
+          ) : (
+            <p className="mt-2 text-meta text-fg-3">{t("Первая карта на F16 Arena впереди.")}</p>
+          )}
+        </div>
+      </div>
+      <div className="mt-5 grid grid-cols-3 gap-2 md:grid-cols-6">
+        {main.map((item) => (
+          <div key={item.label} className="rounded-control bg-surface-4/60 px-3 py-3 shadow-[inset_0_0_0_1px_var(--color-line-subtle)]">
+            <div className={cn("num text-[24px] font-bold leading-none tracking-[-0.02em] sm:text-[28px]", item.cls)}>{item.value}</div>
+            <div className="mt-2 text-micro uppercase tracking-[0.1em] text-fg-3">{item.label}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+
+  return (
+    <Container width="wide" className="py-6 sm:py-8">
+      <div className="grid gap-6 lg:grid-cols-[300px_minmax(0,1fr)] lg:items-start lg:gap-8">
+        {/* слева — карточка игрока: кто это, как связаться, сколько сыграно. На большом экране остаётся на месте при прокрутке */}
+        <aside className="lg:sticky lg:top-20">
+          <div className="ds-card overflow-hidden rounded-feature border border-line-subtle bg-surface">
+            <div className="relative aspect-[4/3] overflow-hidden bg-surface-3 lg:aspect-square">
+              {player.avatar_url ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={player.avatar_url.replace(/_medium\.jpg$/, "_full.jpg")} alt="" className="absolute inset-0 size-full object-cover" />
+              ) : (
+                <span className="absolute inset-0 grid place-items-center text-[96px] font-bold text-fg-4">{player.nickname.slice(0, 1).toUpperCase()}</span>
+              )}
+              {player.faceit_level ? (
+                <span className="absolute right-3 top-3 rounded-full bg-black/55 p-1 backdrop-blur-sm">
+                  <FaceitLevel level={player.faceit_level} />
+                </span>
+              ) : null}
+            </div>
+            <div className="px-5 pt-4">
+              <div className="text-micro font-semibold uppercase tracking-[0.14em] text-accent">{t("Игрок F16 Arena")}</div>
+              <h1 className="mt-0.5 truncate text-[28px] font-bold leading-tight tracking-[-0.02em] text-fg">{player.nickname}</h1>
+            </div>
+            {actions && <div className="flex flex-col items-start gap-3 border-b border-line-subtle px-5 py-4">{actions}</div>}
+            <dl className="divide-y divide-line-subtle px-5 text-[14px]">
+              {info.map((row) => (
+                <div key={row.label} className="flex items-center justify-between gap-4 py-2.5">
+                  <dt className="shrink-0 text-meta text-fg-3">{row.label}</dt>
+                  <dd className="min-w-0 truncate text-right font-medium text-fg">{row.value}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+
+          {facts.length > 0 && (
+            <div className="mt-4">
+              <div className="px-1 text-micro font-semibold uppercase tracking-[0.14em] text-fg-3">{t("История игр")}</div>
+              <div className="row-list mt-2 flex flex-col gap-1.5">
+                {facts.map((f) =>
+                  f.href ? (
+                    <Link key={f.label} href={f.href} scroll={false} className="flex items-center justify-between gap-3 px-4 py-3 text-[14px]">
+                      <span className="font-semibold text-fg">{f.label}</span>
+                      <span className="num text-fg-2">{f.value}</span>
                     </Link>
                   ) : (
-                    <span className="text-fg-3">{t("Без команды")}</span>
-                  )}
-                  {player.country && <span>{player.country}</span>}
-                  <span className="text-fg-3">{t("На платформе с {date}", { date: formatDate(player.created_at, t.lang) })}</span>
-                  {player.profile_url && (
-                    <a href={player.profile_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:text-accent">
-                      Steam{player.steam_nickname && player.steam_nickname !== player.nickname ? ` · ${player.steam_nickname}` : ""} <ExternalLink className="size-3.5" aria-hidden />
-                    </a>
-                  )}
-                </div>
-                <div className="mt-3 flex items-center gap-2 text-[14px]">
-                  <FaceitLevel level={player.faceit_level} />
-                  {player.faceit_nickname ? (
-                    <a href={`https://www.faceit.com/ru/players/${player.faceit_nickname}`} target="_blank" rel="noreferrer" className="text-fg-2 hover:text-fg">
-                      FACEIT · <span className="num">{player.faceit_elo ?? "—"}</span> ELO
-                    </a>
-                  ) : (
-                    <span className="text-fg-3">{t("FACEIT-профиль не найден")}</span>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            <div className="flex flex-col items-start gap-4 lg:items-end">
-              {actions}
-              <div className="min-w-[260px]">
-                <div className="text-micro font-semibold uppercase tracking-[0.14em] text-fg-3">{t("Форма · последние карты")}</div>
-                {form.length ? (
-                  <>
-                    <FormStrip results={form} className="mt-3" />
-                    <div className="num mt-3 text-meta text-fg-2">
-                      <span className="text-ok">{won}W</span> · <span className="text-danger">{history.length - won}L</span>
-                      <span className="text-fg-3"> · {t("{n} карт", { n: history.length })}</span>
+                    <div key={f.label} className="flex items-center justify-between gap-3 px-4 py-3 text-[14px]">
+                      <span className="font-semibold text-fg">{f.label}</span>
+                      <span className="num text-fg-2">{f.value}</span>
                     </div>
-                  </>
-                ) : (
-                  <p className="mt-2 text-meta text-fg-3">{t("Первая карта на F16 Arena впереди.")}</p>
+                  ),
                 )}
               </div>
             </div>
-          </div>
+          )}
+        </aside>
 
-          <div className="mt-8 grid grid-cols-3 gap-x-5 gap-y-6 border-t border-line-subtle pt-7 md:grid-cols-6">
-            {main.map((item, i) => (
-              <div key={item.label} className={cn(i > 0 && "md:border-l md:border-line-subtle md:pl-5")}>
-                <div className={cn("num text-[28px] font-semibold leading-none tracking-[-0.03em] sm:text-[34px]", item.cls)}>{item.value}</div>
-                <div className="mt-2 text-micro uppercase tracking-[0.12em] text-fg-3">{item.label}</div>
-              </div>
-            ))}
-          </div>
-          {!agg && <p className="mt-5 text-meta text-fg-3">{t("Статистика появится после первого матча на F16 Arena.")}</p>}
+        <div className="min-w-0">
           {tabs}
-        </Container>
-      </div>
+          <div className="mt-5 space-y-6">
+            {body ?? (
+              <>
+                {agg && tournamentCard}
 
-      {body ?? (
-      <>
-      {/* без сыгранных карт блока нет вовсе — иначе пустой отступ над матчами */}
-      {agg && (
-        <Container width="wide" className="py-10 sm:py-12">
-          <Section title={t("Карьера")}>
-            <div className="grid grid-cols-2 gap-x-8 gap-y-5 sm:grid-cols-4 lg:grid-cols-6">
-              {[
-                [tr("Убийства"), agg.kills],
-                [tr("Смерти"), agg.deaths],
-                [tr("Ассисты"), agg.assists],
-                ["Entry", agg.firstKills + agg.firstDeaths ? `${agg.firstKills}/${agg.firstDeaths}` : "—"],
-                [tr("Клатчи"), agg.firstKills + agg.firstDeaths ? agg.clutches : "—"],
-                [tr("Трейды"), agg.trades],
-                ["3K+", agg.k3 + agg.k4 + agg.k5],
-                ["Ace", agg.k5],
-                [tr("Турниров"), tournaments],
-                [tr("Матчей"), agg.matches],
-                [tr("Раундов"), agg.rounds],
-              ].map(([label, value]) => (
-                <div key={String(label)}>
-                  <div className="text-micro uppercase tracking-[0.12em] text-fg-3">{t(String(label))}</div>
-                  <div className="num mt-1 text-[18px] font-semibold text-fg">{value}</div>
-                </div>
-              ))}
-            </div>
-          </Section>
-        </Container>
-      )}
+                {top}
 
-      {progress.length > 0 && (
-        <Region>
-          <Container width="wide">
-            <Section title={t("Прогресс по турнирам")}>
-              <Panel padded={false} className="overflow-hidden">
-                <ProgressTable items={progress} />
-              </Panel>
-            </Section>
-          </Container>
-        </Region>
-      )}
+                {!agg && tournamentCard}
 
-      <Container width="wide" className="py-10 sm:py-12">
-        <div className="grid gap-10 lg:grid-cols-[1.7fr_1fr] lg:items-start">
-          <Section title={t("Последние матчи")} className="min-w-0">
-            {history.length === 0 ? (
-              <EmptyState compact title={t("Матчей пока нет")} text={t("История появится после первого участия в турнире.")} />
-            ) : (
-              <div className="overflow-x-auto rounded-surface border border-line-subtle bg-surface">
-                <table className={cn(DATA_TABLE, "min-w-[600px]")}>
-                  <thead>
-                    <tr>
-                      <th>{t("Соперник")}</th>
-                      <th>{t("Карта")}</th>
-                      <th className="!text-right">{t("Счёт")}</th>
-                      <th className="!text-right">K–D</th>
-                      <th className="!text-right">ADR</th>
-                      <th className="!text-right">Rating</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {history.map((h) => (
-                      <tr key={h.key}>
-                        <td>
-                          <Link href={`/matches/${h.matchId}`} className="font-semibold text-fg transition-colors hover:text-accent">
-                            {h.opponent?.name ?? "—"}
-                          </Link>
-                          <div className="text-micro text-fg-3">{h.tournament.name}</div>
-                        </td>
-                        <td>{mapName(h.mapName)}</td>
-                        <td className={cn(NUM_CELL, h.scoreFor > h.scoreAgainst ? "text-ok" : "text-danger")}>
-                          {h.scoreFor}:{h.scoreAgainst}
-                        </td>
-                        <td className={NUM_CELL}>{h.stats.kills}–{h.stats.deaths}</td>
-                        <td className={NUM_CELL}>{fmt.d1(h.stats.adr)}</td>
-                        <td className={cn(NUM_CELL, "font-semibold", ratingColor(h.stats.rating))}>{fmt.r(h.stats.rating)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </Section>
-
-          <div className="min-w-0 space-y-10">
-            <Section title={t("Лучшие карты")}>
-              {maps.length === 0 ? (
-                <p className="text-[14px] text-fg-3">{t("Появятся после первых сыгранных карт.")}</p>
-              ) : (
-                <RowList>
-                  {maps.map((m) => (
-                    <div key={m.map} className="flex min-h-14 items-center gap-4 px-4 py-2.5">
-                      <span className="flex-1 font-semibold text-fg">{mapName(m.map)}</span>
-                      <span className="num text-meta text-fg-3">{t("{wins}/{played} побед", { wins: m.wins, played: m.played })}</span>
-                      <span className={cn("num w-12 text-right font-semibold", ratingColor(m.rating))}>{fmt.r(m.rating)}</span>
+                {agg && (
+                  <Section title={t("Карьера")}>
+                    <div className="grid grid-cols-2 gap-x-8 gap-y-5 sm:grid-cols-4 lg:grid-cols-6">
+                      {[
+                        [tr("Убийства"), agg.kills],
+                        [tr("Смерти"), agg.deaths],
+                        [tr("Ассисты"), agg.assists],
+                        ["Entry", agg.firstKills + agg.firstDeaths ? `${agg.firstKills}/${agg.firstDeaths}` : "—"],
+                        [tr("Клатчи"), agg.firstKills + agg.firstDeaths ? agg.clutches : "—"],
+                        [tr("Трейды"), agg.trades],
+                        ["3K+", agg.k3 + agg.k4 + agg.k5],
+                        ["Ace", agg.k5],
+                        [tr("Турниров"), tournaments],
+                        [tr("Матчей"), agg.matches],
+                        [tr("Раундов"), agg.rounds],
+                      ].map(([label, value]) => (
+                        <div key={String(label)}>
+                          <div className="text-micro uppercase tracking-[0.12em] text-fg-3">{t(String(label))}</div>
+                          <div className="num mt-1 text-[18px] font-semibold text-fg">{value}</div>
+                        </div>
+                      ))}
                     </div>
-                  ))}
-                </RowList>
-              )}
-            </Section>
-            <Section title={t("Достижения")}>
-              <AwardsRow awards={awards} />
-            </Section>
+                  </Section>
+                )}
+
+                {progress.length > 0 && (
+                  <Section title={t("Прогресс по турнирам")}>
+                    <Panel padded={false} className="overflow-hidden">
+                      <ProgressTable items={progress} />
+                    </Panel>
+                  </Section>
+                )}
+
+                {history.length > 0 && (
+                  <Section title={t("Последние матчи")} className="min-w-0">
+                    <div className="overflow-x-auto rounded-surface border border-line-subtle bg-surface">
+                      <table className={cn(DATA_TABLE, "min-w-[600px]")}>
+                        <thead>
+                          <tr>
+                            <th>{t("Соперник")}</th>
+                            <th>{t("Карта")}</th>
+                            <th className="!text-right">{t("Счёт")}</th>
+                            <th className="!text-right">K–D</th>
+                            <th className="!text-right">ADR</th>
+                            <th className="!text-right">Rating</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {history.map((h) => (
+                            <tr key={h.key}>
+                              <td>
+                                <Link href={`/matches/${h.matchId}`} className="font-semibold text-fg transition-colors hover:text-accent">
+                                  {h.opponent?.name ?? "—"}
+                                </Link>
+                                <div className="text-micro text-fg-3">{h.tournament.name}</div>
+                              </td>
+                              <td>{mapName(h.mapName)}</td>
+                              <td className={cn(NUM_CELL, h.scoreFor > h.scoreAgainst ? "text-ok" : "text-danger")}>
+                                {h.scoreFor}:{h.scoreAgainst}
+                              </td>
+                              <td className={NUM_CELL}>
+                                {h.stats.kills}–{h.stats.deaths}
+                              </td>
+                              <td className={NUM_CELL}>{fmt.d1(h.stats.adr)}</td>
+                              <td className={cn(NUM_CELL, "font-semibold", ratingColor(h.stats.rating))}>{fmt.r(h.stats.rating)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </Section>
+                )}
+
+                <div className="grid gap-6 lg:grid-cols-2">
+                  {maps.length > 0 && (
+                    <Section title={t("Лучшие карты")}>
+                      <RowList>
+                        {maps.map((m) => (
+                          <div key={m.map} className="flex min-h-14 items-center gap-4 px-4 py-2.5">
+                            <span className="flex-1 font-semibold text-fg">{mapName(m.map)}</span>
+                            <span className="num text-meta text-fg-3">{t("{wins}/{played} побед", { wins: m.wins, played: m.played })}</span>
+                            <span className={cn("num w-12 text-right font-semibold", ratingColor(m.rating))}>{fmt.r(m.rating)}</span>
+                          </div>
+                        ))}
+                      </RowList>
+                    </Section>
+                  )}
+                  <Section title={t("Достижения")}>
+                    <AwardsRow awards={awards} />
+                  </Section>
+                </div>
+
+                {(weapons.length > 0 || h2h.length > 0) && (
+                  <div className="grid gap-6 lg:grid-cols-2">
+                    <Section title={t("Оружие")}>
+                      <WeaponList weapons={weapons} t={t} />
+                    </Section>
+                    <Section title={t("Личные встречи")}>
+                      <HeadToHeadList items={h2h} />
+                    </Section>
+                  </div>
+                )}
+              </>
+            )}
           </div>
         </div>
-      </Container>
-
-      {(weapons.length > 0 || h2h.length > 0) && (
-        <Region>
-          <Container width="wide">
-            <div className="grid gap-10 lg:grid-cols-2">
-              <Section title={t("Оружие")}>
-                <Panel>
-                  <WeaponList weapons={weapons} t={t} />
-                </Panel>
-              </Section>
-              <Section title={t("Личные встречи")}>
-                <Panel>
-                  <HeadToHeadList items={h2h} />
-                </Panel>
-              </Section>
-            </div>
-          </Container>
-        </Region>
-      )}
-      </>
-      )}
-    </>
+      </div>
+    </Container>
   );
 }

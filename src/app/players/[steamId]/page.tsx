@@ -16,7 +16,9 @@ import Link from "next/link";
 import { Clapperboard } from "lucide-react";
 import { clipsOfPlayer } from "@/lib/allstar";
 import { ClipGrid } from "@/components/clips/clips";
-import { Container, EmptyState, Section, cn } from "@/components/ds";
+import { EmptyState, Section, cn } from "@/components/ds";
+
+type Tab = "overview" | "mix" | "lobby" | "clips";
 
 // страница одинакова для всех — отдаётся из кэша CDN, обновляется раз в 30 с и сразу после изменений
 export const dynamic = "force-dynamic";
@@ -43,7 +45,7 @@ export default async function PlayerPage(props: PageProps<"/players/[steamId]">)
   const sp = await props.searchParams;
   const player = await getPlayerBySteamId(steamId);
   if (!player) notFound();
-  const tab = sp.tab === "clips" ? "clips" : "profile";
+  const tab: Tab = sp.tab === "clips" || sp.tab === "mix" || sp.tab === "lobby" ? sp.tab : "overview";
   const openClip = typeof sp.clip === "string" ? sp.clip : null;
   const clips = await clipsOfPlayer(player.id);
   const [membership, rows, history, rosters, awards, progress] = await Promise.all([
@@ -69,62 +71,83 @@ export default async function PlayerPage(props: PageProps<"/players/[steamId]">)
     db().from("players").select("steam_id, nickname, avatar_url").eq("is_banned", false).order("nickname").limit(600),
   ]);
 
+  const href = (key: Tab) => (key === "overview" ? `/players/${player.steam_id}` : `/players/${player.steam_id}?tab=${key}`);
+  const tabList: [Tab, string, number | null][] = [
+    ["overview", t("Обзор"), null],
+    ["mix", t("Микс"), null],
+    ["lobby", t("Лобби"), null],
+    ["clips", t("Хайлайты"), clips.length],
+  ];
+  const noClips = <EmptyState icon={<Clapperboard />} title={t("Хайлайтов пока нет")} text={t("Лучшие моменты появляются здесь через несколько минут после сыгранной карты.")} />;
+
   return (
-    <>
-      <PlayerProfile
-        player={player}
-        team={membership?.team ?? null}
-        agg={agg}
-        history={history}
-        tournaments={new Set((rosters.data ?? []).map((r) => r.tournament_id)).size}
-        awards={awards}
-        progress={progress}
-        weapons={weapons}
-        h2h={h2h}
-        tabs={
-          <nav className="mt-7 flex gap-1.5 overflow-x-auto p-0.5" aria-label={t("Разделы профиля")}>
-            {([
-              ["profile", t("Профиль"), null],
-              ["clips", t("Хайлайты"), clips.length],
-            ] as const).map(([key, label, count]) => (
-              <Link
-                key={key}
-                href={key === "profile" ? `/players/${player.steam_id}` : `/players/${player.steam_id}?tab=clips`}
-                scroll={false}
-                aria-current={tab === key ? "page" : undefined}
-                className={cn(
-                  "inline-flex h-9 shrink-0 items-center gap-2 rounded-full px-4 text-meta font-semibold transition-[background-color,box-shadow,color]",
-                  tab === key ? "bg-accent-dim text-accent shadow-[inset_0_0_0_1.5px_var(--color-accent)]" : "bg-pill text-fg hover:bg-ink/[0.14]",
-                )}
-              >
-                {label}
-                {count != null && <span className={cn("num text-micro", tab === key ? "text-accent" : "text-fg-3")}>{count}</span>}
-              </Link>
-            ))}
-          </nav>
-        }
-        body={
-          tab === "clips" ? (
-            <Container width="wide" className="py-10 sm:py-12">
-              <Section title={t("Хайлайты")}>
-                {clips.length ? (
-                  <ClipGrid clips={clips} where="userProfile" openId={openClip} />
-                ) : (
-                  <EmptyState icon={<Clapperboard />} title={t("Хайлайтов пока нет")} text={t("Лучшие моменты появляются здесь через несколько минут после сыгранной карты.")} />
-                )}
-              </Section>
-            </Container>
-          ) : undefined
-        }
-        actions={
-          <>
-            <PlayerContact playerId={player.id} lastSeen={player.last_seen_at ?? null} />
-            <ComparePicker self={player.steam_id} players={(pickRes.data ?? []) as PickPlayer[]} label={t("Сравнить с игроком")} />
-          </>
-        }
-      />
-      {tab === "profile" && <PlayerTwenty steamId={player.steam_id} />}
-      {tab === "profile" && <PlayerLobbyGames playerId={player.id} />}
-    </>
+    <PlayerProfile
+      player={player}
+      team={membership?.team ?? null}
+      agg={agg}
+      history={history}
+      tournaments={new Set((rosters.data ?? []).map((r) => r.tournament_id)).size}
+      awards={awards}
+      progress={progress}
+      weapons={weapons}
+      h2h={h2h}
+      facts={[
+        { label: t("Турниры"), value: t("{n} карт", { n: agg?.maps ?? 0 }) },
+        { label: t("Хайлайты"), value: clips.length, href: href("clips") },
+      ]}
+      tabs={
+        <nav className="flex gap-1.5 overflow-x-auto p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label={t("Разделы профиля")}>
+          {tabList.map(([key, label, count]) => (
+            <Link
+              key={key}
+              href={href(key)}
+              scroll={false}
+              aria-current={tab === key ? "page" : undefined}
+              className={cn(
+                "inline-flex h-10 shrink-0 items-center gap-2 rounded-full px-5 text-[14px] font-semibold transition-[background-color,box-shadow,color]",
+                tab === key ? "bg-accent-dim text-accent shadow-[inset_0_0_0_1.5px_var(--color-accent)]" : "bg-pill text-fg hover:bg-ink/[0.14]",
+              )}
+            >
+              {label}
+              {count != null && <span className={cn("num text-micro", tab === key ? "text-accent" : "text-fg-3")}>{count}</span>}
+            </Link>
+          ))}
+        </nav>
+      }
+      top={
+        <>
+          {clips.length > 0 && (
+            <Section
+              title={t("Хайлайты")}
+              action={
+                clips.length > 4 ? (
+                  <Link href={href("clips")} scroll={false} className="text-meta font-semibold text-accent hover:underline">
+                    {t("Все {n}", { n: clips.length })}
+                  </Link>
+                ) : undefined
+              }
+            >
+              <ClipGrid clips={clips.slice(0, 4)} where="userProfile" />
+            </Section>
+          )}
+          <PlayerTwenty steamId={player.steam_id} />
+        </>
+      }
+      body={
+        tab === "clips" ? (
+          <Section title={t("Хайлайты")}>{clips.length ? <ClipGrid clips={clips} where="userProfile" openId={openClip} /> : noClips}</Section>
+        ) : tab === "mix" ? (
+          <PlayerTwenty steamId={player.steam_id} empty={<EmptyState title={t("В Миксе пока не играл")} text={t("Статистика появится после первой игры на банк или в большом лобби.")} />} />
+        ) : tab === "lobby" ? (
+          <PlayerLobbyGames playerId={player.id} empty={<EmptyState title={t("Игр в лобби пока нет")} text={t("Здесь появятся неофициальные матчи игрока.")} />} />
+        ) : undefined
+      }
+      actions={
+        <>
+          <PlayerContact playerId={player.id} lastSeen={player.last_seen_at ?? null} />
+          <ComparePicker self={player.steam_id} players={(pickRes.data ?? []) as PickPlayer[]} label={t("Сравнить с игроком")} />
+        </>
+      }
+    />
   );
 }

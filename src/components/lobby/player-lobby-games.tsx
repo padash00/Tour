@@ -3,7 +3,7 @@ import { db } from "@/lib/supabase";
 import { mapLabel } from "@/lib/maps";
 import { formatDate } from "@/lib/format";
 import { getT } from "@/lib/i18n/server";
-import { Container, RowList, Section, cn } from "@/components/ds";
+import { RowList, Section, cn } from "@/components/ds";
 
 type Row = {
   game_id: string;
@@ -17,7 +17,7 @@ type Row = {
 };
 
 /** Неофициальные матчи игрока в лобби: отдельно от турнирной статистики */
-export async function PlayerLobbyGames({ playerId }: { playerId: string }) {
+export async function PlayerLobbyGames({ playerId, empty = null }: { playerId: string; empty?: React.ReactNode }) {
   const t = await getT();
   const { data } = await db()
     .from("lobby_player_stats")
@@ -40,10 +40,10 @@ export async function PlayerLobbyGames({ playerId }: { playerId: string }) {
     }
   }
   const list = [...games.values()].slice(0, 10);
-  if (!list.length) return null;
+  if (!list.length) return empty;
   const wins = list.filter((r) => r.game?.winner === r.team).length;
   return (
-    <Container width="wide" className="pb-14">
+    <div>
       <Section
         title={t("Матчи в лобби · {wins}/{total} побед", { wins, total: list.length })}
         description={t("Неофициальные игры — в статистику турниров не входят.")}
@@ -72,6 +72,6 @@ export async function PlayerLobbyGames({ playerId }: { playerId: string }) {
           })}
         </RowList>
       </Section>
-    </Container>
+    </div>
   );
 }

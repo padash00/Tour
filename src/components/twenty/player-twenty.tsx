@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Avatar, Button, Container, Section, cn } from "@/components/ds";
+import { Avatar, Button, Section, cn } from "@/components/ds";
 import { FormStrip } from "@/components/public/form-strip";
 import { getT } from "@/lib/i18n/server";
 import { mapLabel } from "@/lib/maps";
@@ -11,12 +11,12 @@ import { PlayerAchievements, RatingChart, seasonLabel } from "./season";
 import { whoOf } from "./tabs";
 
 /** Игрок в «Миксе»: место и рейтинг, роль и паутинка, карты, напарник и неудобный соперник. Нет игр — блока нет */
-export async function PlayerTwenty({ steamId }: { steamId: string }) {
+export async function PlayerTwenty({ steamId, empty = null }: { steamId: string; empty?: React.ReactNode }) {
   const profile = await getTwentyProfile(steamId).catch((e) => {
     console.error("twenty profile", e);
     return null;
   });
-  if (!profile) return null;
+  if (!profile) return empty;
   const t = await getT();
   const { row, relations: rel, season } = profile;
   const who = whoOf(profile.players);
@@ -38,7 +38,7 @@ export async function PlayerTwenty({ steamId }: { steamId: string }) {
   };
 
   return (
-    <Container width="wide" className="pb-10">
+    <div>
       <Section
         title={t("Микс · {place} место из {total}", { place: profile.place, total: profile.total })}
         description={t("Игры на банк и большие лобби. В статистику турниров не входят.")}
@@ -160,6 +160,6 @@ export async function PlayerTwenty({ steamId }: { steamId: string }) {
           <PlayerAchievements items={profile.achievements} t={t} />
         </div>
       </Section>
-    </Container>
+    </div>
   );
 }
