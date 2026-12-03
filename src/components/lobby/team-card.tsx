@@ -97,7 +97,7 @@ export function TeamCard({
             key={m.id}
             className={cn(
               m.premium &&
-                "relative z-[1] m-1.5 rounded-[14px] !border-0 bg-premium/[0.07] shadow-[0_0_0_1.5px_var(--color-premium),0_0_24px_-6px_var(--color-premium)]",
+                "mx-2 my-3 !rounded-[14px] !border-[1.5px] !border-solid !border-premium bg-premium/[0.06] shadow-[inset_0_0_22px_-10px_var(--color-premium)]",
             )}
           >
             <PlayerLine m={m} view={view} isHost={isHost} run={run} code={code} big captain={m.id === captain} />
@@ -141,7 +141,7 @@ export function TeamCard({
  */
 function MixStats({ mix }: { mix: ViewMember["mix"] }) {
   const t = useT();
-  if (!mix) return <div className="mx-3 mb-3 rounded-control bg-ink/[0.045] px-3 py-2 text-[12px] text-fg-3">{t("В Миксе ещё не играл")}</div>;
+  if (!mix) return <div className="mx-3 mb-3 rounded-control bg-bg/70 shadow-[inset_0_0_0_1px_var(--color-line)] px-3 py-2 text-[12px] text-fg-3">{t("В Миксе ещё не играл")}</div>;
   const cells: [string, string, string?][] = [
     [String(mix.maps), t("Карт")],
     [mix.matches ? `${Math.round((100 * mix.wins) / mix.matches)}%` : "—", t("Побед")],
@@ -151,7 +151,7 @@ function MixStats({ mix }: { mix: ViewMember["mix"] }) {
     [`${mix.hsPct}%`, "HS%"],
   ];
   return (
-    <div className="mx-3 mb-3 grid grid-cols-[repeat(6,auto)_minmax(0,1fr)] items-end gap-x-3 overflow-hidden rounded-control bg-ink/[0.045] px-3 py-2 sm:gap-x-4" title={t("Статистика игрока в Миксе")}>
+    <div className="mx-3 mb-3 grid grid-cols-[repeat(6,auto)_minmax(0,1fr)] items-end gap-x-3 overflow-hidden rounded-control bg-bg/70 shadow-[inset_0_0_0_1px_var(--color-line)] px-3 py-2 sm:gap-x-4" title={t("Статистика игрока в Миксе")}>
       {cells.map(([value, label, tone]) => (
         <span key={label}>
           <span className={cn("num block text-[14px] font-bold leading-tight", tone ?? "text-fg")}>{value}</span>
@@ -220,7 +220,7 @@ export function PlayerLine({
         self && big && !(showReady && m.ready) && !m.premium && "bg-accent/[0.05]",
         // подписчик в узкой строке (не в карточке команды): рамка вокруг самой строки
         m.premium && !big && "bg-premium/[0.07] shadow-[0_0_0_1.5px_var(--color-premium)]",
-        m.premium && big && "rounded-t-[14px]",
+        m.premium && big && "rounded-t-[12px]",
         showReady && m.ready && "bg-gradient-to-r from-ok/[0.28] via-ok/[0.16] to-ok/[0.08] shadow-[inset_3px_0_0_0_var(--color-ok)]",
       )}
     >
