@@ -35,7 +35,7 @@ export default async function ProfilePage(props: PageProps<"/me/profile">) {
     <Container width="read" className="pb-16 pt-6 sm:pt-8">
       <Link href="/me" className="-ml-1 inline-flex min-h-11 items-center gap-1 text-meta text-fg-3 hover:text-fg sm:min-h-0">
         <ArrowLeft className="size-4" aria-hidden />
-        {t("Моя игра")}
+        {t("Профиль")}
       </Link>
       <header className="mt-3">
         <Eyebrow tone={complete ? "ok" : "accent"}>{complete ? t("Анкета заполнена") : t("Анкета игрока")}</Eyebrow>

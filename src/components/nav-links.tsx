@@ -61,7 +61,7 @@ export type UserInfo = { nickname: string; avatar: string | null; steamId: strin
 
 function userLinks(u: UserInfo) {
   return [
-    { href: "/me", label: tr("Моя игра"), hint: tr("матчи, заявки, что делать дальше"), icon: <LayoutDashboard /> },
+    { href: "/me", label: tr("Профиль"), hint: tr("матчи, заявки, что делать дальше"), icon: <LayoutDashboard /> },
     { href: "/team", label: tr("Моя команда"), hint: tr("состав и приглашения"), icon: <Users /> },
     { href: "/messages", label: tr("Сообщения"), hint: u.dmUnread ? tr("есть новые") : tr("личная переписка"), icon: <Mail />, count: u.dmUnread ?? 0 },
     { href: "/notifications", label: tr("Уведомления"), hint: u.unread ? tr("есть непрочитанные") : tr("всё прочитано"), icon: <Bell />, count: u.unread },

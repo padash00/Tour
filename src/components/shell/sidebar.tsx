@@ -211,13 +211,13 @@ export function SiteSidebar() {
       ) : player ? (
         <Link
           href="/me"
-          aria-current={pathname === "/me" ? "page" : undefined}
+          aria-current={pathname === "/me" || pathname.startsWith("/me/") ? "page" : undefined}
           className="flex items-center gap-3 rounded-surface p-2.5 shadow-[inset_0_0_0_1px_var(--color-line)] transition-colors hover:bg-surface-2 aria-[current=page]:bg-accent-dim aria-[current=page]:shadow-none"
         >
           <Avatar src={player.avatar_url} name={player.nickname} size="md" className="!rounded-full" />
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[15px] font-bold">{player.nickname}</span>
-            <span className="block text-[12.5px] text-fg-3">{t("Моя игра")}</span>
+            <span className="block text-[12.5px] text-fg-3">{t("Профиль")}</span>
           </span>
           <ChevronRight className="size-4 shrink-0 text-fg-4" />
         </Link>
