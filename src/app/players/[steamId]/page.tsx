@@ -18,6 +18,7 @@ import { clipsOfPlayer } from "@/lib/allstar";
 import { getCurrentPlayer } from "@/lib/auth";
 import { MyGame } from "@/components/me/my-game";
 import { MyAnalyses } from "@/components/me/my-analyses";
+import { PremiumCard } from "@/components/premium-card";
 import { ClipGrid } from "@/components/clips/clips";
 import { EmptyState, Section, cn } from "@/components/ds";
 
@@ -123,6 +124,7 @@ export default async function PlayerPage(props: PageProps<"/players/[steamId]">)
       }
       top={
         <>
+          {own && <PremiumCard until={own.premium_until} />}
           {clips.length > 0 && (
             <Section
               title={t("Хайлайты")}

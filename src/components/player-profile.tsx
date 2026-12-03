@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, Gem } from "lucide-react";
 import { formatDate, mapName } from "@/lib/format";
 import type { HeadToHead, PlayerAgg, WeaponStat } from "@/lib/stats";
 import type { Player } from "@/lib/types";
+import { isPremium } from "@/lib/premium";
 import { fmt, ratingColor, swingColor, weaponName } from "./stats-format";
 import { HeadToHeadList } from "./head-to-head";
 import {
@@ -221,7 +222,14 @@ export async function PlayerProfile({
               ) : null}
             </div>
             <div className="px-5 pt-4">
-              <div className="text-micro font-semibold uppercase tracking-[0.14em] text-accent">{t("Игрок F16 Arena")}</div>
+              {isPremium(player.premium_until) ? (
+                <div className="flex items-center gap-1.5 text-micro font-semibold uppercase tracking-[0.14em] text-gold">
+                  <Gem className="size-3.5" aria-hidden />
+                  {t("Подписчик F16")}
+                </div>
+              ) : (
+                <div className="text-micro font-semibold uppercase tracking-[0.14em] text-accent">{t("Игрок F16 Arena")}</div>
+              )}
               <h1 className="mt-0.5 truncate text-[28px] font-bold leading-tight tracking-[-0.02em] text-fg">{player.nickname}</h1>
             </div>
             {actions && <div className="flex flex-col items-start gap-3 border-b border-line-subtle px-5 py-4">{actions}</div>}

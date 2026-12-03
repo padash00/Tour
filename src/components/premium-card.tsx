@@ -1,0 +1,28 @@
+import { Gem } from "lucide-react";
+import { getT } from "@/lib/i18n/server";
+import { isPremium } from "@/lib/premium";
+
+/** Плашка подписки в собственном профиле: действует ли она и что даёт. Оплаты на сайте пока нет. */
+export async function PremiumCard({ until }: { until: string | null }) {
+  const t = await getT();
+  const on = isPremium(until);
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-surface border border-gold/40 bg-gradient-to-r from-gold/[0.14] via-gold/[0.05] to-transparent px-5 py-4">
+      <span className="grid size-11 shrink-0 place-items-center rounded-full bg-gold/[0.18] text-gold">
+        <Gem className="size-5" aria-hidden />
+      </span>
+      <div className="min-w-0 flex-1 basis-64">
+        <div className="text-[16px] font-bold text-fg">
+          {on
+            ? t("Подписка F16 действует до {date}", { date: new Date(until!).toLocaleDateString(t.lang === "kk" ? "kk-KZ" : "ru-RU", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Almaty" }) })
+            : t("Подписка F16")}
+        </div>
+        <p className="mt-0.5 text-[14px] leading-relaxed text-fg-2">
+          {on
+            ? t("Открыты все ваши хайлайты и разбор каждой вашей игры, в лобби у вас значок подписчика.")
+            : t("Все ваши хайлайты, разбор каждой вашей игры с 2D-повтором и значок в лобби. Оформить можно у администратора клуба.")}
+        </p>
+      </div>
+    </div>
+  );
+}
