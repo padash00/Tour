@@ -438,10 +438,12 @@ export function MenuItem({ children, onSelect, danger, icon, disabled, hint, bad
       className={cn(
         "flex w-full items-center gap-3 rounded-control px-2.5 py-2 text-left outline-none transition-colors disabled:opacity-45",
         danger ? "text-danger hover:bg-danger-dim focus-visible:bg-danger-dim" : "text-fg hover:bg-ink/[0.05] focus-visible:bg-ink/[0.07]",
+        // пункт с подписью — отдельная плитка со своей кромкой, чтобы пункты не сливались с фоном меню
+        !!hint && !danger && "mt-1 border border-line-subtle bg-ink/[0.045] first:mt-0 hover:border-line-strong hover:bg-ink/[0.09] focus-visible:border-line-strong",
       )}
     >
       {icon && (
-        <span className={cn("grid size-9 shrink-0 place-items-center rounded-control [&>svg]:size-[18px]", danger ? "bg-danger-dim text-danger" : "bg-ink/[0.05] text-fg-2")}>{icon}</span>
+        <span className={cn("grid size-9 shrink-0 place-items-center rounded-control [&>svg]:size-[18px]", danger ? "bg-danger-dim text-danger" : hint ? "bg-surface-3 text-fg shadow-[inset_0_0_0_1px_var(--color-line)]" : "bg-ink/[0.05] text-fg-2")}>{icon}</span>
       )}
       <span className="min-w-0 flex-1">
         <span className="block text-[15px] font-semibold leading-tight">{children}</span>
