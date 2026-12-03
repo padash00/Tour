@@ -306,14 +306,27 @@ export function coach(myId, steamid) {
     const match = same.find((l) => (l.x - n.x) ** 2 + (l.y - n.y) ** 2 < 170 ** 2 && (l.fx - n.fx) ** 2 + (l.fy - n.fy) ** 2 < 300 ** 2);
     // нестандартная: ближайшая раскидка топов в то же место (куда ложится)
     const sameTarget = same.filter((l) => l.to === n.to).sort((p, q) => (p.x - n.x) ** 2 + (p.y - n.y) ** 2 - ((q.x - n.x) ** 2 + (q.y - n.y) ** 2));
-    return { round: n.round, t: n.t0, type: n.type, side: n.side, from: n.from, to: n.to, rt: n.rt, standard: !!match, lineup: match?.id ?? sameTarget[0]?.id ?? null, proExample: (match ?? sameTarget[0])?.examples?.[0] ?? null };
+    // с чем сравнивать нестандартный бросок: самая частая раскидка топов, что ложится рядом (до 10 м), иначе ближайшая
+    const nearL = sameTarget.filter((l) => Math.hypot(l.x - n.x, l.y - n.y) < 400).sort((p, q) => q.count - p.count)[0];
+    const refL = match ?? nearL ?? sameTarget[0] ?? null;
+    const M = 39.37; // игровых единиц в метре
+    // что топы кидают этой же гранатой с места, откуда кидал игрок (если его бросок у топов не встречается)
+    const alt = !refL ? same.filter((l) => l.from === n.from).sort((p, q) => q.count - p.count)[0] ?? null : null;
+    const why = {
+      proFrom: refL?.from ?? null, proRt: refL?.rt ?? null, proRate: refL?.rate ?? null,
+      throwOff: refL ? Math.round(Math.hypot(refL.fx - n.fx, refL.fy - n.fy) / M * 10) / 10 : null, // на сколько метров место броска от точки топов
+      landOff: refL ? Math.round(Math.hypot(refL.x - n.x, refL.y - n.y) / M * 10) / 10 : null, // на сколько метров легла от их гранаты
+      late: refL && refL.rt != null && refL.rt < 20 && n.rt - refL.rt >= 8 ? Math.round(n.rt - refL.rt) : null, // раскидка начала раунда, кинутая заметно позже
+      alt: alt ? { to: alt.to, rate: alt.rate } : null,
+    };
+    return { round: n.round, t: n.t0, type: n.type, side: n.side, from: n.from, to: n.to, rt: n.rt, standard: !!match, lineup: refL?.id ?? null, proExample: (refL ?? alt)?.examples?.[0] ?? null, why };
   });
   findings.push({
     topic: "utility",
     title: `Гранаты: ${myNades.length} за ${mine.rounds} раундов (у топов ~${r2(NADES.reduce((n, t) => n + base.nades[t], 0) / base.rounds * mine.rounds)}); совпадают с раскидками топов ${nadeCheck.filter((n) => n.standard).length} из ${myNades.length}`,
     perRound: stats.nadesPerRound,
     moments: nadeCheck.map((n) => ({
-      ...ref(n.round, n.t), t1: myNades.find((x) => x.round === n.round && x.t0 === n.t)?.t1, type: n.type, side: n.side, from: n.from, to: n.to, rt: n.rt, standard: n.standard, lineup: n.lineup,
+      ...ref(n.round, n.t), t1: myNades.find((x) => x.round === n.round && x.t0 === n.t)?.t1, type: n.type, side: n.side, from: n.from, to: n.to, rt: n.rt, standard: n.standard, lineup: n.lineup, why: n.why,
       pro: n.proExample ? { analysis: n.proExample.analysis, round: n.proExample.round, t: n.proExample.t0, t1: n.proExample.t1, who: n.proExample.who } : null,
     })),
   });

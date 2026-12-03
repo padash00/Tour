@@ -291,6 +291,9 @@ function Replay({ data, meta, clip, compact = false }: { data: Analysis; meta: R
   const [lower, setLower] = useState(false);
   const [sel, setSel] = useState<number | null>(clip?.focus ?? null);
   const [layers, setLayers] = useState<Layers>({ places: true, names: true, trails: false, shots: true });
+  // клип сравнения «ты / про»: по умолчанию на карте только один игрок — остальные мешают увидеть, что он делает
+  const [soloOn, setSoloOn] = useState(compact && clip?.focus != null);
+  const solo = soloOn && sel != null;
   const { ref, base, crop } = useRadarCanvas(data.map, meta, lower);
   const last = useRef<number | null>(null);
   const tr = data.tickrate;
@@ -417,7 +420,7 @@ function Replay({ data, meta, clip, compact = false }: { data: Analysis; meta: R
     const trailFor = (i: number) => layers.trails || sel === i;
     for (const p of players) {
       if (!trailFor(p[0]) || p[6] <= 0) continue;
-      const pts = round.frames.filter(([t]) => t <= tick && t >= tick - 4 * tr).map(([, l]) => l.find((q) => q[0] === p[0])).filter(Boolean) as P[];
+      const pts = round.frames.filter(([t]) => t <= tick && t >= tick - (solo ? 12 : 4) * tr).map(([, l]) => l.find((q) => q[0] === p[0])).filter(Boolean) as P[];
       if (pts.length < 2) continue;
       g.strokeStyle = p[1] === 0 ? SIDE_COLOR.T : SIDE_COLOR.CT;
       g.lineWidth = sel === p[0] ? 3 : 2;
@@ -431,7 +434,7 @@ function Replay({ data, meta, clip, compact = false }: { data: Analysis; meta: R
 
     // гранаты
     for (const n of round.nades) {
-      if (tick < n.t0) continue;
+      if (tick < n.t0 || (solo && n.p !== sel)) continue;
       if (tick < n.t1) {
         const pts = n.path.filter(([t]) => t <= tick);
         g.strokeStyle = NADE_COLOR[n.type] ?? "#fff";
@@ -491,7 +494,7 @@ function Replay({ data, meta, clip, compact = false }: { data: Analysis; meta: R
     if (layers.shots) {
       for (const [t, i] of round.shots ?? []) {
         const age = (tick - t) / tr;
-        if (age < 0 || age > 0.12) continue;
+        if (age < 0 || age > 0.12 || (solo && i !== sel)) continue;
         const p = pos.get(i);
         if (!p) continue;
         const [x, y] = toPx(meta, p[2], p[3]);
@@ -525,7 +528,7 @@ function Replay({ data, meta, clip, compact = false }: { data: Analysis; meta: R
 
     // погибшие: крест и ник
     for (const k of round.kills) {
-      if (tick < k.t || k.vx == null || k.vy == null) continue;
+      if (tick < k.t || k.vx == null || k.vy == null || (solo && k.a !== sel && k.v !== sel)) continue;
       const [vx, vy] = toPx(meta, k.vx, k.vy);
       if (tick - k.t < 1.2 * tr && k.ax != null && k.ay != null) {
         const [ax, ay] = toPx(meta, k.ax, k.ay);
@@ -547,8 +550,9 @@ function Replay({ data, meta, clip, compact = false }: { data: Analysis; meta: R
       if (p[6] <= 0) continue;
       const [x, y] = toPx(meta, p[2], p[3]);
       const here = onLevel(meta, p[4], lower);
-      g.globalAlpha = here ? 1 : 0.28;
       const col = p[1] === 0 ? SIDE_COLOR.T : SIDE_COLOR.CT;
+      if (solo && p[0] !== sel) { g.globalAlpha = here ? 0.3 : 0.12; g.fillStyle = col; g.beginPath(); g.arc(x, y, 5, 0, Math.PI * 2); g.fill(); g.globalAlpha = 1; continue; }
+      g.globalAlpha = here ? 1 : 0.28;
       const a = (-p[5] * Math.PI) / 180;
       const fov = ((p[11] ?? 0) & 4 ? 18 : 75) * (Math.PI / 180);
       const len = (p[11] ?? 0) & 4 ? 160 : 70;
@@ -571,7 +575,7 @@ function Replay({ data, meta, clip, compact = false }: { data: Analysis; meta: R
       if (layers.names) outline(data.players[p[0]]?.name.slice(0, 16) ?? "", x, y + 30, "700 13px Inter, sans-serif", "#fff");
       g.globalAlpha = 1;
     }
-  }, [players, round, tick, base, meta, lower, data, tr, ref, layers, sel, slot, crop]);
+  }, [players, round, tick, base, meta, lower, data, tr, ref, layers, sel, slot, crop, solo]);
 
   if (!round) return <p className="text-fg-3">В демке нет раундов.</p>;
 
@@ -711,6 +715,9 @@ function Replay({ data, meta, clip, compact = false }: { data: Analysis; meta: R
         {toggle("names", "Ники")}
         {toggle("trails", "Следы")}
         {toggle("shots", "Выстрелы")}
+        {compact && sel != null && (
+          <button type="button" onClick={() => setSoloOn((v) => !v)} className={`rounded-md px-2.5 py-1 text-[12.5px] font-semibold ${soloOn ? "bg-accent text-[#0b0d09]" : "text-fg-3 hover:text-fg-2"}`}>Только игрок</button>
+        )}
         {meta.lower && (
           <button type="button" onClick={() => setLower((v) => !v)} className="rounded-md bg-ink/[0.07] px-2.5 py-1 text-[12.5px] font-semibold">{lower ? "Нижний уровень" : "Верхний уровень"}</button>
         )}

@@ -15,6 +15,7 @@ type Moment = ClipRef & {
   died?: boolean; gotKill?: boolean; gap?: number; proDied?: number | null; proCount?: number;
   vs?: number; won?: boolean; kills?: number; route?: string[]; nades?: string[]; proWin?: number | null;
   proShare?: number;
+  why?: { proFrom: string | null; proRt: number | null; proRate: number | null; throwOff: number | null; landOff: number | null; late: number | null; alt: { to: string; rate: number } | null };
   at?: number; react?: number; proReact?: number; waited?: number; proTo?: string | null; proRate?: number; proStay40?: number; proRt?: number | null; traded?: boolean; zone?: string;
   shots?: number; team?: number; mate?: string; dist?: number; self?: boolean; enemies?: number; kind?: string; equip?: number; money?: number; teamAvg?: number;
   pro?: (ClipRef & { from?: string; to?: string; route?: string[]; nades?: string[]; tradeS?: number; victim?: string | null; by?: string | null }) | null;
@@ -236,12 +237,42 @@ function Roles({ f, data, open, setOpen }: { f: Finding; data: Report; open: str
 
 const TONE = { good: "border-ok/30", warn: "border-warn/40", bad: "border-danger/40" };
 
+/** Граната по шагам: что сделал, чем это отличается от топов и как надо */
+function nadeSteps(m: Moment): { ok: boolean; lines: string[] } | null {
+  const w = m.why;
+  if (!w) return null;
+  const name = NADE_ONE[m.type ?? ""] ?? m.type ?? "граната";
+  const lines = [`Что сделал: ${name} с ${P(m.from)} в ${P(m.to)}${m.rt != null ? ` на ${t(m.rt)}` : ""}.`];
+  if (m.standard) {
+    lines.push((w.proRate ?? 0) >= 5 ? `Так же кидают топы — эта граната у них в ${w.proRate}% раундов: место броска и место, куда легла, совпадают.` : "Такой бросок у топов есть, но редкий: место броска и место, куда легла, совпадают с их вариантом.");
+    if (w.late != null) { lines.push(`Что не так: поздно. Топы кидают её на ${t(w.proRt ?? undefined)}, ты — на ${w.late} с позже. К этому времени противник уже занял позицию, которую граната должна была закрыть.`); lines.push("Как надо: кидай её сразу, в свой тайминг — справа видно, в какой момент её кидает про."); return { ok: false, lines }; }
+    return { ok: true, lines };
+  }
+  if (w.throwOff != null) {
+    if ((w.landOff ?? 0) > 4.4) lines.push(`Что не так: легла в ${w.landOff} м от места, куда её кладут топы. В ${P(m.to)} она попала, но закрывает не тот проход — остаётся щель.${(w.throwOff ?? 0) > 7.6 ? ` Кидал ты тоже с другого места — в ${w.throwOff} м от их точки.` : ""}`);
+    else lines.push(`Что не так: легла почти туда же, куда кладут топы, но ты кидал с другого места — в ${w.throwOff} м от их точки${w.proFrom && w.proFrom !== m.from ? ` (они кидают с ${P(w.proFrom)})` : ""}. С чужой точки граната летит дольше или ложится неровно.`);
+    if (w.late != null) lines.push(`И поздно: топы кидают её на ${t(w.proRt ?? undefined)}, ты — на ${w.late} с позже.`);
+    lines.push("Как надо: справа про кидает эту же гранату — запомни, где он встаёт и куда целится.");
+  } else {
+    lines.push(`Что не так: топы ${name} в ${P(m.to)} не кидают вообще — в библиотеке такого броска нет.`);
+    lines.push(w.alt ? `Как надо: с ${P(m.from)} топы кидают ${name} в ${P(w.alt.to)} (в ${w.alt.rate}% раундов) — справа пример.` : "Проверь, что эта граната что-то закрывает: если после неё никто не вышел и никого не ослепило — она потрачена зря.");
+  }
+  return { ok: false, lines };
+}
+
 function Compare({ f, m, me }: { f: Finding; m: Moment; me: string }) {
   const myEnd = f.topic === "clutches" ? (m.end ?? m.t) + 2 * TR : (m.t1 ?? m.t) + (f.topic === "utility" && m.type === "smoke" ? 5 : 3) * TR;
   const myFrom = f.topic === "clutches" ? m.t - TR : f.topic === "positions" ? m.t - 6 * TR : m.t - 5 * TR;
   const pro = m.pro;
   const proEnd = pro ? (f.topic === "clutches" ? (pro.end ?? pro.t) + 2 * TR : (pro.t1 ?? pro.t) + (f.topic === "utility" && m.type === "smoke" ? 5 : 3) * TR) : 0;
+  const steps = f.topic === "utility" ? nadeSteps(m) : null;
   return (
+    <>
+    {steps && (
+      <ul className={`mt-3 space-y-1 rounded-control px-3 py-2.5 text-[14px] shadow-[inset_0_0_0_1px_var(--color-line-subtle)] ${steps.ok ? "bg-ok/[0.07]" : "bg-warn/[0.07]"}`}>
+        {steps.lines.map((l, i) => <li key={i} className={i === 0 ? "text-fg-2" : "text-fg"}>{l}</li>)}
+      </ul>
+    )}
     <div className="mt-3 grid gap-3 lg:grid-cols-2">
       <div>
         <div className="mb-1.5 text-[13px] font-bold text-fg">Ты · {me} · раунд {m.round}</div>
@@ -266,6 +297,7 @@ function Compare({ f, m, me }: { f: Finding; m: Moment; me: string }) {
         )}
       </div>
     </div>
+    </>
   );
 }
 
