@@ -139,7 +139,7 @@ export default async function PlayerPage(props: PageProps<"/players/[steamId]">)
               <ClipGrid clips={clips.slice(0, 4)} where="userProfile" />
             </Section>
           )}
-          <PlayerTwenty steamId={player.steam_id} />
+          <PlayerTwenty steamId={player.steam_id} own={!!own} />
         </>
       }
       body={
@@ -150,7 +150,7 @@ export default async function PlayerPage(props: PageProps<"/players/[steamId]">)
         ) : tab === "clips" ? (
           <Section title={t("Хайлайты")}>{clips.length ? <ClipGrid clips={clips} where="userProfile" openId={openClip} /> : noClips}</Section>
         ) : tab === "mix" ? (
-          <PlayerTwenty steamId={player.steam_id} empty={<EmptyState title={t("В Миксе пока не играл")} text={t("Статистика появится после первой игры на банк или в большом лобби.")} />} />
+          <PlayerTwenty steamId={player.steam_id} full own={!!own} empty={<EmptyState title={t("В Миксе пока не играл")} text={t("Статистика появится после первой игры на банк или в большом лобби.")} />} />
         ) : tab === "lobby" ? (
           <PlayerLobbyGames playerId={player.id} empty={<EmptyState title={t("Игр в лобби пока нет")} text={t("Здесь появятся неофициальные матчи игрока.")} />} />
         ) : undefined

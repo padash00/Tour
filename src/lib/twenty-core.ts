@@ -474,7 +474,7 @@ export type Twenty = {
 
 // ───────────────────────── подготовка
 
-type Line = CoreStat & { /** карта считается по формуле с учётом Swing */ r3: boolean; game: CoreGame; map: string | null; mapWon: boolean; rating: number; at: number; scoreFor: number; scoreAgainst: number };
+type Line = CoreStat & { /** карта считается по формуле с учётом Swing */ r3: boolean; game: CoreGame; map: string | null; mapWon: boolean; rating: number; at: number; scoreFor: number; scoreAgainst: number; /** номер карты в серии с нуля */ idx: number };
 
 /** Игровой день: игры после полуночи относятся к вечеру накануне (Казахстан, UTC+5; граница — 6 утра) */
 function playDay(iso: string | null) {
@@ -498,7 +498,8 @@ function toLines(games: CoreGame[], stats: CoreStat[]): Line[] {
   for (const s of stats) {
     const game = byId.get(s.game_id);
     if (!game || !s.rounds_played) continue;
-    const m = game.maps[s.map_number - (base.get(s.game_id) ?? 0)] ?? null;
+    const idx = s.map_number - (base.get(s.game_id) ?? 0);
+    const m = game.maps[idx] ?? null;
     // карта начата, но не доиграна (серию закрыли раньше) — её цифры в рейтинг не идут
     if (m?.status && m.status !== "finished") continue;
     const winner = m ? (m.winner ?? (m.team1_score > m.team2_score ? 1 : m.team2_score > m.team1_score ? 2 : null)) : null;
@@ -507,7 +508,7 @@ function toLines(games: CoreGame[], stats: CoreStat[]): Line[] {
     const r3 = s.swing != null && seasonOf(game.finished_at) >= RATING3_FROM;
     let line3: Sub3 | null = null;
     if (r3) add3((line3 = zero3()), s);
-    out.push({ ...s, r3, game, map: m?.map ?? null, mapWon: winner === s.team, scoreFor, scoreAgainst, rating: line3 ? rating3(line3) : rating2(base2), at: game.finished_at ? Date.parse(game.finished_at) : 0 });
+    out.push({ ...s, r3, game, map: m?.map ?? null, mapWon: winner === s.team, scoreFor, scoreAgainst, rating: line3 ? rating3(line3) : rating2(base2), at: game.finished_at ? Date.parse(game.finished_at) : 0, idx });
   }
   return out;
 }
@@ -894,9 +895,9 @@ export type Relations = {
   victim: Versus | null;
 };
 
-/** Напарник и соперники одного игрока — от двух матчей вместе или друг против друга */
-function relationsOf(pairs: Pairs, steamId: string): Relations {
-  const list = (m: Pairs["mates"]) => [...(m.get(steamId)?.values() ?? [])].filter((v) => v.games >= 2);
+/** Напарник и соперники одного игрока — от min матчей вместе или друг против друга (по умолчанию от двух) */
+function relationsOf(pairs: Pairs, steamId: string, min = 2): Relations {
+  const list = (m: Pairs["mates"]) => [...(m.get(steamId)?.values() ?? [])].filter((v) => v.games >= min);
   const share = (v: Versus) => v.wins / v.games;
   const mates = list(pairs.mates).sort((x, y) => share(y) - share(x) || y.games - x.games);
   const foes = list(pairs.foes);
@@ -1053,6 +1054,22 @@ function historyOf(p: Player): HistoryPoint[] {
   return [...by.entries()].sort((x, y) => x[0] - y[0]).map(([d, a]) => ({ day: dayIso(d), rating: ratingOf(a), maps: a.maps }));
 }
 
+/** Одна сыгранная карта игрока: счёт, его цифры на ней и общий рейтинг после неё */
+export type MixMatch = { game_id: string; idx: number; map: string | null; at: string | null; won: boolean; scoreFor: number; scoreAgainst: number; rounds: number; rating: number; /** общий рейтинг игрока после этой карты */ total: number; kills: number; deaths: number; assists: number; adr: number; hsPct: number; /** null — сервер не прислал */ kast: number | null };
+
+/** Карты игрока, свежие первыми */
+function matchesOf(p: Player): MixMatch[] {
+  const sum = zero();
+  return [...p.lines]
+    .sort((x, y) => x.at - y.at || x.idx - y.idx)
+    .map((l) => {
+      add(sum, l);
+      const r = Math.max(1, l.rounds_played);
+      return { game_id: l.game_id, idx: l.idx, map: l.map, at: l.game.finished_at, won: l.mapWon, scoreFor: l.scoreFor, scoreAgainst: l.scoreAgainst, rounds: l.rounds_played, rating: l.rating, total: ratingOf(sum), kills: l.kills, deaths: l.deaths, assists: l.assists, adr: l.damage / r, hsPct: l.kills ? (100 * l.headshot_kills) / l.kills : 0, kast: l.kast > 0 ? Math.min(100, (100 * l.kast) / r) : null };
+    })
+    .reverse();
+}
+
 // ───────────────────────── сборка
 
 export type TwentyScope = { code?: string; season?: string; now?: number; fixed?: FixedSeasons | null };
@@ -1108,7 +1125,9 @@ export function buildTwenty(games: CoreGame[], stats: CoreStat[], opts: TwentySc
   };
   return {
     ...twenty,
-    relations: (steamId: string) => relationsOf(pairs, steamId),
+    relations: (steamId: string, min?: number) => relationsOf(pairs, steamId, min),
+    /** история по картам — для таблицы и графика в профиле, свежие первыми */
+    mapHistory: (steamId: string): MixMatch[] => (byId.has(steamId) ? matchesOf(byId.get(steamId)!) : []),
     /** все достижения игрока: полученные и нет, с прогрессом */
     achievements: (steamId: string): Achievement[] => earned.get(steamId) ?? [],
     /** история рейтинга по игровым дням — для графика в профиле */

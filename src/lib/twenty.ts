@@ -9,7 +9,7 @@ import { buildTwenty, currentSeason, playDayOf, seasonOf, type CoreMap, eloFit, 
  */
 
 export { TWENTY_MIN_MAPS, MAP_MIN, ROLE_MIN_MAPS, DUO_MIN, SEASON_MIN_MAPS, SEASON_PRIZES, ACHIEVEMENTS_TOTAL, currentSeason, nextSeason, seasonMinMaps } from "./twenty-core";
-export type { TwentyRow, MapBoard, MapCell, Nomination, RecordItem, Duo, Relations, RoleKey, Season, Achievement, AchievementBoard, HistoryPoint } from "./twenty-core";
+export type { MixMatch, TwentyRow, MapBoard, MapCell, Nomination, RecordItem, Duo, Relations, RoleKey, Season, Achievement, AchievementBoard, HistoryPoint } from "./twenty-core";
 
 export type TwentyEvening = { code: string; finished_at: string; matches: number };
 export type TwentyPlayer = { nickname: string; avatar_url: string | null; premium?: boolean; admin?: boolean };
@@ -168,7 +168,16 @@ export const getTwentyProfile = unstable_cache(
     const twenty = buildTwenty(data.games, data.stats, { fixed: data.fixed });
     const place = twenty.rows.findIndex((r) => r.steam_id === steamId);
     if (place < 0) return null;
-    const relations = twenty.relations(steamId);
+    // напарник и соперники — от пяти матчей: на двух играх это случайность, а не вывод
+    const relations = twenty.relations(steamId, 5);
+    const matches = twenty.mapHistory(steamId).slice(0, 120);
+    // номера игр на сервере — по ним карта находит свой разбор
+    const gameIds = [...new Set(matches.map((m) => m.game_id))];
+    const mz: Record<string, number> = {};
+    for (let i = 0; i < gameIds.length; i += 100) {
+      const { data: rows } = await db().from("lobby_games").select("id, matchzy_id").in("id", gameIds.slice(i, i + 100));
+      for (const g of rows ?? []) mz[g.id] = Number(g.matchzy_id);
+    }
     // место в сезоне, который идёт сейчас (null — в этом месяце не играл)
     const season = buildTwenty(data.games, data.stats, { season: currentSeason() });
     const seasonPlace = season.rows.findIndex((r) => r.steam_id === steamId);
@@ -182,11 +191,12 @@ export const getTwentyProfile = unstable_cache(
       relations,
       players,
       achievements: twenty.achievements(steamId),
-      history: twenty.history(steamId),
+      matches,
+      mz,
       season: seasonRow ? { key: currentSeason(), place: seasonPlace + 1, rating: seasonRow.rating, maps: seasonRow.maps, qualified: seasonRow.qualified, prize: seasonRow.prize } : null,
     };
   },
-  ["twenty-profile", "v2"],
+  ["twenty-profile", "v3"],
   { revalidate: 120 },
 );
 
