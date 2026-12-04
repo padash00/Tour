@@ -79,7 +79,7 @@ export default async function HomePage() {
         results={results}
         mapImages={mapImages}
         upperRounds={upperRounds}
-        dashboard={me ? <HomeDashboard player={me} tournament={upcoming[0] ?? featured ?? null} liveMatches={live.length} /> : undefined}
+        dashboard={me ? <HomeDashboard player={me} tournament={upcoming[0] ?? featured ?? null} liveMatches={live.length} mapImages={mapImages} /> : undefined}
       />
     </>
   );

@@ -20,21 +20,23 @@ import type { Player, Tournament } from "@/lib/types";
 const CHIP = "inline-flex min-h-9 items-center gap-2 rounded-control border border-line-subtle bg-surface-2 px-3 py-1.5 text-[13.5px] font-semibold text-fg";
 const CHIP_LABEL = "text-[10.5px] font-bold uppercase tracking-[0.12em] text-fg-3";
 
-function Mode({ href, icon, title, text, tone }: { href: string; icon: React.ReactNode; title: string; text: string; tone: string }) {
+function Mode({ href, icon, title, text, tone, image }: { href: string; icon: React.ReactNode; title: string; text: string; tone: string; image?: string }) {
   return (
-    <Link href={href} className="group flex flex-col overflow-hidden rounded-surface border border-line-subtle bg-surface-2 transition-[border-color,transform] duration-[var(--dur-hover)] hover:-translate-y-0.5 hover:border-line-strong">
-      <span className="grid h-32 place-items-center sm:h-40" style={{ background: `radial-gradient(120% 120% at 50% 100%, ${tone} 0%, color-mix(in srgb, ${tone} 45%, var(--color-surface)) 45%, var(--color-surface) 100%)` }}>
-        <span className="grid size-16 place-items-center rounded-full bg-black/25 text-white backdrop-blur-sm transition-transform duration-[var(--dur-hover)] group-hover:scale-110 [&>svg]:size-8">{icon}</span>
-      </span>
-      <span className="flex flex-1 flex-col items-center px-4 pb-4 pt-3 text-center">
-        <span className="text-[17px] font-extrabold text-fg">{title}</span>
-        <span className="mt-0.5 text-[13.5px] leading-snug text-fg-3">{text}</span>
+    <Link href={href} className="group relative flex min-h-[260px] flex-1 flex-col justify-end overflow-hidden rounded-surface border border-line-subtle bg-surface-2 transition-[border-color,transform,box-shadow] duration-[var(--dur-hover)] hover:-translate-y-1 hover:border-line-strong hover:shadow-[0_18px_40px_-18px_var(--tone)]" style={{ "--tone": tone } as React.CSSProperties}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- снимок карты из настроек сайта */}
+      {image && <img src={image} alt="" aria-hidden className="absolute inset-0 size-full object-cover opacity-70 transition-transform duration-500 group-hover:scale-105" />}
+      {/* цвет режима поднимается снизу, сверху остаётся фото */}
+      <span className="absolute inset-0" style={{ background: `linear-gradient(to top, ${tone} 0%, color-mix(in srgb, ${tone} 78%, transparent) 34%, color-mix(in srgb, ${tone} 18%, transparent) 62%, #00000055 100%)` }} aria-hidden />
+      <span className="relative grid flex-1 place-items-center pt-6 text-white drop-shadow-[0_4px_14px_#000000a0] transition-transform duration-[var(--dur-hover)] group-hover:scale-110 [&>svg]:size-24 [&>svg]:stroke-[1.6]">{icon}</span>
+      <span className="relative flex flex-col px-5 pb-5 pt-2 text-[#0b1210]">
+        <span className="text-[26px] font-extrabold leading-tight tracking-[-0.02em]">{title}</span>
+        <span className="mt-0.5 text-[14.5px] font-semibold leading-snug opacity-80">{text}</span>
       </span>
     </Link>
   );
 }
 
-export async function HomeDashboard({ player, tournament, liveMatches = 0 }: { player: Player; tournament: Tournament | null; liveMatches?: number }) {
+export async function HomeDashboard({ player, tournament, liveMatches = 0, mapImages = {} }: { player: Player; tournament: Tournament | null; liveMatches?: number; mapImages?: Record<string, string> }) {
   const t = await getT();
   const [profile, top, lobbies] = await Promise.all([
     getTwentyProfile(player.steam_id).catch(() => null),
@@ -53,26 +55,33 @@ export async function HomeDashboard({ player, tournament, liveMatches = 0 }: { p
 
   return (
     <>
-      {/* сезон Микса: сколько осталось, призы и где сам игрок */}
-      <Link href="/twenty" className="relative block overflow-hidden rounded-feature border border-line-subtle bg-surface p-5 transition-colors hover:border-line-strong sm:p-6">
+      {/* сезон Микса: сколько осталось, где сам игрок и призы */}
+      <Link href="/twenty" className="relative grid gap-5 overflow-hidden rounded-feature border border-line-subtle bg-surface p-5 transition-colors hover:border-line-strong sm:p-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
         <span className="absolute inset-x-0 top-0 h-1.5 bg-accent" aria-hidden />
-        {/* eslint-disable-next-line @next/next/no-img-element -- знак бренда, SVG как есть */}
-        <img src="/brand/f16-symbol-light.svg" alt="" aria-hidden className="pointer-events-none absolute right-6 top-1/2 hidden h-auto w-[22%] -translate-y-1/2 opacity-[0.12] lg:block" />
-        <div className="relative max-w-[760px]">
+        <div className="min-w-0">
           <span className="text-micro font-bold uppercase tracking-[0.13em] text-accent">{t("Сезон Микса · {name}", { name: seasonLabel(season, t) })}</span>
-          <h1 className="mt-1 text-[22px] font-extrabold leading-tight tracking-[-0.02em] text-fg sm:text-[26px]">
-            {t("До конца сезона дней: {n}. Призы: {prizes}", { n: seasonDaysLeft(season), prizes: SEASON_PRIZES.map((p) => money(p, t)).join(", ") })}
-          </h1>
+          <h1 className="mt-1 text-[24px] font-extrabold leading-tight tracking-[-0.02em] text-fg sm:text-[30px]">{t("До конца сезона — дней: {n}", { n: seasonDaysLeft(season) })}</h1>
           <p className="mt-1.5 text-[15px] text-fg-2">
             {mine >= need
               ? t("Вы в зачёте сезона: {place} место, рейтинг {r}.", { place: profile?.season?.place ?? "—", r: profile?.season?.rating.toFixed(2) ?? "—" })
               : t("В зачёт идут сыгравшие карт: {need}. У вас {mine} — осталось {left}.", { need, mine, left: need - mine })}
           </p>
+          <span className="mt-3 block h-2 max-w-[420px] overflow-hidden rounded-full bg-ink/[0.08]">
+            <span className="block h-full rounded-full bg-accent" style={{ width: `${Math.min(100, Math.max(3, (100 * mine) / need))}%` }} />
+          </span>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {SEASON_PRIZES.map((p, i) => (
+            <span key={i} className={cn("flex min-w-[112px] flex-col rounded-control border px-3.5 py-2.5", i === 0 ? "border-gold/50 bg-gold/[0.12]" : "border-line-subtle bg-surface-2")}>
+              <span className={cn("text-micro font-bold uppercase tracking-[0.1em]", i === 0 ? "text-gold" : "text-fg-3")}>{t("{n} место", { n: i + 1 })}</span>
+              <span className="num mt-0.5 text-[20px] font-extrabold leading-none text-fg">{money(p, t)}</span>
+            </span>
+          ))}
         </div>
       </Link>
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px] xl:items-start">
-        <section className="ds-card rounded-surface border border-line-subtle bg-surface p-4 sm:p-5" aria-label={t("Мой статус и режимы игры")}>
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+        <section className="ds-card flex flex-col rounded-surface border border-line-subtle bg-surface p-4 sm:p-5" aria-label={t("Мой статус и режимы игры")}>
           <div className="flex flex-wrap gap-2">
             {profile ? (
               <>
@@ -109,26 +118,28 @@ export async function HomeDashboard({ player, tournament, liveMatches = 0 }: { p
             </Link>
           </div>
 
-          <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          <div className="mt-4 grid flex-1 gap-3 sm:grid-cols-3">
             <Mode
               href="/lobbies"
               icon={<Play />}
               tone="var(--color-accent)"
+              image={mapImages.de_mirage}
               title={t("Играть")}
               text={gathering.length ? t("Лобби набирают игроков: {n}", { n: gathering.length }) : t("Создайте лобби — 5 на 5 или 2 на 2")}
             />
-            <Mode href="/twenty" icon={<Users />} tone="var(--color-premium)" title={t("Микс")} text={t("Большие лобби, рейтинг и призы сезона")} />
+            <Mode href="/twenty" icon={<Users />} tone="var(--color-premium)" image={mapImages.de_inferno} title={t("Микс")} text={t("Большие лобби, рейтинг и призы сезона")} />
             <Mode
               href={openTournament ? `/tournaments/${openTournament.slug}` : "/tournaments"}
               icon={<Trophy />}
               tone="var(--color-gold)"
+              image={mapImages.de_dust2}
               title={t("Турниры")}
               text={openTournament ? openTournament.name : t("Ближайший турнир объявим здесь")}
             />
           </div>
         </section>
 
-        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-1">
+        <div className="grid content-start gap-5 sm:grid-cols-2 xl:grid-cols-1">
           <section className="ds-card rounded-surface border border-line-subtle bg-surface p-5">
             <div className="flex items-center justify-between gap-3">
               <h2 className="text-[17px] font-extrabold text-fg">{t("Сейчас играют")}</h2>
