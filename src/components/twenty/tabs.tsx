@@ -122,6 +122,8 @@ export function RatingTable({ rows, who, t, meSteamId, sort = "rating", sortHref
                         </div>
                       )}
                     </div>
+                    {/* на телефоне колонка рейтинга уезжает за край — показываем его прямо у ника */}
+                    <RatingPill value={r.rating} className="ml-auto shrink-0 sm:hidden" />
                   </div>
                 </td>
                 <td className={NUM_CELL}>{r.maps}</td>

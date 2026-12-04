@@ -271,8 +271,11 @@ export async function PlayerTwenty({ steamId, empty = null, full = false, own = 
               </span>
             )}
           </div>
-          <div className="mt-2">
-            <MapsChart points={chart} t={t} />
+          {/* на телефоне график не сжимается до нечитаемого — прокручивается вбок */}
+          <div className="mt-2 overflow-x-auto">
+            <div className="min-w-[560px]">
+              <MapsChart points={chart} t={t} />
+            </div>
           </div>
           <p className="mt-1 text-micro text-fg-3">{t("Линия — общий рейтинг после каждой карты, пунктир — средний игрок, 1.00. Точка — карта: зелёная — победа, красная — поражение.")}</p>
         </div>
@@ -298,7 +301,39 @@ export async function PlayerTwenty({ steamId, empty = null, full = false, own = 
               </Link>
             )}
           </div>
-          <div className="mt-3 overflow-x-auto rounded-surface border border-line-subtle bg-surface">
+          {/* телефон: карточки вместо таблицы — счёт, рейтинг и убийства видны без прокрутки вбок */}
+          <div className="mt-3 flex flex-col gap-1.5 sm:hidden">
+            {shown.map((m) => {
+              const aid = analysis.get(`${profile.mz[m.game_id]}:${m.idx}`);
+              return (
+                <div key={`${m.game_id}:${m.idx}`} className={cn("rounded-control border border-l-[3px] border-line-subtle bg-surface px-3 py-2.5", m.won ? "border-l-ok" : "border-l-danger")}>
+                  <div className="flex items-center gap-2">
+                    <span className="min-w-0 flex-1 truncate font-semibold text-fg">{m.map ? mapLabel(m.map) : "—"}</span>
+                    <span className="num font-semibold text-fg">
+                      <span className={m.won ? "text-ok" : "text-danger"}>{m.scoreFor}</span> : {m.scoreAgainst}
+                    </span>
+                    <span className={cn("num inline-flex min-w-[52px] justify-center rounded-chip px-2 py-0.5 text-[14px] font-bold", m.rating >= 1.15 ? "bg-ok/15 text-ok" : m.rating < 0.85 ? "bg-danger/[0.12] text-danger" : ratingTone(m.rating))}>{m.rating.toFixed(2)}</span>
+                  </div>
+                  <div className="num mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-fg-3">
+                    <span>{m.at ? fmtDate.format(new Date(m.at)) : "—"}</span>
+                    <span className="text-fg-2">{m.kills} / {m.deaths} / {m.assists}</span>
+                    <span>ADR {m.adr.toFixed(0)}</span>
+                    <span className="ml-auto flex gap-3 font-semibold">
+                      {aid && (
+                        <Link href={`/analysis/${aid}/player/${steamId}`} className="text-accent">
+                          {t("Разбор")}
+                        </Link>
+                      )}
+                      <Link href={`/lobbies/games/${m.game_id}`} className="text-fg-2">
+                        {t("Игра")}
+                      </Link>
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <div className="mt-3 hidden overflow-x-auto rounded-surface border border-line-subtle bg-surface sm:block">
             <table className={cn(DATA_TABLE, "min-w-[720px]")}>
               <thead>
                 <tr>
