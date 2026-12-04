@@ -97,8 +97,11 @@ export function TeamCard({
           <div
             key={m.id}
             className={cn(
-              m.premium &&
-                "mx-2 my-3 !rounded-[14px] !border-[1.5px] !border-solid !border-premium bg-premium/[0.06] shadow-[inset_0_0_22px_-10px_var(--color-premium)]",
+              // админ оформлен своим цветом и поверх подписки: его не должны путать с купившим PLUS
+              m.admin
+                ? "mx-2 my-3 !rounded-[14px] !border-[1.5px] !border-solid !border-admin bg-admin/[0.06] shadow-[inset_0_0_22px_-10px_var(--color-admin)]"
+                : m.premium &&
+                    "mx-2 my-3 !rounded-[14px] !border-[1.5px] !border-solid !border-premium bg-premium/[0.06] shadow-[inset_0_0_22px_-10px_var(--color-premium)]",
             )}
           >
             <PlayerLine m={m} view={view} isHost={isHost} run={run} code={code} big captain={m.id === captain} />
@@ -211,6 +214,9 @@ export function PlayerLine({
     ] as { slot: Slot; label: string }[]
   ).filter((x) => x.slot !== m.slot && (x.slot !== "spec" || view.lobby.settings.max_spectators > 0));
   // готовность видна, пока идёт проверка или в режиме «когда все готовы»
+  // админ показан как админ, а не как подписчик — даже если подписка у него есть
+  const plus = m.premium && !m.admin;
+  const framed = m.premium || m.admin;
   const showReady = big && inTeam && view.lobby.status === "waiting" && (!!view.lobby.ready_check_until || view.lobby.settings.start === "all_ready");
 
   return (
@@ -218,14 +224,15 @@ export function PlayerLine({
       className={cn(
         "relative flex items-center gap-3 transition-[background-color,box-shadow] duration-300",
         big ? "h-[64px] px-4" : "rounded-control bg-ink/[0.03] px-3 py-2",
-        self && big && !(showReady && m.ready) && !m.premium && "bg-accent/[0.05]",
+        self && big && !(showReady && m.ready) && !framed && "bg-accent/[0.05]",
         // подписчик в узкой строке (не в карточке команды): рамка вокруг самой строки
-        m.premium && !big && "bg-premium/[0.07] shadow-[0_0_0_1.5px_var(--color-premium)]",
-        m.premium && big && "rounded-t-[12px]",
+        m.admin && !big && "bg-admin/[0.07] shadow-[0_0_0_1.5px_var(--color-admin)]",
+        plus && !big && "bg-premium/[0.07] shadow-[0_0_0_1.5px_var(--color-premium)]",
+        framed && big && "rounded-t-[12px]",
         showReady && m.ready && "bg-gradient-to-r from-ok/[0.28] via-ok/[0.16] to-ok/[0.08] shadow-[inset_3px_0_0_0_var(--color-ok)]",
       )}
     >
-      <div className={cn("relative shrink-0", m.premium && "rounded-full shadow-[0_0_0_2px_var(--color-premium)]")}>
+      <div className={cn("relative shrink-0", m.admin ? "rounded-full shadow-[0_0_0_2px_var(--color-admin)]" : plus && "rounded-full shadow-[0_0_0_2px_var(--color-premium)]")}>
         <Avatar src={m.avatar_url} name={m.nickname} size={big ? 40 : 32} />
         <span className={cn("absolute -bottom-0.5 -right-0.5 size-3 rounded-full border-2 border-surface", m.online ? "bg-ok" : "bg-fg-4")} title={m.online ? t("в лобби") : t("не на странице")} />
       </div>
@@ -233,11 +240,11 @@ export function PlayerLine({
         <div className="flex min-w-0 items-center gap-1.5">
           {host && <span className="text-warn" title={t("Хост")}>{Icon.crown("size-3.5")}</span>}
           {captain && !host && <span className="text-accent" title={t("Капитан")}>★</span>}
-          <Link href={`/players/${m.steam_id}`} className={cn("truncate text-[14px] font-medium hover:text-accent", "text-fg")}>
+          <Link href={`/players/${m.steam_id}`} className={cn("truncate text-[14px] font-medium hover:text-accent", m.admin ? "font-semibold text-admin" : "text-fg")}>
             {m.nickname}
           </Link>
-          {m.admin && <AdminBadge />}
-          {m.premium && !big && <PlusBadge label={t("Подписка F16")} />}
+          {m.admin && !big && <AdminBadge />}
+          {plus && !big && <PlusBadge label={t("Подписка F16")} />}
           {m.voice && (
             <span className="shrink-0 text-ok" title={t("В TeamSpeak — бот переведёт в комнату команды")}>
               <Headphones className="size-3.5" aria-label={t("в голосе")} />
@@ -261,7 +268,8 @@ export function PlayerLine({
         </div>
       </div>
       {big && <PaidChip m={m} view={view} isHost={isHost} run={run} code={code} />}
-      {m.premium && big && <PlusBadge label={t("Подписка F16")} />}
+      {m.admin && big && <AdminBadge className="h-[22px] gap-1 px-2 text-[11px] [&>svg]:size-3.5" />}
+      {plus && big && <PlusBadge label={t("Подписка F16")} />}
       {m.faceit_level && !m.tier && !slim ? <FaceitLevel level={m.faceit_level} /> : null}
       {showReady &&
         (m.ready ? (

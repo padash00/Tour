@@ -128,7 +128,7 @@ export function SiteChat() {
                 </Link>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-baseline gap-x-2">
-                    <Link href={`/players/${m.steam_id}`} className={cn("text-[14px] font-semibold hover:underline", m.is_admin ? "text-accent" : m.premium ? "text-premium" : "text-fg")}>
+                    <Link href={`/players/${m.steam_id}`} className={cn("text-[14px] font-semibold hover:underline", m.is_admin ? "text-admin" : m.premium ? "text-premium" : "text-fg")}>
                       {m.nickname}
                     </Link>
                     {m.premium && <PlusBadge compact className="self-center" />}

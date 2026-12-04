@@ -70,6 +70,9 @@
   /* подписка: рамка и плашка подписчика */
   --color-premium: #6d5efc;
   --color-premium-ink: #ffffff;
+  /* администратор: золото — не путается ни с акцентом, ни с подпиской */
+  --color-admin: #b8860b;
+  --color-admin-ink: #ffffff;
   --color-silver: #6b7380;
   --color-bronze: #b0612a;
 
@@ -176,6 +179,8 @@
   --color-gold: #f2c14e;
   --color-premium: #2ee6a6;
   --color-premium-ink: #04130d;
+  --color-admin: #f2c14e;
+  --color-admin-ink: #1a1300;
   --color-silver: #aeb6c2;
   --color-bronze: #d98a52;
 
