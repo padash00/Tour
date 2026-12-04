@@ -102,6 +102,8 @@ export async function exchangeWithAgent(state: AgentSkinState[], acks: AgentSkin
   // без подписки раскраски не держатся: сразу у тех, чей набор только что изменился в игре (!skins), и изредка — у всех (подписка истекла)
   await enforceSkinSubscription(state.map((s) => s.steam_id)).catch(() => {});
   await enforceSkinSubscription().catch(() => {});
+  // агент опрашивает сайт постоянно — заодно напоминаем тем, у кого подписка заканчивается
+  await import("./premium-remind").then((m) => m.remindPremium()).catch((e) => console.error("premium remind", e));
   const { data } = await db().from("skin_ops").select("id, steam_id, op").is("applied_at", null).order("id").limit(200).throwOnError();
   // применённые давно — не нужны: история правок скинов нигде не показывается
   await db().from("skin_ops").delete().not("applied_at", "is", null).lt("applied_at", new Date(Date.now() - 24 * 3600_000).toISOString());

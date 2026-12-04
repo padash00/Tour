@@ -46,7 +46,7 @@ export default async function SkinsPage() {
           <Button href="/me/settings/premium" size="sm" icon={<Crown />}>{t("Разблокировать с подпиской")}</Button>
         </div>
       )}
-      <SkinEditor loadout={view.loadout} pending={view.pending} stale={view.stale} enabled={enabled} />
+      <SkinEditor loadout={view.loadout} pending={view.pending} stale={view.stale} enabled={enabled} premium={isPremium(player.premium_until)} />
     </Container>
   );
 }

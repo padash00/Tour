@@ -11,6 +11,11 @@ export function isPremium(until: string | null | undefined, now = Date.now()) {
   return !!until && new Date(until).getTime() > now;
 }
 
+/** Сколько часов подписки осталось; null — подписки нет */
+export function premiumHoursLeft(until: string | null | undefined, now = Date.now()) {
+  return isPremium(until, now) ? (new Date(until!).getTime() - now) / 3_600_000 : null;
+}
+
 /** Новый срок: продление считается от конца действующей подписки, а не от сегодняшнего дня */
 export function extendPremium(until: string | null | undefined, days: number, now = Date.now()) {
   const from = isPremium(until, now) ? new Date(until!).getTime() : now;

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { Check, Crosshair, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { Check, Crosshair, Crown, Lock, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState, useTransition, type PointerEvent, type ReactNode } from "react";
 import { resetAllSkins, saveSkins } from "@/app/actions/skins";
 import { buttonClass, Button, Callout, Checkbox, ConfirmDialog, Dialog, Field, Input, SearchInput, Segmented, Select, Toggle, cn } from "@/components/ds";
@@ -51,7 +51,7 @@ function Shot({ src, alt, dim, className }: { src: string; alt: string; dim?: bo
   );
 }
 
-function Tile({ title, sub, wear, image, empty, onClick }: { title: string; sub?: string; wear?: number; image: string; empty: boolean; onClick: () => void }) {
+function Tile({ title, sub, wear, image, empty, locked, onClick }: { title: string; sub?: string; wear?: number; image: string; empty: boolean; /** без подписки: раскраска закрыта */ locked?: boolean; onClick: () => void }) {
   const t = useT();
   return (
     <button
@@ -64,6 +64,11 @@ function Tile({ title, sub, wear, image, empty, onClick }: { title: string; sub?
     >
       <div className="relative h-[84px] w-full">
         {image ? <Shot src={image} alt="" dim={empty} /> : null}
+        {locked && (
+          <span className="absolute right-0 top-0 grid size-6 place-items-center rounded-full bg-premium/[0.18] text-premium" title={t("Открывается с подпиской F16")}>
+            <Lock className="size-3.5" aria-hidden />
+          </span>
+        )}
         {empty && (
           <span className="absolute inset-0 grid place-items-center text-fg-3 opacity-0 transition-opacity group-hover:opacity-100">
             <Plus className="size-6" />
@@ -79,7 +84,7 @@ function Tile({ title, sub, wear, image, empty, onClick }: { title: string; sub?
   );
 }
 
-export function SkinEditor({ loadout, pending, stale, enabled }: { loadout: Loadout; pending: number; stale: boolean; enabled: boolean }) {
+export function SkinEditor({ loadout, pending, stale, enabled, premium = true }: { loadout: Loadout; pending: number; stale: boolean; enabled: boolean; /** есть подписка: раскраски и перчатки открыты */ premium?: boolean }) {
   const t = useT();
   const router = useRouter();
   const toast = useToast();
@@ -176,6 +181,7 @@ export function SkinEditor({ loadout, pending, stale, enabled }: { loadout: Load
           wear={gloveSkin?.w}
           image={glovePaint ? `${img}${glovePaint[2]}-${glovePaint[0]}.png` : ""}
           empty={!glove}
+          locked={!premium}
           onClick={() => setSlot({ kind: "glove" })}
         />
         {ordered.map((w) => {
@@ -188,6 +194,7 @@ export function SkinEditor({ loadout, pending, stale, enabled }: { loadout: Load
               wear={s?.w}
               image={`${img}${w.w}${s ? `-${s.p}` : ""}.png`}
               empty={!s}
+              locked={!premium}
               onClick={() => setSlot({ kind: "weapon", weapon: w })}
             />
           );
@@ -202,6 +209,7 @@ export function SkinEditor({ loadout, pending, stale, enabled }: { loadout: Load
           catalog={catalog}
           loadout={loadout}
           busy={busy}
+          premium={premium}
           onClose={() => !busy && setSlot(null)}
           onSave={(ops) => save(ops, () => setSlot(null))}
         />
@@ -234,9 +242,11 @@ function Picker({
   catalog,
   loadout,
   busy,
+  premium,
   onClose,
   onSave,
 }: {
+  premium: boolean;
   slot: Slot;
   team: SkinTeam;
   catalog: SkinCatalog;
@@ -300,6 +310,8 @@ function Picker({
   const baseImage = picked?.image ?? (weapon ? `${img}${weapon.w}.png` : "");
   const setWearSafe = (v: number) => setWear(Number.isFinite(v) ? Math.round(Math.min(1, Math.max(0, v)) * 1000) / 1000 : 0);
   // что можно сохранить: оружию нужна раскраска; ножу — модель (раскраска по желанию); перчаткам — модель с раскраской или «стандартные»
+  // без подписки раскраску и перчатки можно примерить, но не сохранить
+  const needsPlus = !premium && (paint > 0 || (slot.kind === "glove" && model !== 0));
   const canSave = slot.kind === "weapon" ? paint > 0 : slot.kind === "knife" ? true : model === 0 || paint > 0;
   const hasNow = slot.kind === "weapon" ? !!current : startModel !== 0;
 
@@ -332,9 +344,15 @@ function Picker({
           <Button variant="ghost" onClick={onClose} disabled={busy}>
             {t("Отмена")}
           </Button>
-          <Button onClick={() => onSave(build())} loading={busy} disabled={!canSave}>
-            {t("Сохранить")}
-          </Button>
+          {needsPlus ? (
+            <Button href="/me/settings/premium" icon={<Crown />}>
+              {t("Открыть с подпиской")}
+            </Button>
+          ) : (
+            <Button onClick={() => onSave(build())} loading={busy} disabled={!canSave}>
+              {t("Сохранить")}
+            </Button>
+          )}
         </>
       }
     >
@@ -456,13 +474,19 @@ function Picker({
 
       {paints.length > 0 && (
         <div className="mt-5">
+          {!premium && (
+            <p className="mb-3 flex items-center gap-2 rounded-control bg-premium/[0.08] px-3 py-2 text-[14px] text-fg-2 shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-premium)_40%,transparent)]">
+              <Lock className="size-4 shrink-0 text-premium" aria-hidden />
+              {slot.kind === "knife" ? t("Нож без раскраски доступен всем. Раскраски можно примерить, сохранить — с подпиской F16.") : t("Раскраску можно примерить здесь, сохранить — с подпиской F16.")}
+            </p>
+          )}
           <SearchInput value={search} onChange={setSearch} placeholder={t("Поиск раскраски")} />
           <div className="mt-3 grid max-h-[300px] grid-cols-[repeat(auto-fill,minmax(128px,1fr))] gap-2 overflow-y-auto p-0.5 pr-1.5">
             {slot.kind === "knife" && !q && (
               <PaintCard name={t("Без раскраски")} image={weapon ? `${img}${weapon.w}.png` : ""} on={paint === 0} onClick={() => setPaint(0)} />
             )}
             {shown.map((p) => (
-              <PaintCard key={p.id} name={p.name} image={p.image} on={paint === p.id} onClick={() => setPaint(p.id)} />
+              <PaintCard key={p.id} name={p.name} image={p.image} on={paint === p.id} locked={!premium} onClick={() => setPaint(p.id)} />
             ))}
             {shown.length === 0 && <div className="col-span-full py-6 text-center text-meta text-fg-3">{t("Ничего не найдено")}</div>}
           </div>
@@ -526,7 +550,7 @@ function Stage({ children }: { children: ReactNode }) {
   );
 }
 
-function PaintCard({ name, image, on, onClick }: { name: string; image: string; on: boolean; onClick: () => void }) {
+function PaintCard({ name, image, on, locked, onClick }: { name: string; image: string; on: boolean; locked?: boolean; onClick: () => void }) {
   return (
     <button
       type="button"
@@ -540,6 +564,11 @@ function PaintCard({ name, image, on, onClick }: { name: string; image: string; 
       {on && (
         <span className="absolute right-1.5 top-1.5 grid size-4 place-items-center rounded-full bg-accent text-accent-ink">
           <Check className="size-3" strokeWidth={3} />
+        </span>
+      )}
+      {locked && !on && (
+        <span className="absolute right-1.5 top-1.5 z-[1] grid size-4 place-items-center rounded-full bg-premium/[0.2] text-premium">
+          <Lock className="size-2.5" aria-hidden />
         </span>
       )}
       <div className="h-[68px] transition-transform duration-150 group-hover:scale-[1.06]">{image ? <Shot src={image} alt="" /> : null}</div>
