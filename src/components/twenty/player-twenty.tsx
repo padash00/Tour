@@ -5,7 +5,7 @@ import { analysesOfPlayer } from "@/lib/analysis";
 import { intlLocale, type T } from "@/lib/i18n/core";
 import { getT } from "@/lib/i18n/server";
 import { mapLabel } from "@/lib/maps";
-import { getTwentyProfile, MAP_MIN, seasonMinMaps, type MixMatch } from "@/lib/twenty";
+import { getTwentyProfile, MAP_MIN, seasonMinMaps, type MixMatch, type TwentyRow } from "@/lib/twenty";
 import { playDayOf, type Versus } from "@/lib/twenty-core";
 import { Radar, RoleChip, Streak, Trend, ratingTone } from "./bits";
 import { money } from "./money";
@@ -122,6 +122,24 @@ function Activity({ matches, t }: { matches: MixMatch[]; t: T }) {
   );
 }
 
+/** Показатели «на раунд» и доли: за всё время и за идущий сезон. Прочерк — лог раундов для этих игр не вёлся */
+function advanced(r: TwentyRow, t: T): [string, string][] {
+  const rounds = Math.max(1, r.rounds);
+  const duels = r.entries + r.entryDeaths;
+  return [
+    [t("Рейтинг"), r.rating.toFixed(2)],
+    ["K/D", r.kd.toFixed(2)],
+    ["ADR", r.adr.toFixed(1)],
+    ["KAST", r.kast > 0 ? `${r.kast.toFixed(1)}%` : "—"],
+    [t("Убийств в голову"), `${r.hsPct.toFixed(1)}%`],
+    [t("Первые дуэли выиграны"), duels ? `${((100 * r.entries) / duels).toFixed(1)}%` : "—"],
+    [t("Размены за раунд"), duels ? (r.trades / rounds).toFixed(2) : "—"],
+    [t("Урон гранатами за раунд"), (r.utility / rounds).toFixed(1)],
+    [t("Ослеплено врагов за раунд"), (r.flashed / rounds).toFixed(2)],
+    ["Swing", r.swing != null ? `${r.swing > 0 ? "+" : ""}${r.swing.toFixed(2)}` : "—"],
+  ];
+}
+
 /**
  * Игрок в «Миксе»: рейтинг и его график, средние цифры и рекорды, история по картам, карты, стиль, напарники, активность.
  * full — вся история (вкладка «Микс»), иначе последние карты; own — свой профиль: у карты есть ссылка на её разбор.
@@ -162,6 +180,23 @@ export async function PlayerTwenty({ steamId, empty = null, full = false, own = 
     { label: t("Убийств за карту"), value: (row.kills / Math.max(1, row.maps)).toFixed(1), best: best("kills")?.toFixed(0) ?? null },
     { label: t("В голову"), value: `${Math.round(row.hsPct)}%`, best: null },
     { label: t("Побед на картах"), value: matches.length ? `${Math.round((100 * mapWins) / matches.length)}%` : "—", best: null },
+  ];
+
+  const allAdv = advanced(row, t);
+  const seasonAdv = season ? advanced(season.row, t) : null;
+  const hasLog = row.entries + row.entryDeaths > 0;
+  const totals: [string, string | number][] = [
+    [t("Убийства"), row.kills],
+    [t("Смерти"), row.deaths],
+    [t("Ассисты"), row.assists],
+    [t("Убийства из AWP"), hasLog ? row.weapons.awp ?? 0 : "—"],
+    [t("Первые убийства в раунде"), hasLog ? row.entries : "—"],
+    [t("Выигранные клатчи"), row.clutches],
+    [t("Раунды с тремя и более убийствами"), row.multi],
+    [t("Эйсы"), row.aces],
+    ["MVP", row.mvp],
+    [t("Сыграно раундов"), row.rounds],
+    [t("Лучшая серия побед"), row.bestStreak],
   ];
 
   const shown = full ? matches : matches.slice(0, SHORT_ROWS);
@@ -396,6 +431,43 @@ export async function PlayerTwenty({ steamId, empty = null, full = false, own = 
                 <p className="mt-3 text-meta text-fg-3">{t("Напарник и соперники появятся после пяти матчей с одним и тем же игроком.")}</p>
               )}
             </div>
+          </div>
+        </div>
+
+        {/* полная статистика: суммы за всё время и показатели «всё время / сезон» */}
+        <div className="mt-8 grid grid-cols-1 gap-8 border-t border-line-subtle pt-6 lg:grid-cols-2">
+          <div className="min-w-0">
+            <h3 className={H3}>{t("Всего за всё время")}</h3>
+            <dl className="mt-3 divide-y divide-line-subtle">
+              {totals.map(([label, value]) => (
+                <div key={label} className="flex items-center justify-between gap-4 py-2.5 text-[14px]">
+                  <dt className="text-fg-2">{label}</dt>
+                  <dd className="num font-semibold text-fg">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+          <div className="min-w-0">
+            <h3 className={H3}>{t("Показатели")}</h3>
+            <table className="mt-3 w-full text-[14px]">
+              <thead>
+                <tr className="text-micro uppercase tracking-[0.1em] text-fg-3">
+                  <th className="pb-1 text-left font-semibold" />
+                  <th className="pb-1 text-right font-semibold">{t("Всё время")}</th>
+                  {seasonAdv && <th className="w-24 pb-1 text-right font-semibold">{t("Сезон")}</th>}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line-subtle">
+                {allAdv.map(([label, value], i) => (
+                  <tr key={label}>
+                    <td className="py-2.5 text-fg-2">{label}</td>
+                    <td className="num py-2.5 text-right font-semibold text-fg">{value}</td>
+                    {seasonAdv && <td className="num py-2.5 text-right text-fg-2">{seasonAdv[i][1]}</td>}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {seasonAdv && <p className="mt-2 text-micro text-fg-3">{t("Сезон — {name}, карт: {n}.", { name: seasonLabel(season!.key, t), n: season!.maps })}</p>}
           </div>
         </div>
 

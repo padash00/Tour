@@ -126,6 +126,8 @@ export async function PlayerProfile({
     { label: "Swing", value: agg ? fmt.swing(agg.swing) : "—", cls: swingColor(agg?.swing ?? null) },
     { label: t("Карты"), value: String(agg?.maps ?? 0), cls: "text-fg" },
   ];
+  // рамка карточки — по уровню подписки: чем дольше стаж, тем заметнее цвет (Subscriber → Gold → Platinum → Diamond → Legend)
+  const plus = isPremium(player.premium_until) ? premiumLevel(premiumTenure(player.premium_days, player.premium_until)).level : null;
   const maps = bestMaps(history);
   const form = history.slice(0, 5).map((h) => (h.scoreFor > h.scoreAgainst ? "W" : "L") as "W" | "L");
   const won = history.filter((h) => h.scoreFor > h.scoreAgainst).length;
@@ -208,7 +210,7 @@ export async function PlayerProfile({
       <div className="grid gap-6 lg:grid-cols-[300px_minmax(0,1fr)] lg:items-start lg:gap-8">
         {/* слева — карточка игрока: кто это, как связаться, сколько сыграно. На большом экране остаётся на месте при прокрутке */}
         <aside className="lg:sticky lg:top-20">
-          <div className={`ds-card rounded-feature border bg-surface ${isPremium(player.premium_until) ? "border-premium shadow-[0_0_0_1px_var(--color-premium),0_0_28px_-6px_var(--color-premium)]" : "border-line-subtle"}`}>
+          <div className={`ds-card rounded-feature border bg-surface ${plus ? "" : "border-line-subtle"}`} style={plus ? { borderColor: plus.color, boxShadow: `0 0 0 1px ${plus.color}, 0 0 ${plus.days >= 180 ? 44 : plus.days >= 30 ? 34 : 28}px -6px ${plus.color}` } : undefined}>
             <div className="relative aspect-[4/3] overflow-hidden rounded-t-[calc(var(--radius-feature)-1px)] bg-surface-3 lg:aspect-square">
               {player.avatar_url ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -216,6 +218,7 @@ export async function PlayerProfile({
               ) : (
                 <span className="absolute inset-0 grid place-items-center text-[96px] font-bold text-fg-4">{player.nickname.slice(0, 1).toUpperCase()}</span>
               )}
+              {plus && plus.days >= 30 && <span className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3" style={{ background: `linear-gradient(to top, color-mix(in srgb, ${plus.color} 55%, transparent), transparent)` }} aria-hidden />}
               {player.faceit_level ? (
                 <span className="absolute right-3 top-3 rounded-full bg-black/55 p-1 backdrop-blur-sm">
                   <FaceitLevel level={player.faceit_level} />
@@ -224,9 +227,9 @@ export async function PlayerProfile({
             </div>
             <div className="px-5 pt-4">
               {player.is_admin && <div className="mb-1.5"><AdminBadge className="h-[22px] px-2 text-[11px]" /></div>}
-              {isPremium(player.premium_until) ? (
-                <div className="inline-flex items-center gap-1.5 rounded-chip bg-premium px-2 py-0.5 text-micro font-extrabold uppercase tracking-[0.1em] text-premium-ink" title={t("Подписчик F16")}>
-                  <Gem className="size-3.5" aria-hidden />PLUS · {premiumLevel(premiumTenure(player.premium_days, player.premium_until)).level.label}</div>
+              {plus ? (
+                <div className={`inline-flex items-center gap-1.5 rounded-chip px-2 py-0.5 text-micro font-extrabold uppercase tracking-[0.1em] ${plus.days >= 30 ? "text-[#14110a]" : "bg-premium text-premium-ink"}`} style={plus.days >= 30 ? { background: plus.color } : undefined} title={t("Подписчик F16")}>
+                  <Gem className="size-3.5" aria-hidden />PLUS · {plus.label}</div>
               ) : (
                 <div className="text-micro font-semibold uppercase tracking-[0.14em] text-accent">{t("Игрок F16 Arena")}</div>
               )}

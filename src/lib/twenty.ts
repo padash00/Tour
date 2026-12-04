@@ -193,10 +193,10 @@ export const getTwentyProfile = unstable_cache(
       achievements: twenty.achievements(steamId),
       matches,
       mz,
-      season: seasonRow ? { key: currentSeason(), place: seasonPlace + 1, rating: seasonRow.rating, maps: seasonRow.maps, qualified: seasonRow.qualified, prize: seasonRow.prize } : null,
+      season: seasonRow ? { key: currentSeason(), place: seasonPlace + 1, rating: seasonRow.rating, maps: seasonRow.maps, qualified: seasonRow.qualified, prize: seasonRow.prize, row: seasonRow } : null,
     };
   },
-  ["twenty-profile", "v3"],
+  ["twenty-profile", "v4"],
   { revalidate: 120 },
 );
 
