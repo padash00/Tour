@@ -218,80 +218,7 @@ export async function PlayerTwenty({ steamId, empty = null, full = false, own = 
     );
   };
 
-  return (
-    <div>
-      <Section
-        title={t("Микс · {place} место из {total}", { place: profile.place, total: profile.total })}
-        description={t("Игры на банк и большие лобби. В статистику турниров не входят.")}
-        action={
-          <Button href={`/twenty?tab=style&a=${steamId}`} variant="secondary" size="sm">
-            {t("Сравнить в Миксе")}
-          </Button>
-        }
-      >
-        {/* рейтинг и его движение */}
-        <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <span className={cn("num rounded-control px-3.5 py-2 text-[36px] font-extrabold leading-none", ratingTone(row.rating))}>{row.rating.toFixed(2)}</span>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <RoleChip role={row.role} t={t} />
-                <Streak n={row.streak} t={t} />
-                <Trend value={row.trend} t={t} />
-              </div>
-              <div className="num mt-1 text-meta text-fg-3">{t("Карт: {maps} · побед {wins} из {matches}", { maps: row.maps, wins: row.wins, matches: row.matches })}</div>
-            </div>
-          </div>
-          {season && (
-            <Link href="/twenty" className="rounded-control border border-line-subtle bg-shell/60 px-3 py-2 transition-colors hover:border-line-strong">
-              <span className="block text-micro font-semibold uppercase tracking-[0.1em] text-fg-3">{t("Сезон · {name}", { name: seasonLabel(season.key, t) })}</span>
-              <span className="mt-0.5 flex flex-wrap items-baseline gap-x-2 text-[14px] font-semibold text-fg">
-                {season.qualified ? t("{n} место", { n: season.place }) : t("до зачёта осталось карт: {n}", { n: Math.max(1, seasonMinMaps(season.key) - season.maps) })}
-                <span className="num text-fg-3">{season.rating.toFixed(2)}</span>
-                {season.prize != null && <span className="num rounded-chip bg-gold/20 px-1.5 py-0.5 text-micro font-bold text-gold">{money(season.prize, t)}</span>}
-              </span>
-            </Link>
-          )}
-        </div>
-
-        <div className="mt-5">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-            <h3 className={H3}>{t("Рейтинг за последние карты: {n}", { n: chart.length })}</h3>
-            {chart.length >= 3 && (
-              <span className="num flex items-center gap-3 text-meta">
-                <span className={cn("font-semibold", delta > 0.004 ? "text-ok" : delta < -0.004 ? "text-danger" : "text-fg-3")}>
-                  {delta > 0 ? "+" : delta < 0 ? "−" : ""}
-                  {Math.abs(delta).toFixed(2)}
-                </span>
-                <span>
-                  <span className="font-semibold text-ok">{t("{n} побед", { n: chartWins })}</span>
-                  <span className="text-fg-3"> / </span>
-                  <span className="font-semibold text-danger">{t("{n} поражений", { n: chart.length - chartWins })}</span>
-                </span>
-              </span>
-            )}
-          </div>
-          {/* на телефоне график не сжимается до нечитаемого — прокручивается вбок */}
-          <div className="mt-2 overflow-x-auto">
-            <div className="min-w-[560px]">
-              <MapsChart points={chart} t={t} />
-            </div>
-          </div>
-          <p className="mt-1 text-micro text-fg-3">{t("Линия — общий рейтинг после каждой карты, пунктир — средний игрок, 1.00. Точка — карта: зелёная — победа, красная — поражение.")}</p>
-        </div>
-
-        {/* средние цифры и личные рекорды */}
-        <div className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
-          {tiles.map((x) => (
-            <div key={x.label} className="rounded-control bg-surface-4/60 px-3 py-3 shadow-[inset_0_0_0_1px_var(--color-line-subtle)]">
-              <div className="num text-[24px] font-bold leading-none tracking-[-0.02em] text-fg">{x.value}</div>
-              <div className="mt-2 text-micro uppercase tracking-[0.1em] text-fg-3">{x.label}</div>
-              <div className="num mt-1 h-4 text-micro text-fg-3">{x.best != null && t("рекорд за карту: {v}", { v: x.best })}</div>
-            </div>
-          ))}
-        </div>
-
-        {/* история по картам */}
+  const historyBlock = (
         <div className="mt-8">
           <div className="flex items-baseline justify-between gap-3">
             <h3 className={H3}>{full ? t("История матчей") : t("Недавние матчи")}</h3>
@@ -388,6 +315,83 @@ export async function PlayerTwenty({ steamId, empty = null, full = false, own = 
             </table>
           </div>
         </div>
+  );
+
+  return (
+    <div>
+      <Section
+        title={t("Микс · {place} место из {total}", { place: profile.place, total: profile.total })}
+        description={t("Игры на банк и большие лобби. В статистику турниров не входят.")}
+        action={
+          <Button href={`/twenty?tab=style&a=${steamId}`} variant="secondary" size="sm">
+            {t("Сравнить в Миксе")}
+          </Button>
+        }
+      >
+        {/* рейтинг и его движение */}
+        <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className={cn("num rounded-control px-3.5 py-2 text-[36px] font-extrabold leading-none", ratingTone(row.rating))}>{row.rating.toFixed(2)}</span>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <RoleChip role={row.role} t={t} />
+                <Streak n={row.streak} t={t} />
+                <Trend value={row.trend} t={t} />
+              </div>
+              <div className="num mt-1 text-meta text-fg-3">{t("Карт: {maps} · побед {wins} из {matches}", { maps: row.maps, wins: row.wins, matches: row.matches })}</div>
+            </div>
+          </div>
+          {season && (
+            <Link href="/twenty" className="rounded-control border border-line-subtle bg-shell/60 px-3 py-2 transition-colors hover:border-line-strong">
+              <span className="block text-micro font-semibold uppercase tracking-[0.1em] text-fg-3">{t("Сезон · {name}", { name: seasonLabel(season.key, t) })}</span>
+              <span className="mt-0.5 flex flex-wrap items-baseline gap-x-2 text-[14px] font-semibold text-fg">
+                {season.qualified ? t("{n} место", { n: season.place }) : t("до зачёта осталось карт: {n}", { n: Math.max(1, seasonMinMaps(season.key) - season.maps) })}
+                <span className="num text-fg-3">{season.rating.toFixed(2)}</span>
+                {season.prize != null && <span className="num rounded-chip bg-gold/20 px-1.5 py-0.5 text-micro font-bold text-gold">{money(season.prize, t)}</span>}
+              </span>
+            </Link>
+          )}
+        </div>
+
+        <div className="mt-5">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+            <h3 className={H3}>{t("Рейтинг за последние карты: {n}", { n: chart.length })}</h3>
+            {chart.length >= 3 && (
+              <span className="num flex items-center gap-3 text-meta">
+                <span className={cn("font-semibold", delta > 0.004 ? "text-ok" : delta < -0.004 ? "text-danger" : "text-fg-3")}>
+                  {delta > 0 ? "+" : delta < 0 ? "−" : ""}
+                  {Math.abs(delta).toFixed(2)}
+                </span>
+                <span>
+                  <span className="font-semibold text-ok">{t("{n} побед", { n: chartWins })}</span>
+                  <span className="text-fg-3"> / </span>
+                  <span className="font-semibold text-danger">{t("{n} поражений", { n: chart.length - chartWins })}</span>
+                </span>
+              </span>
+            )}
+          </div>
+          {/* на телефоне график не сжимается до нечитаемого — прокручивается вбок */}
+          <div className="mt-2 overflow-x-auto">
+            <div className="min-w-[560px]">
+              <MapsChart points={chart} t={t} />
+            </div>
+          </div>
+          <p className="mt-1 text-micro text-fg-3">{t("Линия — общий рейтинг после каждой карты, пунктир — средний игрок, 1.00. Точка — карта: зелёная — победа, красная — поражение.")}</p>
+        </div>
+
+        {/* средние цифры и личные рекорды */}
+        <div className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
+          {tiles.map((x) => (
+            <div key={x.label} className="rounded-control bg-surface-4/60 px-3 py-3 shadow-[inset_0_0_0_1px_var(--color-line-subtle)]">
+              <div className="num text-[24px] font-bold leading-none tracking-[-0.02em] text-fg">{x.value}</div>
+              <div className="mt-2 text-micro uppercase tracking-[0.1em] text-fg-3">{x.label}</div>
+              <div className="num mt-1 h-4 text-micro text-fg-3">{x.best != null && t("рекорд за карту: {v}", { v: x.best })}</div>
+            </div>
+          ))}
+        </div>
+
+        {/* на «Обзоре» последние карты идут сразу под цифрами; вся история (вкладка «Микс») — в конце, чтобы не отодвигать карты и стиль */}
+        {!full && historyBlock}
 
         {/* карты · стиль · свои и чужие */}
         <div className="mt-8 grid grid-cols-1 gap-8 border-t border-line-subtle pt-6 md:grid-cols-2 2xl:grid-cols-[minmax(0,1fr)_minmax(0,300px)_minmax(0,1fr)]">
@@ -510,6 +514,8 @@ export async function PlayerTwenty({ steamId, empty = null, full = false, own = 
           <Activity matches={matches} t={t} />
           <PlayerAchievements items={profile.achievements} t={t} />
         </div>
+
+        {full && <div className="border-t border-line-subtle">{historyBlock}</div>}
       </Section>
     </div>
   );
