@@ -43,6 +43,9 @@ try {
   assert.deepEqual(lo, core.EMPTY_LOADOUT);
   ok("Loadout: one paint per weapon and side, one pair of gloves per side, default knife clears the choice");
 
+  // у игрока действует подписка: без неё раскраски снимаются сами (проверка ниже)
+  await sql.query("insert into players(steam_id, nickname, premium_until) values($1, 'me', now() + interval '30 days')", [ME]);
+
   // ── сайт: очередь правок видна сразу, поверх зеркала с сервера
   await S.exchangeWithAgent([{ steam_id: ME, data: { skins: [{ t: 3, d: 9, p: 344, w: 0.01, s: 0, n: null, st: 0 }], knife: { 2: "weapon_knife_butterfly" }, gloves: {} } }], []);
   let view = await S.getLoadout(ME);
@@ -79,6 +82,20 @@ try {
   assert.equal(view.stale, true);
   assert.equal(view.loadout.knife[3], "weapon_knife_karambit");
   ok("An edit waiting over two minutes is flagged: the server PC is offline");
+
+  // ── без подписки: раскраски и перчатки снимаются сами, модель ножа остаётся
+  const FREE = "76561198000000002";
+  await sql.query("insert into players(steam_id, nickname) values($1, 'free')", [FREE]);
+  const painted = { skins: [{ t: 3, d: 7, p: 1449, w: 0.01, s: 0, n: null, st: 0 }, { t: 2, d: 5030, p: 10038, w: 0.1, s: 0, n: null, st: 0 }], knife: { 2: "weapon_knife_butterfly" }, gloves: { 2: 5030 } };
+  await S.exchangeWithAgent([{ steam_id: FREE, data: painted }], []);
+  const strip = (await S.exchangeWithAgent([], [])).filter((o) => o.steam_id === FREE);
+  assert.deepEqual(strip.map((o) => o.op.k).sort(), ["glove", "reset"], "paint and gloves are taken off, the knife model is not touched");
+  await S.exchangeWithAgent([{ steam_id: FREE, data: { skins: [], knife: painted.knife, gloves: {} } }], strip.map((o) => ({ id: o.id })));
+  const freeView = await S.getLoadout(FREE);
+  assert.equal(freeView.pending, 0);
+  assert.deepEqual(freeView.loadout.skins, []);
+  assert.equal(freeView.loadout.knife[2], "weapon_knife_butterfly");
+  ok("No subscription: paints and gloves are taken off by themselves, the knife model stays");
 
   // ── SQL для базы плагина
   assert.equal(agent.opSql("7656119800000000x", { k: "reset", t: 3, d: 7 }), null, "steam id must be 17 digits");
