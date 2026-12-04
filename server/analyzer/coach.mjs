@@ -114,7 +114,14 @@ function skillNumbers(a, i) {
       if (death.util != null) o.utilOnDeath += death.util;
       const before = mine.filter((s) => s[0] <= death.t && death.t - s[0] <= 3 * 64);
       const hitBefore = hurtsOut.some((h) => h[0] <= death.t && death.t - h[0] <= 3 * 64);
-      if (before.length >= 4 && !hitBefore) o.missDeaths.push({ round: r.n, t: death.t, shots: before.length, by: death.a });
+      if (before.length >= 4 && !hitBefore) {
+        // из чего сложился промах: стрелял на ходу (скорость выше 34% от максимальной для винтовки), зажал длинную очередь или просто не навёлся
+        const rifle = before.filter((s) => RIFLE_MAX[s[5]] && s[2] != null && !s[4]);
+        const moving = rifle.filter((s) => s[2] >= RIFLE_MAX[s[5]] * 0.34).length;
+        let burst = 1, run = 1;
+        for (let k = 1; k < before.length; k++) { run = before[k][0] - before[k - 1][0] <= 26 ? run + 1 : 1; burst = Math.max(burst, run); }
+        o.missDeaths.push({ round: r.n, t: death.t, shots: before.length, by: death.a, rifleShots: rifle.length, moving, burst, secs: Math.round(((death.t - before[0][0]) / 64) * 10) / 10, byWeapon: death.w ?? null });
+      }
     }
     for (const n of r.nades) {
       if (n.p !== i) continue;
@@ -403,7 +410,7 @@ export function coach(myId, steamid) {
     topic: "aim",
     title: `Стрельба: точность в бою ${skill.accuracy[0]}% (у топов ${skill.accuracy[1]}%), в голову ${skill.hs[0]}% (${skill.hs[1]}%), контрстрейф ${skill.counterStrafe[0] ?? "—"}% (${skill.counterStrafe[1] ?? "—"}%), время до урона ${skill.ttd[0] ?? "—"} мс (${skill.ttd[1] ?? "—"} мс)`,
     skill,
-    moments: sk.missDeaths.map((d) => ({ ...ref(d.round, d.t), shots: d.shots, by: me.players[d.by]?.name })),
+    moments: sk.missDeaths.map((d) => ({ ...ref(d.round, d.t), shots: d.shots, by: me.players[d.by]?.name, rifleShots: d.rifleShots, moving: d.moving, burst: d.burst, secs: d.secs, weapon: d.byWeapon })),
   });
   if (sk.flashes) {
     findings.push({
