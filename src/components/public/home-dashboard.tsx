@@ -11,6 +11,9 @@ import { mapLabel } from "@/lib/maps";
 import { isPremium } from "@/lib/premium";
 import { SEASON_PRIZES, currentSeason, getTwentyProfile, seasonMinMaps, twentySeasonTop } from "@/lib/twenty";
 import type { Player, Tournament } from "@/lib/types";
+import { getClubFeed } from "@/lib/club-feed";
+import { ClubFeed } from "./club-feed";
+import { DayStreak } from "@/components/twenty/bits";
 
 /*
  * Главная вошедшего игрока — «пульт»: сезон Микса, свой статус одной строкой, три больших входа в игру,
@@ -38,10 +41,11 @@ function Mode({ href, icon, title, text, tone, image }: { href: string; icon: Re
 
 export async function HomeDashboard({ player, tournament, liveMatches = 0, mapImages = {} }: { player: Player; tournament: Tournament | null; liveMatches?: number; mapImages?: Record<string, string> }) {
   const t = await getT();
-  const [profile, top, lobbies] = await Promise.all([
+  const [profile, top, lobbies, feed] = await Promise.all([
     getTwentyProfile(player.steam_id).catch(() => null),
     twentySeasonTop().catch(() => null),
     listOpenLobbies().catch(() => []),
+    getClubFeed().catch(() => []),
   ]);
   const season = currentSeason();
   const need = seasonMinMaps(season);
@@ -89,6 +93,7 @@ export async function HomeDashboard({ player, tournament, liveMatches = 0, mapIm
                   <span className={CHIP_LABEL}>{t("Рейтинг Микса")}</span>
                   <span className={cn("num rounded-chip px-2 py-0.5 text-[14px] font-extrabold", ratingTone(profile.row.rating))}>{profile.row.rating.toFixed(2)}</span>
                   <Trend value={profile.row.trend} t={t} />
+                  <DayStreak n={profile.row.dayStreak} t={t} />
                 </Link>
                 <span className={CHIP}>
                   <span className={CHIP_LABEL}>{t("Место")}</span>
@@ -199,6 +204,8 @@ export async function HomeDashboard({ player, tournament, liveMatches = 0, mapIm
           )}
         </div>
       </div>
+
+      <ClubFeed items={feed} t={t} />
     </>
   );
 }

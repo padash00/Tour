@@ -12,7 +12,10 @@ import { MODES } from "@/lib/modes";
 import { getT } from "@/lib/i18n/server";
 import { formatDateTime } from "@/lib/format";
 import { getMapImages } from "@/lib/settings";
-import { RATING3_FROM, ratingOf, seasonOf, type Sub3 } from "@/lib/twenty-core";
+import { RATING3_FROM, featsOf, ratingOf, seasonOf, type Sub3 } from "@/lib/twenty-core";
+import { getCurrentPlayer } from "@/lib/auth";
+import { getTwentyProfile } from "@/lib/twenty";
+import { feedText } from "@/lib/club-feed-text";
 import { MapThumb } from "@/components/lobby/settings";
 import { DATA_TABLE } from "@/components/public/data-table";
 import { NavSection } from "@/components/shell/nav-section";
@@ -337,6 +340,27 @@ export default async function LobbyGamePage(props: PageProps<"/lobbies/games/[id
     </Panel>
   );
 
+  // «Твой итог» — тому, кто сам играл в этом матче: место, цифры, чем отличился и как сдвинулся рейтинг Микса
+  const viewer = game.status === "finished" && !onlyMap ? await getCurrentPlayer() : null;
+  const mine = viewer ? (lines.find((l) => l.steam_id === viewer.steam_id) ?? null) : null;
+  const myPlace = mine ? [...lines].sort(byRating).findIndex((l) => l.steam_id === mine.steam_id) + 1 : 0;
+  const myFeats = mine
+    ? allStats
+        .filter((row) => row.steam_id === mine.steam_id)
+        .sort((a, b) => a.map_number - b.map_number)
+        .flatMap((row) => {
+          const line = buildLines([row], facts, swingOn)[0];
+          const map = game.maps[row.map_number - base]?.map ?? null;
+          return featsOf({ kills: row.kills, rounds_played: row.rounds_played, k5: Number(row.raw?.["5k"] ?? 0) || 0, clutch_wins: row.clutch_wins, damage: row.damage, headshot_kills: row.headshot_kills, rating: line?.rating ?? 0 }).map((f) => ({ ...f, map, label: null }));
+        })
+    : [];
+  // рейтинг Микса до и после этой игры; профиль лежит в кэше до двух минут — сразу после игры сдвига может ещё не быть
+  const myMix = mine && (game.settings.pot || cup) ? await getTwentyProfile(mine.steam_id).catch(() => null) : null;
+  const mixIdx = myMix ? myMix.matches.findIndex((m) => m.game_id === game.id) : -1;
+  const mixAfter = mixIdx >= 0 ? myMix!.matches[mixIdx].total : null;
+  const mixBefore = mixIdx >= 0 ? (myMix!.matches.slice(mixIdx).find((m) => m.game_id !== game.id)?.total ?? null) : null;
+  const myClip = mine ? gameClips.find((c) => c.steamId === mine.steam_id) : undefined;
+
   // лидеры матча
   const top = (f: (l: Line) => number) => [...lines].sort((a, b) => f(b) - f(a))[0];
   const mvp = lines.length ? [...lines].sort((a, b) => (winner ? Number(b.team === winner) - Number(a.team === winner) : 0) || byRating(a, b))[0] : null;
@@ -478,6 +502,49 @@ export default async function LobbyGamePage(props: PageProps<"/lobbies/games/[id
           </div>
         </div>
       </MapThumb>
+
+      {mine && (
+        <section aria-label={t("Твой итог")} className={cn("flex flex-wrap items-center gap-x-6 gap-y-3 rounded-surface border bg-surface px-4 py-3.5 sm:px-5", winner === mine.team ? "border-ok/45" : "border-line-subtle")}>
+          <div className="min-w-[120px]">
+            <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-accent">{t("Твой итог")}</div>
+            <div className={cn("text-[20px] font-extrabold leading-tight", winner === mine.team ? "text-ok" : winner ? "text-danger" : "text-fg")}>{winner === mine.team ? t("Победа") : winner ? t("Поражение") : t("Ничья")}</div>
+            <div className="text-meta text-fg-3">{t("{place} место из {total} по рейтингу", { place: myPlace, total: lines.length })}</div>
+          </div>
+          <div className="text-center">
+            <div className={cn("num rounded-control px-3 py-1.5 text-[26px] font-extrabold leading-none", mine.rating >= 1.15 ? "bg-ok/15 text-ok" : mine.rating < 0.9 ? "bg-danger/10 text-danger" : "bg-ink/[0.06] text-fg")}>{f2(mine.rating)}</div>
+            <div className="mt-1 text-[10px] uppercase tracking-[0.04em] text-fg-3">{t("Рейтинг F16")}</div>
+          </div>
+          {(
+            [
+              [`${mine.kills}/${mine.deaths}/${mine.assists}`, t("У/С/А")],
+              [f1(per(mine.damage, mine.rounds)), "ADR"],
+              [`${Math.round(per(100 * mine.hs, mine.kills))}%`, t("ХШ")],
+            ] as [string, string][]
+          ).map(([value, label]) => (
+            <div key={label} className="text-center">
+              <div className="num text-[17px] font-bold text-fg">{value}</div>
+              <div className="text-[10px] uppercase tracking-[0.04em] text-fg-3">{label}</div>
+            </div>
+          ))}
+          {mixAfter != null && (
+            <div className="text-center" title={t("Общий рейтинг в Миксе до этой игры и после неё")}>
+              <div className="num text-[17px] font-bold text-fg">
+                {mixBefore != null && <span className="text-fg-3">{f2(mixBefore)} → </span>}
+                {f2(mixAfter)}
+                {mixBefore != null && Math.abs(mixAfter - mixBefore) >= 0.005 && <span className={cn("ml-1.5 text-[13px]", mixAfter > mixBefore ? "text-ok" : "text-danger")}>{mixAfter > mixBefore ? "+" : "−"}{f2(Math.abs(mixAfter - mixBefore))}</span>}
+              </div>
+              <div className="text-[10px] uppercase tracking-[0.04em] text-fg-3">{t("Рейтинг Микса")}</div>
+            </div>
+          )}
+          <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2">
+            {myFeats.map((f, i) => (
+              <span key={i} className="rounded-chip bg-gold/[0.14] px-2 py-1 text-[12.5px] font-semibold text-gold">{feedText(f, t)}</span>
+            ))}
+            {myClip && <Button href={href({ clip: myClip.id })} scroll={false} variant="secondary" size="sm">{t("Мой хайлайт")}</Button>}
+            <Button href={`/players/${mine.steam_id}?tab=mix`} variant="ghost" size="sm">{t("Мой профиль")}</Button>
+          </div>
+        </section>
+      )}
 
       {/* карты серии: нажатие — цифры только за эту карту */}
       <div className="flex flex-wrap items-center gap-2">

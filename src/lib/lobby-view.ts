@@ -28,7 +28,7 @@ import type { LobbySettings } from "./lobby-settings";
 import { tierOf, type TierKey } from "./tiers";
 import type { Player } from "./types";
 import { voiceOnline } from "./voice";
-import { isPremium } from "./premium";
+import { isPremium, premiumStyle } from "./premium";
 import { twentyBriefs, vetoEdge, type TwentyBrief } from "./twenty";
 import { playerStrength, teamBalance, type Balance, type RoleKey } from "./twenty-core";
 
@@ -45,6 +45,8 @@ export type ViewMember = {
   slot: Slot;
   /** действует подписка — значок у ника и подсветка строки */
   premium: boolean;
+  /** уровень подписки от Gold: цвет рамки, ника и значка и название уровня на значке */
+  plusLevel?: { color: string; label: string } | null;
   admin?: boolean;
   ready: boolean;
   online: boolean;
@@ -54,7 +56,7 @@ export type ViewMember = {
   tier: TierKey | null;
   paid: boolean;
   /** «Микс»: рейтинг, роль и коронная карта игрока — подсказка капитанам при разборе (null — в «Миксе» не играл) */
-  mix: { rating: number; maps: number; wins: number; matches: number; kd: number; adr: number; hsPct: number; role: RoleKey | null; best: { map: string; rating: number } | null } | null;
+  mix: { dayStreak: number; rating: number; maps: number; wins: number; matches: number; kd: number; adr: number; hsPct: number; role: RoleKey | null; best: { map: string; rating: number } | null } | null;
 };
 
 export type ViewGame = {
@@ -301,7 +303,7 @@ export async function buildLobbyView(code: string, viewer: Player | null, opts: 
   ]);
   const briefs = mixData.players;
   // игроку в комнате — его цифры из «Микса» без рейтинга по всем картам (тот нужен только для вето)
-  const mixOf = (b: TwentyBrief | undefined): ViewMember["mix"] => (b ? { rating: b.rating, maps: b.maps, wins: b.wins, matches: b.matches, kd: b.kd, adr: b.adr, hsPct: b.hsPct, role: b.role, best: b.best } : null);
+  const mixOf = (b: TwentyBrief | undefined): ViewMember["mix"] => (b ? { dayStreak: b.dayStreak ?? 0, rating: b.rating, maps: b.maps, wins: b.wins, matches: b.matches, kd: b.kd, adr: b.adr, hsPct: b.hsPct, role: b.role, best: b.best } : null);
   // баланс составов: только когда команд две; сила — рейтинг в «Миксе», у новичков — оценка по ELO
   const strengthOf = (slot: Slot) =>
     members
@@ -367,6 +369,7 @@ export async function buildLobbyView(code: string, viewer: Player | null, opts: 
             faceit_elo: elo,
             slot: m.slot,
             premium: isPremium(m.player.premium_until),
+            plusLevel: premiumStyle(m.player.premium_days, m.player.premium_until),
             admin: !!m.player.is_admin,
             ready: m.ready,
             online: isOnline(m),

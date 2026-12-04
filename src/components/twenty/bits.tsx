@@ -1,4 +1,4 @@
-import { Flame, TrendingDown, TrendingUp } from "lucide-react";
+import { CalendarCheck, Flame, TrendingDown, TrendingUp } from "lucide-react";
 import { cn } from "@/components/ds";
 import { mapLabel } from "@/lib/maps";
 import type { T } from "@/lib/i18n/core";
@@ -58,6 +58,17 @@ export function Streak({ n, t }: { n: number; t: T }) {
   return (
     <span title={t("Побед подряд: {n}", { n })} className="num inline-flex shrink-0 items-center gap-0.5 rounded-chip bg-warn/15 px-1.5 py-0.5 text-micro font-semibold text-warn">
       <Flame className="size-3.5" aria-hidden />
+      {n}
+    </span>
+  );
+}
+
+/** Игровые дни подряд: показываем от двух — один день серией не считается */
+export function DayStreak({ n, t }: { n: number | undefined; t: T }) {
+  if (!n || n < 2) return null;
+  return (
+    <span title={t("Играет дней подряд: {n}", { n })} className="num inline-flex shrink-0 items-center gap-0.5 rounded-chip bg-accent/15 px-1.5 py-0.5 text-micro font-semibold text-accent">
+      <CalendarCheck className="size-3.5" aria-hidden />
       {n}
     </span>
   );

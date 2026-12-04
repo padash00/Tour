@@ -1,6 +1,6 @@
 // «Двадцатка» без базы: рейтинг по картам, коронная карта, роли, форма, номинации, рекорды, связки, перевес для вето.
 // Запуск: npx tsx scripts/test-twenty.mts
-import { nextSeason, seasonMinMaps, rating2, rating3, rating3Parts, RATING3_AVERAGE, RATING3_FROM, weaponBoards, weaponGroup, eloFit, playerStrength, teamBalance, ACHIEVEMENTS_TOTAL, SEASON_MIN_MAPS, SEASON_PRIZES, buildTwenty, currentSeason, mapEdge, ratingOf, seasonOf, type CoreGame, type CoreStat } from "../src/lib/twenty-core";
+import { nextSeason, seasonMinMaps, rating2, rating3, rating3Parts, RATING3_AVERAGE, RATING3_FROM, weaponBoards, weaponGroup, eloFit, playerStrength, teamBalance, ACHIEVEMENTS_TOTAL, SEASON_MIN_MAPS, SEASON_PRIZES, buildTwenty, currentSeason, featsOf, mapEdge, ratingOf, seasonOf, type CoreGame, type CoreStat } from "../src/lib/twenty-core";
 
 let failed = 0;
 const check = (ok: boolean, what: string) => {
@@ -184,6 +184,28 @@ const wb = weaponBoards([
 ]);
 check(wb.map((b) => b.key).join() === "ak47,m4,awp,pistols" && wb[0].rows.map((r) => r.steam_id + r.kills).join() === "B41,A30" && wb[0].total === 71 && wb[1].rows[0].kills === 12 && wb[3].rows[0].steam_id === "B" && wb[3].rows[0].kills === 4, "лидеры по оружию: M4A4 и M4A1-S вместе, пистолеты суммой, пустые группы скрыты");
 check(Object.keys(t.rows[0].weapons).length === 0, "у игр без лога раундов убийств по оружию нет");
+
+// серия игровых дней: играл 10-го и 12-го (перерыв), потом три дня подряд
+{
+  const day = (id: string, at: string): CoreGame => ({ id, code: null, winner: 1, finished_at: at, maps: [{ map: "de_mirage", status: "finished", winner: 1, team1_score: 13, team2_score: 7 }] });
+  const G = [day("a", "2026-12-01T15:00:00Z"), day("b", "2026-12-03T15:00:00Z"), day("c", "2026-12-04T15:00:00Z"), day("e", "2026-12-04T21:30:00Z"), day("f", "2026-12-05T15:00:00Z")];
+  const S: CoreStat[] = G.flatMap((g) => ["P", "Q"].map((id, k) => ({ ...stats[0], game_id: g.id, map_number: 1, steam_id: id, name: id, team: k + 1 })));
+  const at = (iso: string) => buildTwenty(G, S, { now: Date.parse(iso) }).rows.find((r) => r.steam_id === "P")!;
+  check(at("2026-12-05T18:00:00Z").dayStreak === 3 && at("2026-12-05T18:00:00Z").bestDayStreak === 3, "серия дней: три игровых дня подряд, ночная игра относится к своему вечеру");
+  check(at("2026-12-06T18:00:00Z").dayStreak === 3, "серия дней держится на следующий день после игры");
+  check(at("2026-12-07T18:00:00Z").dayStreak === 0 && at("2026-12-07T18:00:00Z").bestDayStreak === 3, "серия дней обрывается после пропущенного дня, лучшая остаётся");
+}
+
+// яркие поступки на карте и лента
+{
+  const line = { kills: 31, rounds_played: 20, k5: 1, clutch_wins: 0, damage: 2500, headshot_kills: 10, rating: 1.7 };
+  check(featsOf(line).map((f) => f.kind).join() === "ace,kills,rating,adr", "поступки на карте: эйс, 30+ убийств, рейтинг 1.60+, ADR 120+ — самое весомое первым");
+  check(featsOf({ ...line, kills: 14, k5: 0, damage: 1500, rating: 1.1 }).length === 0, "обычная карта в ленту не попадает");
+  check(featsOf({ ...line, rounds_played: 8, k5: 0, kills: 12, rating: 2.4 }).length === 0, "короткая карта рейтингом и ADR не отмечается");
+  const moments = t.moments(Date.parse("2026-11-12T00:00:00Z"));
+  check(moments.some((m) => m.steam_id === "X" && m.kind === "ace" && m.game_id === "g3") && moments.every((m) => m.game_id !== "g1"), "лента: эйс X из свежей игры есть, старых игр нет");
+  check(t.lastPlayed("ACE") === Date.parse("2026-11-12T20:30:00Z") && t.lastPlayed("NOBODY") === 0, "когда игрок играл в последний раз");
+}
 
 if (failed) {
   console.error(`\nне прошло проверок: ${failed}`);

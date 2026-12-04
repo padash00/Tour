@@ -38,6 +38,19 @@ export function premiumTenure(days: number | null | undefined, until: string | n
   return Math.max(0, Math.floor((days ?? 0) - left));
 }
 
+/** Сколько дней можно подарить другому игроку за один раз. Меньше недели нельзя: пробные три дня не дарятся */
+export const PREMIUM_GIFT_DAYS = [7, 14, 30] as const;
+
+/**
+ * Оформление по уровню: с Gold рамка в лобби, ник и значок красятся в цвет уровня, а на значке — его название.
+ * null — подписки нет или уровень начальный: остаётся обычный цвет подписки.
+ */
+export function premiumStyle(days: number | null | undefined, until: string | null | undefined, now = Date.now()): { color: string; label: string } | null {
+  if (!isPremium(until, now)) return null;
+  const { level } = premiumLevel(premiumTenure(days, until, now));
+  return level.days > 0 ? { color: level.color, label: level.label } : null;
+}
+
 /** Уровень по стажу и следующий за ним (null — выше некуда) */
 export function premiumLevel(tenure: number): { level: PremiumLevel; next: PremiumLevel | null } {
   let i = 0;

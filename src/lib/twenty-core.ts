@@ -389,6 +389,9 @@ export type TwentyRow = {
   /** идущая серия побед и лучшая за всё время */
   streak: number;
   bestStreak: number;
+  /** игровые дни подряд: идущая серия (0 — вчера и сегодня не играл) и лучшая за всё время */
+  dayStreak: number;
+  bestDayStreak: number;
   /** сезон: набрал карты для зачёта (вне сезона — всегда true) и сколько тенге сейчас причитается за место */
   qualified: boolean;
   prize: number | null;
@@ -588,6 +591,20 @@ function streaks(games: Player["games"]) {
   return { streak: run, bestStreak: best };
 }
 
+/** Игровые дни подряд. Серия идёт, пока последний игровой день — сегодня или вчера */
+function dayStreaks(p: Player, today: number) {
+  const days = [...new Set(p.lines.map((l) => playDay(l.game.finished_at)))].sort((a, b) => a - b);
+  let best = 0;
+  let run = 0;
+  let prev = -9;
+  for (const d of days) {
+    run = d === prev + 1 ? run + 1 : 1;
+    best = Math.max(best, run);
+    prev = d;
+  }
+  return { dayStreak: days.length && today - prev <= 1 ? run : 0, bestDayStreak: best };
+}
+
 function trendOf(p: Player): number | null {
   const days = [...new Set(p.lines.map((l) => playDay(l.game.finished_at)))].sort((a, b) => a - b);
   if (days.length < 2) return null;
@@ -668,7 +685,8 @@ function styles(players: Player[]) {
   return out;
 }
 
-function rowsOf(players: Player[], minMaps: number, season = false, need = SEASON_MIN_MAPS): TwentyRow[] {
+function rowsOf(players: Player[], minMaps: number, season = false, need = SEASON_MIN_MAPS, now = Date.now()): TwentyRow[] {
+  const today = playDay(new Date(now).toISOString());
   const style = styles(players);
   const rows: TwentyRow[] = players
     .filter((p) => p.sum.maps >= minMaps)
@@ -722,6 +740,7 @@ function rowsOf(players: Player[], minMaps: number, season = false, need = SEASO
         trend: trendOf(p),
         form: p.games.slice(-5).reverse().map((g): "W" | "L" => (g.won ? "W" : "L")),
         ...streaks(p.games),
+        ...dayStreaks(p, today),
         qualified: !season || a.maps >= need,
         prize: null,
       };
@@ -1038,6 +1057,36 @@ function eveningKingsOf(lines: Line[]) {
   return out;
 }
 
+// ───────────────────────── яркие моменты (лента клуба, итог игры)
+
+export type FeatKind = "ace" | "kills" | "rating" | "clutch" | "adr" | "hs";
+export type Feat = { kind: FeatKind; value: string };
+/** Чем игрок отличился на одной карте, самое весомое первым. Пороги — как у достижений, чтобы лента не шумела */
+export function featsOf(l: { kills: number; rounds_played: number; k5: number; clutch_wins: number; damage: number; headshot_kills: number; rating: number }): Feat[] {
+  const out: Feat[] = [];
+  const full = l.rounds_played >= RECORD_MIN_ROUNDS;
+  if (l.k5 > 0) out.push({ kind: "ace", value: String(l.k5) });
+  if (l.kills >= 30) out.push({ kind: "kills", value: String(l.kills) });
+  if (full && l.rating >= 1.6) out.push({ kind: "rating", value: l.rating.toFixed(2) });
+  if (l.clutch_wins >= 3) out.push({ kind: "clutch", value: String(l.clutch_wins) });
+  if (full && l.damage / l.rounds_played >= 120) out.push({ kind: "adr", value: String(Math.round(l.damage / l.rounds_played)) });
+  if (l.kills >= 15 && (100 * l.headshot_kills) / l.kills >= 70) out.push({ kind: "hs", value: `${Math.round((100 * l.headshot_kills) / l.kills)}%` });
+  return out;
+}
+
+export type Moment = Feat & { steam_id: string; name: string | null; game_id: string; map: string | null; at: string | null };
+
+/** Яркие карты с момента since (мс): по одному, самому весомому, поступку игрока на карту; свежие первыми */
+function momentsOf(lines: Line[], since: number): Moment[] {
+  const out: Moment[] = [];
+  for (const l of lines) {
+    if (l.at < since) continue;
+    const top = featsOf(l)[0];
+    if (top) out.push({ ...top, steam_id: l.steam_id, name: l.name, game_id: l.game.id, map: l.map, at: l.game.finished_at });
+  }
+  return out.sort((x, y) => (y.at ?? "").localeCompare(x.at ?? ""));
+}
+
 // ───────────────────────── график формы
 
 export type HistoryPoint = { day: string; rating: number; maps: number };
@@ -1086,7 +1135,7 @@ export function buildTwenty(games: CoreGame[], stats: CoreStat[], opts: TwentySc
   const scopeGames = evening ? games.filter((g) => g.code === opts.code) : season ? games.filter((g) => seasonOf(g.finished_at) === opts.season) : games;
   const ids = new Set(scopeGames.map((g) => g.id));
   const scope = evening || season ? collect(lines.filter((l) => ids.has(l.game_id))) : all;
-  const rows = rowsOf(scope, evening ? 1 : TWENTY_MIN_MAPS, season, season ? seasonMinMaps(opts.season!) : undefined);
+  const rows = rowsOf(scope, evening ? 1 : TWENTY_MIN_MAPS, season, season ? seasonMinMaps(opts.season!) : undefined, opts.now);
   const pairs = pairsOf(all);
   const records = recordsOf(all);
   const seasons = seasonsOf(games, lines, opts.now ?? Date.now(), opts.fixed ?? {});
@@ -1099,7 +1148,7 @@ export function buildTwenty(games: CoreGame[], stats: CoreStat[], opts: TwentySc
   }
 
   // звания считаются по всем играм, а не по выбранному отрезку
-  const allRows = evening || season ? rowsOf(all, TWENTY_MIN_MAPS) : rows;
+  const allRows = evening || season ? rowsOf(all, TWENTY_MIN_MAPS, false, undefined, opts.now) : rows;
   const tally = (list: string[]) => list.reduce((m, id) => m.set(id, (m.get(id) ?? 0) + 1), new Map<string, number>());
   const done = seasons.filter((x) => x.finished);
   const context: AchContext = {
@@ -1132,6 +1181,10 @@ export function buildTwenty(games: CoreGame[], stats: CoreStat[], opts: TwentySc
     achievements: (steamId: string): Achievement[] => earned.get(steamId) ?? [],
     /** история рейтинга по игровым дням — для графика в профиле */
     history: (steamId: string): HistoryPoint[] => (byId.has(steamId) ? historyOf(byId.get(steamId)!) : []),
+    /** яркие карты с момента since (мс) — для ленты клуба */
+    moments: (since: number): Moment[] => momentsOf(lines, since),
+    /** когда игрок играл в последний раз (мс); 0 — не играл */
+    lastPlayed: (steamId: string): number => byId.get(steamId)?.lines.reduce((m, l) => Math.max(m, l.at), 0) ?? 0,
     /** доска достижений: у кого какое есть */
     achievementBoard: (): AchievementBoard[] =>
       ACHIEVEMENTS.map((d) => ({ key: d.key, label: d.label, hint: d.hint, tier: d.tier, holders: [...earned.entries()].filter(([, list]) => list.find((x) => x.key === d.key)?.earned).map(([id]) => id) })),

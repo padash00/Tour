@@ -15,6 +15,7 @@ import { PaidChip, TierBadge } from "./pot";
 import { useT } from "@/lib/i18n/client";
 import { mapLabel } from "@/lib/maps";
 import { ROLES } from "@/lib/twenty-core";
+import { DayStreak } from "@/components/twenty/bits";
 
 type Slot = ViewMember["slot"];
 
@@ -96,6 +97,7 @@ export function TeamCard({
         {members.map((m) => (
           <div
             key={m.id}
+            style={levelVar(m)}
             className={cn(
               // админ оформлен своим цветом и поверх подписки: его не должны путать с купившим PLUS
               m.admin
@@ -170,12 +172,15 @@ function MixStats({ mix }: { mix: ViewMember["mix"] }) {
   );
 }
 
-/** Плашка подписчика: видна сразу, в цвете подписки */
-function PlusBadge({ label }: { label: string }) {
+/** Уровень подписки от Gold перекрашивает всё оформление подписчика: рамку, кольцо аватара и значок */
+const levelVar = (m: ViewMember) => (m.plusLevel && !m.admin ? ({ "--color-premium": m.plusLevel.color } as React.CSSProperties) : undefined);
+
+/** Плашка подписчика: видна сразу, в цвете подписки; с уровня Gold на ней название уровня */
+function PlusBadge({ label, level }: { label: string; level?: string }) {
   return (
     <span className="inline-flex h-[22px] shrink-0 items-center gap-1 rounded-full border border-premium bg-premium/[0.14] px-2 text-[11px] font-extrabold uppercase tracking-[0.06em] text-premium" title={label}>
       <Crown className="size-3.5" aria-hidden />
-      Plus
+      {level ?? "Plus"}
     </span>
   );
 }
@@ -221,6 +226,7 @@ export function PlayerLine({
 
   return (
     <div
+      style={levelVar(m)}
       className={cn(
         "relative flex items-center gap-3 transition-[background-color,box-shadow] duration-300",
         big ? "h-[64px] px-4" : "rounded-control bg-ink/[0.03] px-3 py-2",
@@ -244,7 +250,8 @@ export function PlayerLine({
             {m.nickname}
           </Link>
           {m.admin && !big && <AdminBadge />}
-          {plus && !big && <PlusBadge label={t("Подписка F16")} />}
+          {plus && !big && <PlusBadge label={t("Подписка F16")} level={m.plusLevel?.label} />}
+          <DayStreak n={m.mix?.dayStreak} t={t} />
           {m.voice && (
             <span className="shrink-0 text-ok" title={t("В TeamSpeak — бот переведёт в комнату команды")}>
               <Headphones className="size-3.5" aria-label={t("в голосе")} />
@@ -269,7 +276,7 @@ export function PlayerLine({
       </div>
       {big && <PaidChip m={m} view={view} isHost={isHost} run={run} code={code} />}
       {m.admin && big && <AdminBadge className="h-[22px] gap-1 px-2 text-[11px] [&>svg]:size-3.5" />}
-      {plus && big && <PlusBadge label={t("Подписка F16")} />}
+      {plus && big && <PlusBadge label={t("Подписка F16")} level={m.plusLevel?.label} />}
       {m.faceit_level && !m.tier && !slim ? <FaceitLevel level={m.faceit_level} /> : null}
       {showReady &&
         (m.ready ? (

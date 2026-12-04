@@ -1,10 +1,11 @@
-import { Clapperboard, Gem, Map as MapIcon, Sparkles } from "lucide-react";
+import { Clapperboard, Gem, Gift, Map as MapIcon, Palette, Sparkles } from "lucide-react";
+import { PremiumGift } from "@/components/premium-gift";
 import { Section } from "@/components/ds";
 import { getT } from "@/lib/i18n/server";
-import { PREMIUM_LEVELS, isPremium, premiumLevel, premiumTenure } from "@/lib/premium";
+import { PREMIUM_LEVELS, isPremium, premiumHoursLeft, premiumLevel, premiumTenure } from "@/lib/premium";
 
 /** «Подписка» — вкладка в собственном профиле: действует ли она, что даёт и как оформить. Оплаты на сайте пока нет. */
-export async function PremiumTab({ until, days = 0 }: { until: string | null; days?: number }) {
+export async function PremiumTab({ until, days = 0, giftTo }: { until: string | null; days?: number; /** кому подарить — подставляется в форму (переход из профиля игрока) */ giftTo?: string }) {
   const t = await getT();
   const on = isPremium(until);
   const tenure = premiumTenure(days, until);
@@ -16,7 +17,10 @@ export async function PremiumTab({ until, days = 0 }: { until: string | null; da
     { icon: <Clapperboard className="size-5" aria-hidden />, title: t("Все ваши хайлайты"), text: t("Каждый клип открыт вам и всем, кому вы отправите ссылку. Без подписки хайлайты закрыты.") },
     { icon: <MapIcon className="size-5" aria-hidden />, title: t("Разбор своей игры"), text: t("2D-повтор каждого раунда, сравнение с топами и ИИ-тренер — по каждой карте, которую вы сыграли на серверах клуба.") },
     { icon: <Sparkles className="size-5" aria-hidden />, title: t("Значок в лобби и профиле"), text: t("Цветной ник, кольцо вокруг аватара, плашка PLUS и рамка в лобби.") },
+    { icon: <Palette className="size-5" aria-hidden />, title: t("Цвет своего уровня"), text: t("С уровня Gold рамка в лобби, ник в чате и значок красятся в цвет уровня, а на значке — его название.") },
+    { icon: <Gift className="size-5" aria-hidden />, title: t("Подарок другу"), text: t("Дни своей подписки можно подарить другому игроку — от недели.") },
   ];
+  const daysLeft = Math.floor((premiumHoursLeft(until) ?? 0) / 24);
   return (
     <div className="space-y-6">
       <div className="rounded-surface border border-premium/40 bg-gradient-to-r from-premium/[0.16] via-premium/[0.05] to-transparent p-6">
@@ -71,7 +75,7 @@ export async function PremiumTab({ until, days = 0 }: { until: string | null; da
         </div>
       </Section>
       <Section title={on ? t("Что вам открыто") : t("Что даёт подписка")}>
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {perks.map((p) => (
             <div key={p.title} className="rounded-surface bg-surface p-4 shadow-[inset_0_0_0_1px_var(--color-line-subtle)]">
               <span className="grid size-10 place-items-center rounded-full bg-premium/[0.14] text-premium">{p.icon}</span>
@@ -81,6 +85,13 @@ export async function PremiumTab({ until, days = 0 }: { until: string | null; da
           ))}
         </div>
       </Section>
+      {on && (
+        <Section title={t("Подарить подписку")} description={t("Дни берутся из вашего срока: у вас он уменьшится, у друга — прибавится. Ваш уровень при этом не падает.")}>
+          <div className="rounded-surface bg-surface p-5 shadow-[inset_0_0_0_1px_var(--color-line-subtle)]">
+            <PremiumGift daysLeft={daysLeft} to={giftTo} />
+          </div>
+        </Section>
+      )}
     </div>
   );
 }

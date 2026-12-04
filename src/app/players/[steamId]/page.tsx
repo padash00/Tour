@@ -13,9 +13,10 @@ import { PlayerTwenty } from "@/components/twenty/player-twenty";
 import { PlayerContact } from "@/components/public/player-contact";
 import { getT } from "@/lib/i18n/server";
 import Link from "next/link";
-import { Clapperboard, Pencil } from "lucide-react";
+import { Clapperboard, Gift, Pencil } from "lucide-react";
 import { clipsOfPlayer } from "@/lib/allstar";
 import { getCurrentPlayer } from "@/lib/auth";
+import { isPremium } from "@/lib/premium";
 import { MyGame } from "@/components/me/my-game";
 import { MyAnalyses } from "@/components/me/my-analyses";
 import { PremiumCard } from "@/components/premium-card";
@@ -164,6 +165,12 @@ export default async function PlayerPage(props: PageProps<"/players/[steamId]">)
           )}
           <PlayerContact playerId={player.id} lastSeen={player.last_seen_at ?? null} />
           <ComparePicker self={player.steam_id} players={(pickRes.data ?? []) as PickPlayer[]} label={t("Сравнить с игроком")} align="left" />
+          {/* подарок — только тому, у кого своя подписка действует: дни берутся из его срока */}
+          {me && !own && isPremium(me.premium_until) && (
+            <Button href={`/me/settings/premium?gift=${player.steam_id}`} size="sm" variant="secondary" icon={<Gift />} className="w-full justify-center">
+              {t("Подарить PLUS")}
+            </Button>
+          )}
         </>
       }
     />

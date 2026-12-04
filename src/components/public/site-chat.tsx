@@ -11,7 +11,7 @@ import { cn, useConfirm } from "@/components/ds";
 import { intlLocale } from "@/lib/i18n/core";
 import { useT } from "@/lib/i18n/client";
 
-type Msg = { id: number; player_id: string; nickname: string; avatar_url: string | null; steam_id: string; body: string; created_at: string; is_admin: boolean; premium?: boolean };
+type Msg = { id: number; player_id: string; nickname: string; avatar_url: string | null; steam_id: string; body: string; created_at: string; is_admin: boolean; premium?: boolean; plus_color?: string | null };
 type Me = { id: string; admin: boolean; banned: boolean; muted: boolean } | null;
 
 const POLL_MS = 3000;
@@ -122,7 +122,7 @@ export function SiteChat() {
           return (
             <div key={m.id}>
               {newDay && <p className="my-2 text-center text-[12px] font-semibold text-fg-3">{d}</p>}
-              <div className="group flex gap-2.5">
+              <div className="group flex gap-2.5" style={m.plus_color && !m.is_admin ? ({ "--color-premium": m.plus_color } as React.CSSProperties) : undefined}>
                 <Link href={`/players/${m.steam_id}`} className={cn("h-8 shrink-0", m.premium && "rounded-full shadow-[0_0_0_2px_var(--color-premium)]")}>
                   <Avatar src={m.avatar_url} name={m.nickname} size={32} />
                 </Link>

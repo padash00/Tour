@@ -89,7 +89,7 @@ try {
   const painted = { skins: [{ t: 3, d: 7, p: 1449, w: 0.01, s: 0, n: null, st: 0 }, { t: 2, d: 5030, p: 10038, w: 0.1, s: 0, n: null, st: 0 }], knife: { 2: "weapon_knife_butterfly" }, gloves: { 2: 5030 } };
   await S.exchangeWithAgent([{ steam_id: FREE, data: painted }], []);
   const strip = (await S.exchangeWithAgent([], [])).filter((o) => o.steam_id === FREE);
-  assert.deepEqual(strip.map((o) => o.op.k).sort(), ["glove", "reset"], "paint and gloves are taken off, the knife model is not touched");
+  assert.deepEqual(strip.map((o) => (o.op as { k: string }).k).sort(), ["glove", "reset"], "paint and gloves are taken off, the knife model is not touched");
   await S.exchangeWithAgent([{ steam_id: FREE, data: { skins: [], knife: painted.knife, gloves: {} } }], strip.map((o) => ({ id: o.id })));
   const freeView = await S.getLoadout(FREE);
   assert.equal(freeView.pending, 0);

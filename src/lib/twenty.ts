@@ -196,7 +196,7 @@ export const getTwentyProfile = unstable_cache(
       season: seasonRow ? { key: currentSeason(), place: seasonPlace + 1, rating: seasonRow.rating, maps: seasonRow.maps, qualified: seasonRow.qualified, prize: seasonRow.prize, row: seasonRow } : null,
     };
   },
-  ["twenty-profile", "v4"],
+  ["twenty-profile", "v5"],
   { revalidate: 120 },
 );
 
@@ -266,7 +266,7 @@ export async function getTwenty(opts: TwentyScope = {}) {
 }
 
 /** Короткая справка по игроку для комнаты лобби: рейтинг, роль, коронная карта и рейтинг по картам */
-export type TwentyBrief = { rating: number; maps: number; wins: number; matches: number; kd: number; adr: number; hsPct: number; role: RoleKey | null; best: { map: string; rating: number } | null; byMap: { map: string; rating: number; rounds: number }[] };
+export type TwentyBrief = { /** игровых дней подряд (0 — серии нет) */ dayStreak: number; rating: number; maps: number; wins: number; matches: number; kd: number; adr: number; hsPct: number; role: RoleKey | null; best: { map: string; rating: number } | null; byMap: { map: string; rating: number; rounds: number }[] };
 
 /**
  * Справки по всем игрокам «Двадцатки» — комната лобби опрашивается раз в 1,5 с, поэтому результат лежит в кэше 5 минут:
@@ -279,6 +279,7 @@ export const twentyBriefs = unstable_cache(
     const rows = buildTwenty(data.games, data.stats).rows;
     for (const r of rows) {
       out[r.steam_id] = {
+        dayStreak: r.dayStreak,
         rating: Math.round(r.rating * 100) / 100,
         maps: r.maps,
         wins: r.wins,
@@ -294,7 +295,7 @@ export const twentyBriefs = unstable_cache(
     // связь ELO → рейтинг нужна, чтобы оценить силу тех, кто в «Миксе» ещё почти не играл
     return { players: out, fit: eloFit(rows.map((r) => ({ rating: r.rating, maps: r.maps, elo: data.elo[r.steam_id] ?? null }))) };
   },
-  ["twenty-briefs", "v3"],
+  ["twenty-briefs", "v4"],
   { revalidate: 300 },
 );
 

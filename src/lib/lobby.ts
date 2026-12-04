@@ -135,10 +135,10 @@ export async function getLobby(id: string) {
 export async function getMembers(lobbyId: string) {
   const { data } = await db()
     .from("lobby_members")
-    .select("*, player:players(id, steam_id, nickname, avatar_url, faceit_level, faceit_elo, is_banned, premium_until, is_admin)")
+    .select("*, player:players(id, steam_id, nickname, avatar_url, faceit_level, faceit_elo, is_banned, premium_until, premium_days, is_admin)")
     .eq("lobby_id", lobbyId)
     .order("joined_at");
-  return (data ?? []) as (LobbyMember & { player: Pick<Player, "id" | "steam_id" | "nickname" | "avatar_url" | "faceit_level" | "faceit_elo" | "is_banned" | "premium_until" | "is_admin"> })[];
+  return (data ?? []) as (LobbyMember & { player: Pick<Player, "id" | "steam_id" | "nickname" | "avatar_url" | "faceit_level" | "faceit_elo" | "is_banned" | "premium_until" | "premium_days" | "is_admin"> })[];
 }
 
 export async function getGame(id: string) {

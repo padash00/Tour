@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Activity, Armchair, ArrowLeft, Flag, Gem, Radio, Gauge, LayoutGrid, MonitorPlay, ScrollText, Search, Send, Server, Settings, Shield, Swords, Trophy, User, type LucideIcon } from "lucide-react";
+import { Activity, Armchair, Gamepad2, ArrowLeft, Flag, Gem, Radio, Gauge, LayoutGrid, MonitorPlay, ScrollText, Search, Send, Server, Settings, Shield, Swords, Trophy, User, type LucideIcon } from "lucide-react";
 import { cn } from "@/components/ui";
 
 
@@ -14,6 +14,7 @@ import { cn } from "@/components/ui";
 
 const ICONS: Record<string, LucideIcon> = {
   overview: LayoutGrid,
+  evening: Gamepad2,
   online: Radio,
   telegram: Send,
   messages: Flag,
@@ -31,6 +32,7 @@ const ICONS: Record<string, LucideIcon> = {
 
 export const ADMIN_SECTIONS = [
   { href: "/admin", label: "Главная пульта", short: "Главная", icon: "overview", hint: "что происходит сейчас", group: "Сейчас идёт", exact: true },
+  { href: "/admin/evening", label: "Пульт вечера", short: "Вечер", icon: "evening", hint: "лобби и Микс: игры, вылеты", group: "Сейчас идёт" },
   { href: "/admin/matches", label: "Матчи", short: "Матчи", icon: "matches", hint: "счёт, вето, серверы", group: "Сейчас идёт" },
   { href: "/admin/servers", label: "Серверы", short: "Серверы", icon: "servers", hint: "включить, перезапустить", group: "Сейчас идёт" },
   { href: "/admin/online", label: "Кто на сайте", short: "Онлайн", icon: "online", hint: "игроки онлайн и где они", group: "Сейчас идёт" },
@@ -155,6 +157,7 @@ const SEGMENT_LABEL: Record<string, string> = {
   tournaments: "Турниры",
   matches: "Матчи",
   board: "Табло",
+  evening: "Пульт вечера",
   online: "Кто на сайте",
   servers: "Серверы",
   teams: "Команды",

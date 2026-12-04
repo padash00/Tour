@@ -7,7 +7,7 @@ import { getT } from "@/lib/i18n/server";
 import { mapLabel } from "@/lib/maps";
 import { getTwentyProfile, MAP_MIN, seasonMinMaps, type MixMatch, type TwentyRow } from "@/lib/twenty";
 import { playDayOf, type Versus } from "@/lib/twenty-core";
-import { Radar, RoleChip, Streak, Trend, ratingTone } from "./bits";
+import { DayStreak, Radar, RoleChip, Streak, Trend, ratingTone } from "./bits";
 import { money } from "./money";
 import { PlayerAchievements, seasonLabel } from "./season";
 import { whoOf } from "./tabs";
@@ -197,6 +197,7 @@ export async function PlayerTwenty({ steamId, empty = null, full = false, own = 
     ["MVP", row.mvp],
     [t("Сыграно раундов"), row.rounds],
     [t("Лучшая серия побед"), row.bestStreak],
+    [t("Игровых дней подряд — лучшая серия"), row.bestDayStreak ?? "—"],
   ];
 
   const shown = full ? matches : matches.slice(0, SHORT_ROWS);
@@ -336,6 +337,7 @@ export async function PlayerTwenty({ steamId, empty = null, full = false, own = 
               <div className="flex flex-wrap items-center gap-1.5">
                 <RoleChip role={row.role} t={t} />
                 <Streak n={row.streak} t={t} />
+                <DayStreak n={row.dayStreak} t={t} />
                 <Trend value={row.trend} t={t} />
               </div>
               <div className="num mt-1 text-meta text-fg-3">{t("Карт: {maps} · побед {wins} из {matches}", { maps: row.maps, wins: row.wins, matches: row.matches })}</div>
