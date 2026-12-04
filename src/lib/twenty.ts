@@ -200,6 +200,18 @@ export const getTwentyProfile = unstable_cache(
   { revalidate: 120 },
 );
 
+/** Первые места идущего сезона — для главной. В кэше 2 минуты */
+export const twentySeasonTop = unstable_cache(
+  async () => {
+    const data = await loadTwentyData();
+    const key = currentSeason();
+    const season = buildTwenty(data.games, data.stats, { season: key, fixed: data.fixed });
+    return { key, rows: season.rows.slice(0, 3).map((r) => ({ steam_id: r.steam_id, nickname: data.players[r.steam_id]?.nickname ?? r.name ?? "—", avatar_url: data.players[r.steam_id]?.avatar_url ?? null, rating: r.rating, maps: r.maps, qualified: r.qualified })) };
+  },
+  ["twenty-season-top", "v1"],
+  { revalidate: 120 },
+);
+
 /** Вечера: последние большие лобби, по которым есть сыгранные матчи */
 export function eveningsOf(games: CoreGame[]): TwentyEvening[] {
   const byCode = new Map<string, TwentyEvening>();

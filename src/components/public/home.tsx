@@ -37,6 +37,8 @@ export type HomeData = {
   mapImages?: Record<string, string>;
   /** число раундов верхней сетки по турнирам — для подписи стадии */
   upperRounds?: Record<string, number>;
+  /** вошедшему игроку — его «пульт» вместо заголовка для гостя и блока «Как участвовать» */
+  dashboard?: React.ReactNode;
   /** больше не используется: кнопка команды уточняется на клиенте (TeamCta) */
   loggedIn?: boolean;
 };
@@ -240,7 +242,7 @@ function SectionHead({ title, hint, href, link }: { title: string; hint?: string
   );
 }
 
-export async function HomeView({ featured, approved, isFirst, upcoming, live = [], results = [], mapImages = {}, upperRounds = {} }: HomeData) {
+export async function HomeView({ featured, approved, isFirst, upcoming, live = [], results = [], mapImages = {}, upperRounds = {}, dashboard }: HomeData) {
   const t = await getT();
   const firstMap = (m: HomeMatch) => {
     const map = liveMapOf(m)?.map_name ?? m.maps?.[0]?.map_name;
@@ -248,8 +250,10 @@ export async function HomeView({ featured, approved, isFirst, upcoming, live = [
   };
   return (
     <Container className="flex flex-col gap-5 pb-12 pt-6 sm:pt-8">
+      {dashboard && <HomeMyMatch />}
+      {dashboard}
       {/* главный блок страницы: заголовок в своей карточке, а не надписью на фоне */}
-      <header className="relative overflow-hidden rounded-feature border border-line-subtle bg-surface p-6 sm:p-8">
+      {!dashboard && <header className="relative overflow-hidden rounded-feature border border-line-subtle bg-surface p-6 sm:p-8">
         <span className="absolute inset-x-0 top-0 h-1.5 bg-accent" aria-hidden />
         {/* eslint-disable-next-line @next/next/no-img-element -- знак бренда, SVG как есть */}
         <img src="/brand/f16-symbol-light.svg" alt="" aria-hidden className="pointer-events-none absolute right-6 top-1/2 hidden h-auto w-[34%] -translate-y-1/2 opacity-[0.12] lg:block" />
@@ -266,9 +270,9 @@ export async function HomeView({ featured, approved, isFirst, upcoming, live = [
             </Button>
           </div>
         </div>
-      </header>
+      </header>}
 
-      <HomeMyMatch />
+      {!dashboard && <HomeMyMatch />}
 
       <section className={cn(CARD_SECTION, "flex flex-col gap-3 [&>div:first-child]:mb-1")}>
         <SectionHead title={featured && ["finished", "cancelled"].includes(featured.status) ? t("Последний турнир") : t("Ближайший турнир")} href="/tournaments" link={t("Все турниры")} />
@@ -276,7 +280,7 @@ export async function HomeView({ featured, approved, isFirst, upcoming, live = [
         <NextTournaments list={upcoming} t={t} />
       </section>
 
-      <section className={CARD_SECTION}>
+      {!dashboard && <section className={CARD_SECTION}>
         <SectionHead title={t("Как участвовать")} />
         <ol className="grid gap-3 md:grid-cols-3">
           {HOW.map((s, i) => (
@@ -290,7 +294,7 @@ export async function HomeView({ featured, approved, isFirst, upcoming, live = [
         <div className="mt-3">
           <TeamCta />
         </div>
-      </section>
+      </section>}
 
       <VoiceBlock wide />
 

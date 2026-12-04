@@ -9,6 +9,8 @@ import { HomeView, type HomeMatch } from "@/components/public/home";
 import { JsonLd } from "@/components/json-ld";
 import { CLUB_SITE, ORGANIZER, SITE_DESCRIPTION, SITE_NAME } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site";
+import { getCurrentPlayer } from "@/lib/auth";
+import { HomeDashboard } from "@/components/public/home-dashboard";
 
 // страница одинакова для всех — отдаётся из кэша CDN, обновляется раз в 30 с и сразу после изменений
 export const dynamic = "force-dynamic";
@@ -33,12 +35,13 @@ async function recentResults(limit = 6) {
 }
 
 export default async function HomePage() {
-  const [featured, all, active, results, mapImages] = await Promise.all([
+  const [featured, all, active, results, mapImages, me] = await Promise.all([
     getFeaturedTournament(),
     listPublicTournaments(),
     getUpcomingMatches(50),
     recentResults(),
     getMapImages(),
+    getCurrentPlayer().catch(() => null),
   ]);
   const live = active.filter((m) => m.status === "live").slice(0, 6) as HomeMatch[];
   // сколько раундов в верхней сетке у турниров идущих матчей — для подписи стадии («1/4 финала», «Полуфинал»)
@@ -76,6 +79,7 @@ export default async function HomePage() {
         results={results}
         mapImages={mapImages}
         upperRounds={upperRounds}
+        dashboard={me ? <HomeDashboard player={me} tournament={upcoming[0] ?? featured ?? null} liveMatches={live.length} /> : undefined}
       />
     </>
   );
