@@ -8,7 +8,10 @@
 //     раунда. Начало закупки видно по HTTP-логу CS2 («Starting Freeze period»), конец — «Round_Start»;
 //   - matchzy_tech_pause_time ставится равным остатку команды: MatchZy читает его каждую секунду и сам
 //     показывает игрокам отсчёт по центру экрана;
-//   - остаток вышел — агент снимает паузу (css_forceunpause). Остатка нет — .tech снимается сразу.
+//   - остаток вышел — агент снимает паузу (css_forceunpause). Остатка нет — .tech снимается сразу;
+//   - свою техпаузу команда снимает сама и сразу: повторным .tech или .unpause, согласия соперника не нужно.
+//     MatchZy для снятия ждёт .unpause от обеих команд — соперник мог молчать и сжигать чужой банк.
+//     Кто написал, видно по HTTP-логу CS2 (строки say), паузу снимает агент (css_forceunpause).
 // Тактические перерывы, пауза админа и пауза после восстановления раунда в банк не идут.
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -16,6 +19,10 @@ import path from "node:path";
 export const TECH_BANK_SECONDS = 120;
 /** На каких остатках пишем в чат */
 const MARKS = [60, 30, 10];
+/** Строка чата из лога CS2: L 11/26/2026 - 23:54:00: "ник<3><[U:1:123]><CT>" say ".tech" */
+const SAY = /^L (\d\d)\/(\d\d)\/(\d{4}) - (\d\d):(\d\d):(\d\d): .*<\[U:1:(\d+)\]><[^>]*>" say(?:_team)? "\s*[.!](?:tech|unpause)\s*"$/i;
+/** Команду .tech, которой пауза взята, не считаем просьбой её снять: снятие — не раньше чем через 2 с */
+const TOGGLE_GUARD_MS = 2000;
 
 export const clock = (s) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.max(0, s) % 60).padStart(2, "0")}`;
 
@@ -24,12 +31,13 @@ export const clock = (s) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.ma
  *   stateDir, rc(inst, command), log,
  *   find(matchid, token) → инстанс с этим матчем (token === undefined — не сверять),
  *   teamName(inst, "team1" | "team2") → название команды,
+ *   teamOf(inst, steamId64) → "team1" | "team2" | null — чей игрок,
  *   now() — для проверок
  * }
  */
-export function createTechPause({ stateDir, rc, log, find, teamName = () => null, now = Date.now, bankSeconds = TECH_BANK_SECONDS }) {
+export function createTechPause({ stateDir, rc, log, find, teamName = () => null, teamOf = () => null, now = Date.now, bankSeconds = TECH_BANK_SECONDS }) {
   const file = path.join(stateDir, "techpause.json");
-  /** { [instance]: { key: "matchid:map", left: { team1, team2 }, phase: "freeze" | "live" | null, active: { team, since, said } | null } } */
+  /** { [instance]: { key: "matchid:map", left: { team1, team2 }, phase: "freeze" | "live" | null, active: { team, at, since, said } | null } } */
   let state = {};
   try {
     state = JSON.parse(readFileSync(file, "utf8"));
@@ -91,10 +99,10 @@ export function createTechPause({ stateDir, rc, log, find, teamName = () => null
       return;
     }
     const frozen = st.phase !== "live"; // фаза неизвестна (лога нет) — считаем с момента команды
-    st.active = { team, since: frozen ? now() : null, said: MARKS.filter((m) => m >= left) };
+    st.active = { team, at: now(), since: frozen ? now() : null, said: MARKS.filter((m) => m >= left) };
     save();
     await rc(inst, `matchzy_tech_pause_time ${left}`).catch(() => {});
-    await say(inst, `Техпауза «${nameOf(inst, team)}»: в запасе ${clock(left)} на эту карту${frozen ? ", отсчёт идёт" : " — отсчёт пойдёт с начала следующего раунда"}. Снять раньше: .unpause`);
+    await say(inst, `Техпауза «${nameOf(inst, team)}»: в запасе ${clock(left)} на эту карту${frozen ? ", отсчёт идёт" : " — отсчёт пойдёт с начала следующего раунда"}. Снять раньше: ещё раз .tech`);
     log(`техпауза ${inst.name}: ${team}, в запасе ${clock(left)}${frozen ? "" : " (ждёт конца раунда)"}`);
   }
 
@@ -104,9 +112,25 @@ export function createTechPause({ stateDir, rc, log, find, teamName = () => null
     const st = inst && state[inst.name];
     if (!st || !st.key.startsWith(`${Number(matchid)}:`)) return;
     let phase = null;
-    for (const line of String(body).split("\n")) {
+    let lift = false;
+    for (const raw of String(body).split("\n")) {
+      const line = raw.trim();
       if (line.includes("Starting Freeze period")) phase = "freeze";
       else if (line.includes('World triggered "Round_Start"')) phase = "live";
+      else if (st.active && !lift) {
+        // своя команда пишет .tech или .unpause при своей техпаузе — снимаем сразу
+        const m = SAY.exec(line);
+        if (!m) continue;
+        const at = new Date(+m[3], +m[1] - 1, +m[2], +m[4], +m[5], +m[6]).getTime();
+        const started = Math.floor((st.active.at ?? st.active.since ?? 0) / 1000) * 1000;
+        if (at < started + TOGGLE_GUARD_MS) continue;
+        if (teamOf(inst, String(76561197960265728n + BigInt(m[7]))) === st.active.team) lift = true;
+      }
+    }
+    if (lift) {
+      log(`техпауза ${inst.name}: ${st.active.team} снимает свою паузу`);
+      await rc(inst, "css_forceunpause").catch(() => {});
+      await settle(inst, st, true); // событие game_unpaused придёт следом и уже ничего не спишет
     }
     if (!phase || phase === st.phase) return;
     st.phase = phase;

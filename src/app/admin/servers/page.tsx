@@ -3,6 +3,7 @@ import Link from "next/link";
 import { hostCommand, serverRcon } from "@/app/actions/admin-server";
 import { getAgentBundle } from "@/lib/agent-bundle";
 import type { LobbyGame } from "@/lib/lobby";
+import { LobbyGameControls } from "@/components/admin/lobby-game-controls";
 import { formatShortDateTime } from "@/lib/format";
 import { getServerState, type AgentCommand } from "@/lib/server-control";
 import { db } from "@/lib/supabase";
@@ -170,6 +171,7 @@ export default async function ServersPage() {
                           )}
                         </Link>
                       ) : lobbyOn.has(s.name) ? (
+                        <>
                         <Link href={`/lobby/${lobbyOn.get(s.name)!.lobby?.code ?? ""}`} className="block truncate hover:text-accent">
                           <span className="font-semibold">
                             Лобби {lobbyOn.get(s.name)!.lobby?.code}: {lobbyOn.get(s.name)!.team1.name} <span className="font-normal text-fg-3">против</span>{" "}
@@ -177,6 +179,8 @@ export default async function ServersPage() {
                           </span>
                           {lobbyOn.get(s.name)!.server_state === "loading" && <span className="ml-2 text-[13.5px] font-medium text-warn">загружается…</span>}
                         </Link>
+                        {online && lobbyOn.get(s.name)!.status === "live" && <LobbyGameControls instance={s.name} />}
+                        </>
                       ) : (
                         <span className="text-fg-3">Матча на сервере нет</span>
                       )}

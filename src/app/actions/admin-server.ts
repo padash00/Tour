@@ -240,6 +240,24 @@ export async function restoreRound(_prev: ActionResult, formData: FormData): Pro
 }
 
 /**
+ * Игра лобби на сервере: пауза, продолжение и переигровка текущего раунда.
+ * Переигровка — агент загружает последнюю копию MatchZy (начало идущего раунда): счёт и деньги возвращаются, игра встаёт на паузу.
+ */
+export async function lobbyGameControl(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
+  const admin = await requireAdmin();
+  const instance = String(formData.get("instance"));
+  const kind = String(formData.get("kind"));
+  if (!["pause", "unpause", "restore"].includes(kind)) return { error: "Неизвестное действие" };
+  const { data: g } = await db().from("lobby_games").select("id").eq("server_instance", instance).eq("status", "live").maybeSingle();
+  if (!g) return { error: `На ${instance} сейчас нет идущей игры лобби` };
+  if (kind === "restore") await enqueueCommand(instance, "restore_round", { reason: "админ" }, admin.id);
+  else await enqueueCommand(instance, "rcon", { command: kind === "pause" ? "css_forcepause" : "css_forceunpause" }, admin.id);
+  await audit(admin.id, `lobby_game.${kind}`, undefined, { instance, game_id: g.id });
+  revalidatePath("/admin/servers");
+  return { success: kind === "restore" ? "Раунд возвращается на начало. Игра встанет на паузу — нажмите «Продолжить игру», когда игроки готовы." : kind === "pause" ? "Пауза отправлена — игра остановится с ближайшей закупки." : "Игра продолжается." };
+}
+
+/**
  * Сообщение в чат игры от имени админа (css_asay → «[F16 ADMIN] текст» у всех на сервере).
  * instance = "all" — на все запущенные серверы.
  */

@@ -6,7 +6,8 @@
 - приветствие новичков, перенос отошедших в AFK;
 - «Привязка»: зашёл — бот шлёт в личку ссылку на сайт, по ней подключение привязывается к профилю игрока;
 - «Телепорт»: привязанных игроков бот переносит в закрытую комнату их команды, когда в лобби началась игра,
-  и возвращает обратно, когда она закончилась. Кто привязан и какие комнаты нужны — решает сайт (опрос раз в 5 с);
+  и возвращает обратно, когда она закончилась. Кто привязан и какие комнаты нужны — решает сайт (опрос раз в 5 с).
+  В комнату команды сам не зайдёт никто, включая админов: порог входа 100, а постороннего бот выводит в «Лобби»;
 - состояние для панели status.commrent.kz и число онлайн для сайта.
 
 Работает через ServerQuery, опрос раз в 2 секунды (IP бота в query_ip_allowlist — без флуд-лимитов).
@@ -37,7 +38,10 @@ SITE_API = TOUR + "/api/voice/bot"
 SITE_ENV = "/opt/sites/tour/web.env"   # токен сайта (AGENT_TOKEN) читаем оттуда же, где его держит сайт
 ICON_IDS = "/opt/teamspeak/icons/ids.json"
 ROOM_TOPIC = "f16room:"                # тема канала-комнаты: по ней бот узнаёт свои комнаты после перезапуска
-ROOM_JOIN_POWER = 50                   # сами в комнату команды зайдут только модераторы и админы; игроков переносит бот
+ROOM_JOIN_POWER = 100                  # сам в комнату команды не зайдёт никто, включая админов; игроков переносит бот
+ROOM_JOIN_POWER_OPEN = 50              # запасной порог: если с порогом 100 бот сам не смог перенести игрока в комнату
+PM_ROOM_CLOSED = ("Комната команды закрыта: в неё попадают только игроки этой команды с привязанным профилем, "
+                  "через канал «Телепорт». Перенёс тебя в «Лобби».")
 SYNC, SYNC_TELE, SYNC_FAST = 5, 2, 1   # опрос сайта: обычно раз в 5 с; раз в 2 с — пока кто-то ждёт в «Телепорте»; каждую секунду — в «Привязке»
 LINK_TTL = 9 * 60                      # ссылка привязки живёт 10 минут — новую шлём чуть раньше
 SILENT_TALK_POWER = 100                # «Привязка» и «Телепорт» немые: такой силы голоса нет ни у кого, включая админов
@@ -151,6 +155,10 @@ class Bot:
         self.room_told = {}    # clid -> комната, о переносе в которую уже написали
         self.room_gone = {}    # ключ комнаты -> сколько опросов подряд её нет в ответе сайта
         self.voice_cids = set()
+        self.room_members = {}  # канал комнаты команды -> идентификаторы игроков, которым в ней можно быть
+        self.room_locked = set()  # комнаты, на которых уже выставлен порог входа
+        self.room_open = set()    # комнаты, где порог пришлось опустить до запасного
+        self.guard_err = {}       # clid -> когда не удалось вывести постороннего (чтобы не писать в журнал каждую секунду)
         self.refresh()
         self.ts.cmd("clientmove clid=%s cid=%s" % (self.me, self.cid[LOBBY]))
         try:
@@ -288,15 +296,33 @@ class Bot:
                 except Exception as e:
                     log("room perms", e)
                 have[key] = cid
+                self.room_locked.add(cid)
                 self.cname[cid] = name
                 self.cid[name] = cid
                 log("match room", name)
-            elif self.cname.get(cid) != name:
-                try:
-                    self.ts.cmd("channeledit cid=%s channel_name=%s" % (cid, esc(name)))
-                    self.cname[cid] = name
-                except Exception as e:
-                    log("room rename", e)
+            else:
+                if cid not in self.room_locked:  # комната создана прежней версией бота — поднимаем порог входа
+                    self.room_locked.add(cid)
+                    try:
+                        self.ts.cmd("channeladdperm cid=%s permsid=i_channel_needed_join_power permvalue=%d" % (cid, ROOM_JOIN_POWER))
+                    except Exception as e:
+                        log("room lock", e)
+                if self.cname.get(cid) != name:
+                    try:
+                        self.ts.cmd("channeledit cid=%s channel_name=%s" % (cid, esc(name)))
+                        self.cname[cid] = name
+                    except Exception as e:
+                        log("room rename", e)
+        # кому можно быть в комнате: привязанным игрокам этой команды. Комната, которую сайт уже не называет
+        # (игра кончилась, ждём удаления), остаётся с прежним списком
+        # (а неизвестную после перезапуска бота не охраняем вовсе — иначе вывели бы из неё самих игроков)
+        members = {cid: self.room_members[cid] for cid in have.values() if cid in self.room_members}
+        for key, r in want.items():
+            if key in have:
+                members[have[key]] = set(r.get("uids", []))
+        self.room_members = members
+        self.room_locked &= set(have.values())
+        self.room_open &= set(have.values())
         self.voice_cids = {tele, self.cid.get(BIND)} | set(have.values())
         return {uid: have[key] for key, r in want.items() if key in have for uid in r.get("uids", [])}
 
@@ -356,7 +382,16 @@ class Bot:
                             log("link sent", c["client_nickname"])
                 if c["cid"] == tele and uid in room_of:
                     room = room_of[uid]
-                    self.move(c, room)
+                    try:
+                        self.move(c, room)
+                    except QueryError as e:
+                        if room in self.room_open:
+                            raise
+                        # порог входа 100 помешал самому боту — опускаем до запасного, посторонних всё равно выводит guard_rooms
+                        self.room_open.add(room)
+                        log("room move failed, join power ->", ROOM_JOIN_POWER_OPEN, self.cname.get(room, room), e)
+                        self.ts.cmd("channeladdperm cid=%s permsid=i_channel_needed_join_power permvalue=%d" % (room, ROOM_JOIN_POWER_OPEN))
+                        self.move(c, room)
                     if self.room_told.get(clid) != room:
                         self.room_told[clid] = room
                         self.pm(clid, PM_ROOM % self.cname.get(room, "комната команды"))
@@ -367,6 +402,27 @@ class Bot:
         self.bind_sent = {k: v for k, v in self.bind_sent.items() if k in waiting}
         self.described = {k: v for k, v in self.described.items() if k in online}
         self.room_told = {k: v for k, v in self.room_told.items() if k in online}
+        self.guard_err = {k: v for k, v in self.guard_err.items() if k in online}
+
+    def guard_rooms(self, clients):
+        """В комнате команды — только её игроки по привязке. Любого другого (в том числе админа) выводим в «Лобби»."""
+        lobby = self.cid.get(LOBBY)
+        if not lobby or not self.room_members:
+            return
+        now = time.time()
+        for c in clients:
+            allowed = self.room_members.get(c["cid"])
+            if allowed is None or c["client_unique_identifier"] in allowed or c["client_nickname"] in SKIP_NICKS:
+                continue
+            room = self.cname.get(c["cid"], c["cid"])
+            try:
+                self.move(c, lobby)
+                self.pm(c["clid"], PM_ROOM_CLOSED)
+                log("room guard", c["client_nickname"], "out of", room)
+            except Exception as e:
+                if now - self.guard_err.get(c["clid"], 0) > 60:
+                    self.guard_err[c["clid"]] = now
+                    log("room guard failed", c["client_nickname"], room, e)
 
     # ── комнаты ──
     def make_room(self, client, name, maxclients=0):
@@ -526,6 +582,13 @@ class Bot:
                     raise
                 except Exception as e:
                     log("voice error", e)
+            # посторонних из комнат команд выводим каждый проход (раз в секунду), не дожидаясь опроса сайта
+            try:
+                self.guard_rooms(clients)
+            except ConnectionError:
+                raise
+            except Exception as e:
+                log("guard error", e)
 
             # приветствие — только при первом заходе на сервер
             ids = set(by_clid)

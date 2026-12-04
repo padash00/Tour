@@ -44,6 +44,7 @@ import { createRelay } from "./relay.mjs";
 import { createSkins } from "./skins.mjs";
 import { createSkinSync } from "./skin-sync.mjs";
 import { createTechPause } from "./techpause.mjs";
+import { createDropGuard } from "./dropguard.mjs";
 import { ensureUpnp } from "./upnp.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -106,8 +107,12 @@ const enforce = createEnforce({ stateDir: STATE_DIR, instances: INSTANCES, rc, l
 const relay = createRelay({ port: Number(config.relayPort ?? 27099), dir: STATE_DIR, siteUrl: config.siteUrl, log, onMatchzyEvent: async (ev, token) => {
     await enforce.onMatchzyEvent(ev, token);
     await techPause.onMatchzyEvent(ev, token);
+    await dropGuard.onMatchzyEvent(ev, token);
   },
-  onCs2Log: (matchid, body) => techPause.onCs2Log(matchid, body),
+  onCs2Log: async (matchid, body) => {
+    await techPause.onCs2Log(matchid, body);
+    await dropGuard.onCs2Log(matchid, body);
+  },
 });
 const loader = createMatchLoader({ rc, relay, enforce, log });
 const recovery = createRecovery({
@@ -123,17 +128,26 @@ const recovery = createRecovery({
 const hud = createHud({ serverDir: SERVER_DIR, stateDir: STATE_DIR, siteUrl: config.siteUrl, instances: INSTANCES, rc, log });
 const autostart = createAutostart({ stateDir: STATE_DIR, rc, log, hud });
 // банк техпаузы: 2 минуты на команду на карту (techpause.mjs)
+const findByMatch = (matchid, token) => INSTANCES.find((i) => {
+  const a = recovery.assignments[i.name];
+  return !!a && a.matchid === Number(matchid) && (token === undefined || a.payload?.header_value === token);
+});
+const teamOf = (inst, steamId) => {
+  const cfg = readMatchConfig(STATE_DIR, recovery.assignments[inst.name]?.match_id);
+  return ["team1", "team2"].find((team) => cfg?.[team]?.players && steamId in cfg[team].players) ?? null;
+};
 const techPause = createTechPause({
   stateDir: STATE_DIR,
   rc,
   log,
-  find: (matchid, token) => INSTANCES.find((i) => {
-    const a = recovery.assignments[i.name];
-    return !!a && a.matchid === Number(matchid) && (token === undefined || a.payload?.header_value === token);
-  }),
+  find: findByMatch,
   teamName: (inst, team) => readMatchConfig(STATE_DIR, recovery.assignments[inst.name]?.match_id)?.[team]?.name ?? null,
+  teamOf,
 });
+// автопауза при вылете игрока — только игры лобби (dropguard.mjs)
+const dropGuard = createDropGuard({ stateDir: STATE_DIR, rc, log, find: findByMatch, teamOf, enabled: (inst) => !!recovery.assignments[inst.name]?.payload?.lobby });
 setInterval(() => techPause.tick(INSTANCES).catch((e) => log(`техпауза: ${e?.message ?? e}`)), 1000);
+setInterval(() => dropGuard.tick(INSTANCES).catch((e) => log(`автопауза: ${e?.message ?? e}`)), 1000);
 // запись демо карт ведёт агент: tv_record от MatchZy с полным путём CS2 не принимает (recorder.mjs)
 const recorder = config.demos === false ? null : createRecorder({ rc, log });
 const housekeeping = createHousekeeping({

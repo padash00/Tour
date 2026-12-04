@@ -2,6 +2,7 @@ import "server-only";
 import { audit, notify } from "../audit";
 import { db } from "../supabase";
 import { enqueueCommand } from "./state";
+import { systemMessage } from "../lobby";
 
 /*
  * Вылет игрока во время матча турнира — п. 5.8.1–5.8.3 регламента, решает Платформа по журналу сервера:
@@ -54,6 +55,29 @@ export async function scanDisconnects(matchzyId: number, body: string) {
   rounds.set(matchzyId, st);
 }
 
+/** Причина вылета словами; null — служебное отключение (смена карты, кик после матча), о нём молчим. То же в server/agent/dropguard.mjs */
+export function dropReasonText(code: string): string | null {
+  const c = code.replace(/^NETWORK_DISCONNECT_/, "");
+  if (/^TIMEDOUT|^TIMED_OUT/.test(c)) return "пропала связь или завис компьютер";
+  if (/STEAM/.test(c)) return "сбой входа в Steam";
+  if (/^(OVERFLOW|LOST|RECONNECTION|CONNECTION_FAILURE|CONNECTION_LOST|NETCHAN)/.test(c)) return "обрыв связи";
+  if (c === "DISCONNECT_BY_USER") return "вышел сам";
+  if (c === "EXITING") return "закрыл игру";
+  return null;
+}
+
+/** Игра лобби: причина вылета — в чат комнаты (паузу ставит агент сам, dropguard.mjs) */
+async function onLobbyDisconnect(matchzyId: number, p: { name: string; steam: string; reason: string }) {
+  const why = dropReasonText(p.reason);
+  if (!why) return;
+  const { data: g } = await db().from("lobby_games").select("lobby_id, status, team1, team2").eq("matchzy_id", matchzyId).maybeSingle();
+  if (!g || g.status !== "live") return;
+  // только игроки составов: зрители и админы в чат не идут
+  const roster = [g.team1, g.team2].flatMap((t) => ((t as { players?: { steam_id?: string }[] } | null)?.players ?? []).map((x) => x.steam_id));
+  if (roster.length && !roster.includes(p.steam)) return;
+  await systemMessage(g.lobby_id, `${p.name} отключился от сервера: ${why}`);
+}
+
 async function onDisconnect(matchzyId: number, p: { name: string; steam: string; side: string; reason: string; at: number }, st: RoundState) {
   const { data: match } = await db()
     .from("matches")
@@ -64,7 +88,8 @@ async function onDisconnect(matchzyId: number, p: { name: string; steam: string;
     id: string; status: string; server_instance: string | null;
     team1: { id: string; name: string; captain_id: string } | null; team2: { id: string; name: string; captain_id: string } | null;
   } | null;
-  if (!m || m.status !== "live" || !m.server_instance) return;
+  if (!m) return onLobbyDisconnect(matchzyId, p);
+  if (m.status !== "live" || !m.server_instance) return;
 
   // чей игрок: по составу команд
   const { data: pl } = await db().from("players").select("id").eq("steam_id", p.steam).maybeSingle();

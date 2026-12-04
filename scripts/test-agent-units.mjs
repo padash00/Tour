@@ -17,6 +17,7 @@ const { createRecovery, latestMatchBackup, seriesBackup } = await import("../ser
 import { CommandJournal } from "../server/agent/command-journal.mjs";
 import { createEnforce } from "../server/agent/enforce.mjs";
 import { createTechPause } from "../server/agent/techpause.mjs";
+import { createDropGuard, dropReason } from "../server/agent/dropguard.mjs";
 import { encodePacket, parseGet5, rcon, rconSession, steamIdsFromStatus, takePackets } from "../server/agent/lib.mjs";
 
 let checks = 0;
@@ -237,6 +238,163 @@ try {
     assert.equal(localBundleVersion(f16), "v1");
     assert.equal(rejectedBundleVersion(f16).version, "v2"); // агент не скачает её снова
     assert.equal(await rollbackBundle({ f16Dir: f16, serverDir }), null); // второй откат не нужен
+  });
+  await test("техпауза: свою паузу команда снимает сразу повторным .tech, соперник снять не может", async () => {
+    const stateDir = path.join(dir, "techpause-toggle");
+    mkdirSync(stateDir, { recursive: true });
+    const inst = { name: "CS2-02", port: 2 };
+    const sent = [];
+    let t = new Date(2026, 10, 27, 21, 0, 0).getTime();
+    const tp = createTechPause({
+      stateDir,
+      rc: async (_i, c) => (sent.push(c), ""),
+      log: () => {},
+      now: () => t,
+      find: (m) => (Number(m) === 7 ? inst : null),
+      teamOf: (_i, id) => (id === "76561197960265739" ? "team1" : id === "76561197960265750" ? "team2" : null),
+    });
+    const ev = (event, extra = {}) => tp.onMatchzyEvent({ event, matchid: 7, map_number: 0, ...extra }, undefined);
+    const stamp = () => { const d = new Date(t); const p = (n) => String(n).padStart(2, "0"); return `L ${p(d.getMonth() + 1)}/${p(d.getDate())}/${d.getFullYear()} - ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}:`; };
+    const chat = (n, text, team = false) => tp.onCs2Log("7", `${stamp()} "игрок<3><[U:1:${n}]><CT>" ${team ? "say_team" : "say"} "${text}"\n`);
+    await ev("going_live");
+    await ev("game_paused", { team: "team1", pause_type: "technical" });
+    sent.length = 0;
+    await chat(11, ".tech"); // та самая команда, которой пауза взята, дошла по логу позже события
+    assert.ok(!sent.includes("css_forceunpause"));
+    t += 30_000;
+    await chat(22, ".tech"); // соперник
+    await chat(22, ".unpause");
+    await chat(99, ".tech"); // зритель
+    await chat(11, "tech не работает");
+    assert.ok(!sent.includes("css_forceunpause"));
+    await chat(11, ".tech");
+    assert.ok(sent.includes("css_forceunpause"));
+    assert.equal(tp.state["CS2-02"].active, null);
+    assert.equal(tp.state["CS2-02"].left.team1, 90);
+    await ev("game_unpaused", { team: "none", pause_type: "technical" }); // событие от снятия — второй раз не списывает
+    assert.equal(tp.state["CS2-02"].left.team1, 90);
+    // .unpause своей команды работает так же, в том числе в командном чате; пауза посреди раунда банк не тратит
+    await tp.onCs2Log("7", `${stamp()} World triggered "Round_Start"\n`);
+    await ev("game_paused", { team: "team2", pause_type: "technical" });
+    t += 20_000;
+    sent.length = 0;
+    await chat(22, "!unpause", true);
+    assert.ok(sent.includes("css_forceunpause"));
+    assert.equal(tp.state["CS2-02"].left.team2, 120);
+    // чужую тактическую паузу .tech не снимает
+    await ev("game_paused", { team: "team1", pause_type: "tactical" });
+    t += 10_000;
+    sent.length = 0;
+    await chat(11, ".tech");
+    assert.ok(!sent.includes("css_forceunpause"));
+  });
+  await test("автопауза при вылете: ставится на сбой связи, снимается по возвращении, по .unpause своей команды и по времени", async () => {
+    const stateDir = path.join(dir, "dropguard");
+    mkdirSync(stateDir, { recursive: true });
+    const inst = { name: "CS2-03", port: 3 };
+    const sent = [];
+    let t = new Date(2026, 10, 27, 21, 0, 0).getTime();
+    let lobby = true;
+    const make = () => createDropGuard({
+      stateDir,
+      rc: async (_i, c) => (sent.push(c), ""),
+      log: () => {},
+      now: () => t,
+      find: (m) => (Number(m) === 9 ? inst : null),
+      enabled: () => lobby,
+      teamOf: (_i, id) => (id === "76561197960265739" || id === "76561197960265740" ? "team1" : id === "76561197960265750" ? "team2" : null),
+    });
+    let dg = make();
+    const ev = (event, extra = {}) => dg.onMatchzyEvent({ event, matchid: 9, map_number: 0, ...extra }, undefined);
+    const stamp = () => { const d = new Date(t); const p = (n) => String(n).padStart(2, "0"); return `L ${p(d.getMonth() + 1)}/${p(d.getDate())}/${d.getFullYear()} - ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}:`; };
+    const line = (rest) => dg.onCs2Log("9", `${stamp()} ${rest}\n`);
+    const who = (n, side = "CT") => `"игрок${n}<3><[U:1:${n}]><${side}>"`;
+    const drop = (n, code) => line(`${who(n)} disconnected (reason "NETWORK_DISCONNECT_${code}")`);
+    const said = () => sent.filter((c) => c.startsWith("css_asay")).join(" | ");
+    const paused = () => sent.includes("css_forcepause");
+    const resumed = () => sent.includes("css_forceunpause");
+    assert.equal(dropReason("NETWORK_DISCONNECT_TIMEDOUT").kind, "network");
+    assert.equal(dropReason("NETWORK_DISCONNECT_DISCONNECT_BY_USER").kind, "self");
+    assert.equal(dropReason("NETWORK_DISCONNECT_LOOPSHUTDOWN").kind, null);
+    // турнирный матч — автопаузы нет вовсе
+    lobby = false;
+    await ev("going_live");
+    await drop(11, "TIMEDOUT");
+    assert.ok(!paused());
+    lobby = true;
+    await ev("going_live");
+    // вышел сам, смена карты, зритель — паузы нет
+    await drop(11, "DISCONNECT_BY_USER");
+    assert.match(said(), /вышел сам/);
+    await drop(11, "LOOPSHUTDOWN");
+    await drop(99, "TIMEDOUT");
+    assert.ok(!paused());
+    // выбило посреди раунда: пауза ставится сразу, время идёт с закупки
+    await line(`World triggered "Round_Start"`);
+    sent.length = 0;
+    await drop(11, "TIMEDOUT");
+    assert.ok(paused());
+    assert.match(said(), /игрок11 вылетел: пропала связь.*3:00 с начала следующего раунда/);
+    await ev("game_paused", { team: "none", pause_type: "admin" });
+    t += 40_000;
+    await dg.tick([inst]);
+    await line("Starting Freeze period");
+    t += 30_000;
+    dg = make(); // агент перезапустился — пауза и счёт времени на месте
+    await dg.tick([inst]);
+    assert.ok(!resumed());
+    // второй вылет при стоящей паузе — новой паузы нет
+    sent.length = 0;
+    await drop(12, "STEAM_LOGON");
+    assert.ok(!paused());
+    assert.match(said(), /Пауза уже стоит/);
+    // игрок вернулся — через 5 секунд игра продолжается, списано 35 секунд закупки
+    sent.length = 0;
+    await line(`${who(11, "")} entered the game`);
+    await dg.tick([inst]);
+    assert.ok(!resumed());
+    t += 5_000;
+    await dg.tick([inst]);
+    assert.ok(resumed());
+    assert.match(said(), /игрок11 вернулся.*2:25/);
+    assert.equal(dg.state["CS2-03"].left.team1, 145);
+    await ev("game_unpaused", { team: "none", pause_type: "admin" });
+    assert.equal(dg.state["CS2-03"].left.team1, 145);
+    // своя команда пишет .unpause — играют без него; соперник снять не может
+    sent.length = 0;
+    await drop(11, "TIMEDOUT");
+    await ev("game_paused", { team: "none", pause_type: "admin" });
+    t += 20_000;
+    await line(`${who(50, "TERRORIST")} say ".unpause"`);
+    assert.ok(!resumed());
+    await line(`${who(12)} say_team ".unpause"`);
+    assert.ok(resumed());
+    assert.equal(dg.state["CS2-03"].left.team1, 125);
+    await ev("game_unpaused", { team: "none", pause_type: "admin" });
+    // при чужой паузе (тактической) автопаузу не ставим
+    await ev("game_paused", { team: "team2", pause_type: "tactical" });
+    sent.length = 0;
+    await drop(12, "TIMEDOUT");
+    assert.ok(!paused());
+    await ev("game_unpaused", { team: "team2", pause_type: "tactical" });
+    // время вышло — пауза снимается сама, дальше у команды автопаузы на этой карте нет
+    sent.length = 0;
+    await drop(12, "TIMEDOUT");
+    assert.ok(paused());
+    t += 125_000;
+    await dg.tick([inst]);
+    assert.ok(resumed());
+    assert.match(said(), /Время автопаузы вышло/);
+    await ev("game_unpaused", { team: "none", pause_type: "admin" });
+    sent.length = 0;
+    await drop(11, "TIMEDOUT");
+    assert.ok(!paused());
+    assert.match(said(), /вышло — можно взять \.tech/);
+    // у соперника свой запас; новая карта — запас новый
+    assert.equal(dg.state["CS2-03"].left.team2, 180);
+    await dg.onMatchzyEvent({ event: "map_result", matchid: 9, map_number: 0 }, undefined);
+    await dg.onMatchzyEvent({ event: "going_live", matchid: 9, map_number: 1 }, undefined);
+    assert.equal(dg.state["CS2-03"].left.team1, 180);
   });
   await test("техпауза: банк 2 минуты на команду на карту, остаток переносится, по нулю пауза снимается", async () => {
     const stateDir = path.join(dir, "techpause");
