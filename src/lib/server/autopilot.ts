@@ -28,7 +28,7 @@ export async function pickFreeInstance(preferRole: "active" | "reserve" = "activ
   ]);
   const taken = new Set([...(busy ?? []), ...(lobbyBusy ?? [])].map((b) => b.server_instance));
   // серверы лобби турнирам не отдаём
-  const free = instances.filter((i) => !i.for_lobby && i.running && (i.gamestate ?? "none") === "none" && !taken.has(i.name) && !busyNow.instances.has(i.name));
+  const free = instances.filter((i) => !i.for_lobby && i.running && i.gamestate === "none" && !taken.has(i.name) && !busyNow.instances.has(i.name));
   const pick = free.find((i) => i.role === preferRole) ?? free[0] ?? null;
   // сервер с меньшим номером только что отпустили — ждём его (до 90 с), а не занимаем следующий
   const freeing = instances.filter((i) => !i.for_lobby && i.running && (i.gamestate ?? "none") !== "none" && !taken.has(i.name) && (!pick || i.name < pick.name));

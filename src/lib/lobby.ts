@@ -717,7 +717,9 @@ export async function pickLobbyInstance() {
   const insts = marked.length ? marked : (all ?? []);
   const taken = new Set([...(m1 ?? []), ...(m2 ?? [])].map((r) => r.server_instance));
   const list = insts.filter((i) => !taken.has(i.name));
-  const free = list.find((i) => i.running && (i.gamestate ?? "none") === "none") ?? null;
+  // свободен только сервер, который сам ответил «матча нет». Пустое состояние у запущенного — он не отвечает
+  // на команды (завис или ещё поднимается): 05.12.2026 игру лобби три минуты слали на зависший CS2-01
+  const free = list.find((i) => i.running && i.gamestate === "none") ?? null;
   // сервер с меньшим номером только что отпустили (лобби закрыли — команда «закончить матч» ещё выполняется):
   // ждём его до 90 секунд, а не занимаем следующий — лобби остаются на первых серверах
   const busyRunning = list.filter((i) => i.running && (i.gamestate ?? "none") !== "none" && (!free || i.name < free.name));
