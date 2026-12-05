@@ -15,7 +15,7 @@ import { getT } from "@/lib/i18n/server";
 import Link from "next/link";
 import { Clapperboard, Gift, Pencil } from "lucide-react";
 import { clipsOfPlayer } from "@/lib/allstar";
-import { getCurrentPlayer } from "@/lib/auth";
+import { getCurrentPlayer, isAdmin } from "@/lib/auth";
 import { isPremium } from "@/lib/premium";
 import { MyGame } from "@/components/me/my-game";
 import { MyAnalyses } from "@/components/me/my-analyses";
@@ -55,7 +55,7 @@ export default async function PlayerPage(props: PageProps<"/players/[steamId]">)
   const own = me?.id === player.id ? me : null;
   const tab: Tab = sp.tab === "clips" || sp.tab === "mix" || sp.tab === "lobby" ? sp.tab : sp.tab === "me" && own ? "me" : sp.tab === "analysis" && own ? "analysis" : "overview";
   const openClip = typeof sp.clip === "string" ? sp.clip : null;
-  const clips = await clipsOfPlayer(player.id);
+  const clips = await clipsOfPlayer(player.id, 60, isAdmin(me));
   const [membership, rows, history, rosters, awards, progress] = await Promise.all([
     getActiveMembership(player.id),
     getStatRows({ playerId: player.id }),

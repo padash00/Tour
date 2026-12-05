@@ -98,7 +98,7 @@ export default async function MatchPage(props: PageProps<"/matches/[id]">) {
   ]);
   // ссылку «Разбор карты» видит только тот, кому разбор откроется: админ или участник карты с подпиской
   const analyses = player ? (await Promise.all(allAnalyses.map(async (a) => ((await analysisLockedById(a.id, player)) ? null : a)))).filter((a) => a !== null) : [];
-  const matchClips = await clipsOfGame({ matchId: m.id }).catch(() => []);
+  const matchClips = await clipsOfGame({ matchId: m.id }, isAdmin(player)).catch(() => []);
 
   const roundMaps = ["live", "finished"].includes(m.status)
     ? await getMatchRounds(

@@ -13,7 +13,7 @@ import { getT } from "@/lib/i18n/server";
 import { formatDateTime } from "@/lib/format";
 import { getMapImages } from "@/lib/settings";
 import { RATING3_FROM, featsOf, ratingOf, seasonOf, type Sub3 } from "@/lib/twenty-core";
-import { getCurrentPlayer } from "@/lib/auth";
+import { getCurrentPlayer, isAdmin } from "@/lib/auth";
 import { getTwentyProfile } from "@/lib/twenty";
 import { feedText } from "@/lib/club-feed-text";
 import { MapThumb } from "@/components/lobby/settings";
@@ -192,7 +192,7 @@ export default async function LobbyGamePage(props: PageProps<"/lobbies/games/[id
   ]);
   const demos = demoInfo.demos.filter((d) => game.maps[d.mapNumber - 1]?.status === "finished");
   // хайлайты Allstar: лучшие моменты игроков этой игры
-  const gameClips = await clipsOfGame({ lobbyGameId: game.id }).catch(() => []);
+  const gameClips = await clipsOfGame({ lobbyGameId: game.id }, isAdmin(await getCurrentPlayer())).catch(() => []);
   const allStats = (rows ?? []) as unknown as Stat[];
   const facts = new Map(((factRows ?? []) as unknown as Fact[]).map((f) => [`${f.map_number}:${f.steam_id}`, f]));
   // номера карт в статистике идут с нуля или с единицы — приводим к порядку карт серии

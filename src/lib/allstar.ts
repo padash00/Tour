@@ -223,13 +223,14 @@ type Row = {
 };
 const COLUMNS = "id, title, clip_url, thumb_url, status, length_s, steam_id, player_id, created_at, lobby_game_id, match_id, extra";
 
-async function toViews(rows: Row[]): Promise<ClipView[]> {
+/** seeAll — зритель администратор: ему открыты и хайлайты игроков без подписки */
+async function toViews(rows: Row[], seeAll = false): Promise<ClipView[]> {
   const ids = [...new Set(rows.map((r) => r.player_id).filter((x): x is string => !!x))];
   const { data: players } = ids.length ? await db().from("players").select("id, nickname, avatar_url, premium_until").in("id", ids) : { data: [] };
   const byId = new Map((players ?? []).map((p) => [p.id, p]));
   // хайлайты открыты только у подписчиков: без подписки клип виден замком, адрес видео не отдаётся
   const noSub = new Set(ids.filter((id) => !isPremium(byId.get(id)?.premium_until)));
-  const isLocked = (r: Row) => !!r.player_id && noSub.has(r.player_id);
+  const isLocked = (r: Row) => !seeAll && !!r.player_id && noSub.has(r.player_id);
   return rows
     .filter((r) => isShowable(r.status))
     .map((r) => {
@@ -259,13 +260,13 @@ const rowsOrEmpty = async (q: PromiseLike<{ data: unknown; error: unknown }>) =>
   return error ? [] : ((data ?? []) as Row[]);
 };
 
-export async function clipsOfPlayer(playerId: string, limit = 60) {
-  return toViews(await rowsOrEmpty(db().from("allstar_clips").select(COLUMNS).eq("player_id", playerId).order("created_at", { ascending: false }).limit(limit)));
+export async function clipsOfPlayer(playerId: string, limit = 60, seeAll = false) {
+  return toViews(await rowsOrEmpty(db().from("allstar_clips").select(COLUMNS).eq("player_id", playerId).order("created_at", { ascending: false }).limit(limit)), seeAll);
 }
 
-export async function clipsOfGame(owner: { lobbyGameId?: string; matchId?: string }) {
+export async function clipsOfGame(owner: { lobbyGameId?: string; matchId?: string }, seeAll = false) {
   const q = db().from("allstar_clips").select(COLUMNS).order("created_at", { ascending: true }).limit(60);
-  return toViews(await rowsOrEmpty(owner.lobbyGameId ? q.eq("lobby_game_id", owner.lobbyGameId) : q.eq("match_id", owner.matchId ?? "")));
+  return toViews(await rowsOrEmpty(owner.lobbyGameId ? q.eq("lobby_game_id", owner.lobbyGameId) : q.eq("match_id", owner.matchId ?? "")), seeAll);
 }
 
 /** Свежий готовый клип, о котором игрок ещё не знает, — для плашки в углу */

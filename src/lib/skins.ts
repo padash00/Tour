@@ -66,6 +66,16 @@ export async function enforceSkinSubscription(steamIds?: string[]) {
     if (Date.now() - lastSweep < 10 * 60_000) return;
     lastSweep = Date.now();
   } else if (!steamIds.length) return;
+  // пока идёт игра, базу плагина не трогаем: 05.12.2026 два сервера подряд зависли, когда у игроков на сервере
+  // десятками снимались раскраски. Снимем после игры — общий проход раз в 10 минут это подхватит
+  const [{ count: games }, { count: matches }] = await Promise.all([
+    db().from("lobby_games").select("id", { count: "exact", head: true }).in("status", ["waiting", "live"]),
+    db().from("matches").select("id", { count: "exact", head: true }).in("status", ["ready", "live"]),
+  ]);
+  if ((games ?? 0) + (matches ?? 0) > 0) {
+    if (!steamIds) lastSweep = 0;
+    return;
+  }
   let q = db().from("player_skins").select("steam_id, data").limit(2000);
   if (steamIds) q = q.in("steam_id", steamIds);
   const { data: rows } = await q;
