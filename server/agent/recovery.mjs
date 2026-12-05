@@ -263,10 +263,10 @@ export function createRecovery(ctx) {
     recovering.add(inst.name);
     a.attempts = (a.attempts ?? 0) + 1;
     save();
-    const why = reason === "restart" ? "перезапуск по команде" : reason === "maintenance" ? "после обслуживания" : `попытка ${a.attempts}/${MAX_RECOVERY_ATTEMPTS}`;
+    const why = reason === "restart" ? "перезапуск по команде" : reason === "hang" ? "сервер завис" : reason === "maintenance" ? "после обслуживания" : `попытка ${a.attempts}/${MAX_RECOVERY_ATTEMPTS}`;
     log(`автоподъём ${inst.name}: ${why} (матч ${a.matchid}${a.live ? `, карта ${a.map_number}` : ""})`);
     try {
-      if (reason === "restart") {
+      if (reason === "restart" || reason === "hang") {
         await ctx.runStart(inst.name, true);
         await sleep(3000);
       }

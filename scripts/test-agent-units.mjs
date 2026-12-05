@@ -18,6 +18,7 @@ import { CommandJournal } from "../server/agent/command-journal.mjs";
 import { createEnforce } from "../server/agent/enforce.mjs";
 import { createTechPause } from "../server/agent/techpause.mjs";
 import { createDropGuard, dropReason } from "../server/agent/dropguard.mjs";
+import { createHangGuard } from "../server/agent/hangguard.mjs";
 import { encodePacket, parseGet5, rcon, rconSession, steamIdsFromStatus, takePackets } from "../server/agent/lib.mjs";
 
 let checks = 0;
@@ -582,6 +583,40 @@ try {
     assert.equal(r2.ok, true, r2.result);
     assert.match(r2.result, /карта 3, счёт серии 1:1.*Раунд восстановить не удалось/);
     assert.equal(server.map_number, 2);
+  });
+  await test("Hung server: restarted after 150 s of silence, but not while starting up, busy with a command, or stopped", async () => {
+    let t = 0;
+    const hung = [];
+    const guard = createHangGuard({ onHang: (n) => hung.push(n), now: () => t });
+    const tick = (name, o, ms = 5000) => ((t += ms), guard.observe(name, { running: true, ...o }));
+    // только что запущен и ещё ни разу не ответил — ждём шесть минут, а не две с половиной
+    for (let i = 0; i < 60; i++) tick("A", { answered: false });
+    await Promise.resolve();
+    assert.deepEqual(hung, []);
+    tick("A", { answered: true });
+    // молчит во время команды сайта — время не идёт
+    for (let i = 0; i < 60; i++) tick("A", { answered: false, skip: true });
+    for (let i = 0; i < 29; i++) tick("A", { answered: false });
+    await Promise.resolve();
+    assert.deepEqual(hung, [], "145 s of silence is not enough");
+    tick("A", { answered: true });
+    for (let i = 0; i < 31; i++) tick("A", { answered: false });
+    await Promise.resolve();
+    assert.deepEqual(hung, ["A"]);
+    // после перезапуска счёт — с первого ответа нового процесса, второй раз подряд не стреляет
+    for (let i = 0; i < 60; i++) tick("A", { answered: false });
+    await Promise.resolve();
+    assert.deepEqual(hung, ["A"]);
+    // остановленный сервер забыт
+    tick("B", { answered: true });
+    guard.observe("B", { running: false });
+    for (let i = 0; i < 60; i++) tick("B", { answered: false });
+    await Promise.resolve();
+    assert.deepEqual(hung, ["A"]);
+    // агент запустился рядом с уже зависшим сервером: ответа не было ни разу — перезапуск через шесть минут
+    for (let i = 0; i < 74; i++) tick("C", { answered: false });
+    await Promise.resolve();
+    assert.deepEqual(hung, ["A", "C"]);
   });
 } finally {
   rmSync(dir, { recursive: true, force: true });

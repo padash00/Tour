@@ -45,6 +45,7 @@ import { createSkins } from "./skins.mjs";
 import { createSkinSync } from "./skin-sync.mjs";
 import { createTechPause } from "./techpause.mjs";
 import { createDropGuard } from "./dropguard.mjs";
+import { createHangGuard } from "./hangguard.mjs";
 import { ensureUpnp } from "./upnp.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -245,6 +246,7 @@ async function probeInstance(inst) {
   const procs = await cs2Processes();
   let running = procs ? isRunning(procs, inst) : null;
   if (running === false) {
+    hangGuard.observe(inst.name, { running: false });
     openJoinApplied.delete(inst.name);
     recorder?.forget(inst.name); // процесса нет — запись оборвалась; после подъёма карта пишется новой частью
     // идёт обслуживание хоста (обновление CS2/плагинов, перезапуск) — серверы остановлены нарочно, это не падение:
@@ -264,6 +266,11 @@ async function probeInstance(inst) {
   }
   const get5 = parseGet5(status);
   const maintenance = busyInstances.get(inst.name);
+  hangGuard.observe(inst.name, {
+    running: true,
+    answered: status != null,
+    skip: !!busy || !!maintenance || laneActive.has(inst.name) || recovery.recovering.has(inst.name),
+  });
   // get5_status не ответил, идёт команда сайта или подъём — лишних RCON-запросов не шлём
   const quiet = status == null || laneActive.has(inst.name) || recovery.recovering.has(inst.name) || !!maintenance;
   if (!quiet) await enforce.apply(inst, get5).catch(() => {});
@@ -291,6 +298,24 @@ async function probeInstance(inst) {
     },
   };
 }
+
+// зависший сервер (процесс жив, на команды не отвечает) — перезапуск; с назначенным матчем матч возвращается на место
+const hangGuard = createHangGuard({
+  log,
+  onHang: (name) =>
+    inLane(name, async () => {
+      const inst = INSTANCES.find((i) => i.name === name);
+      if (!inst || busy) return;
+      if (recovery.assignments[name]) return recovery.recoverNow(inst, { reason: "hang" });
+      openJoinApplied.delete(name);
+      autostart.forget(name);
+      recorder?.forget(name);
+      hud.forget(name);
+      await runStartScript(name, true);
+      await sleep(3000);
+      return runStartScript(name, false);
+    }),
+});
 
 async function probeLoop(inst) {
   for (;;) {
