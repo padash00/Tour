@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Inter_Tight, JetBrains_Mono } from "next/font/google";
+import { Inter_Tight, JetBrains_Mono, Manrope } from "next/font/google";
 import { SiteFooter, SiteHeader } from "@/components/site-header";
 import { MobileTabBar, ShellFrame, SiteSidebar } from "@/components/shell/sidebar";
 import { ToastProvider } from "@/components/toast";
@@ -16,7 +16,10 @@ import { getLang } from "@/lib/i18n/server";
 import { makeT } from "@/lib/i18n/core";
 import { cookies } from "next/headers";
 import { THEME_COOKIE, isTheme } from "@/lib/theme";
+import { newUi } from "@/lib/ui-version-server";
+import { VersionBar } from "@/components/next/version-bar";
 import "./globals.css";
+import "./ui-new.css";
 
 // Inter Tight — чёткий гротеск с кириллицей: весь интерфейс
 const interTight = Inter_Tight({
@@ -30,6 +33,14 @@ const jetbrains = JetBrains_Mono({
   variable: "--font-jetbrains",
   subsets: ["latin", "cyrillic"],
   display: "swap",
+});
+
+// новая версия сайта (data-ui="new"); заранее не грузим: в прежнем виде шрифт не нужен
+const manrope = Manrope({
+  variable: "--font-manrope",
+  subsets: ["latin", "cyrillic", "cyrillic-ext"],
+  display: "swap",
+  preload: false,
 });
 
 // заголовок вкладки — на языке страницы; описания для поисковиков остаются русскими
@@ -79,8 +90,9 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   const t = makeT(lang);
   const themeCookie = (await cookies()).get(THEME_COOKIE)?.value;
   const theme = isTheme(themeCookie) ? themeCookie : "light";
+  const isNew = await newUi();
   return (
-    <html lang={lang} data-theme={theme} translate="no" className={`notranslate ${interTight.variable} ${jetbrains.variable} h-full`}>
+    <html lang={lang} data-theme={theme} data-ui={isNew ? "new" : undefined} translate="no" className={`notranslate ${interTight.variable} ${jetbrains.variable} ${manrope.variable} h-full`}>
       <body className="min-h-full flex flex-col">
         {/* Очень старый браузер (iOS < 16.2): стили сайта ему не по силам — сразу говорим, что делать */}
         <script dangerouslySetInnerHTML={{ __html: OLD_BROWSER_NOTICE }} />
@@ -95,8 +107,10 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           >
             {t("Перейти к содержимому")}
           </a>
-          <SiteSidebar />
+          {/* в новой версии разделы — в строке шапки, бокового меню нет */}
+          {!isNew && <SiteSidebar />}
           <ShellFrame>
+            <VersionBar isNew={isNew} />
             <SiteHeader />
             <ProfileNudge />
             <RulesAckModal />

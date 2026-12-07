@@ -6,6 +6,8 @@ import { SECONDARY_NAV } from "./shell/nav";
 import { MobileActivityBar } from "./shell/activity";
 import { SidebarToggle } from "./shell/sidebar";
 import { getT } from "@/lib/i18n/server";
+import { newUi } from "@/lib/ui-version-server";
+import { TopNav } from "./next/top-nav";
 
 /** Логотип-ссылка на главную: утверждённый горизонтальный логотип */
 export async function Logo({ height = 30 }: { height?: number }) {
@@ -22,14 +24,15 @@ export async function Logo({ height = 30 }: { height?: number }) {
  * на телефоне — в нижней панели; там же в строке логотип.
  * Одинакова для всех (страницы кэшируются CDN) — персональная правая часть подгружается на клиенте.
  */
-export function SiteHeader() {
+export async function SiteHeader() {
+  const isNew = await newUi();
   return (
     <HeaderShell>
       <div className="flex h-[var(--header-h)] w-full items-center gap-3 px-4 sm:px-6 lg:px-8">
-        <span className="lg:hidden">
+        <span className={isNew ? undefined : "lg:hidden"}>
           <Logo height={26} />
         </span>
-        <SidebarToggle />
+        {isNew ? <TopNav /> : <SidebarToggle />}
         <HeaderUser />
       </div>
       {/* на телефоне срочное действие — отдельной строкой под шапкой (на десктопе — внутри шапки) */}

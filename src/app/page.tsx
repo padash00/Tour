@@ -11,6 +11,8 @@ import { CLUB_SITE, ORGANIZER, SITE_DESCRIPTION, SITE_NAME } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site";
 import { getCurrentPlayer } from "@/lib/auth";
 import { HomeDashboard } from "@/components/public/home-dashboard";
+import { NextHome } from "@/components/next/home";
+import { newUi } from "@/lib/ui-version-server";
 
 // страница одинакова для всех — отдаётся из кэша CDN, обновляется раз в 30 с и сразу после изменений
 export const dynamic = "force-dynamic";
@@ -43,6 +45,7 @@ export default async function HomePage() {
     getMapImages(),
     getCurrentPlayer().catch(() => null),
   ]);
+  const isNew = await newUi();
   const live = active.filter((m) => m.status === "live").slice(0, 6) as HomeMatch[];
   // сколько раундов в верхней сетке у турниров идущих матчей — для подписи стадии («1/4 финала», «Полуфинал»)
   const liveTournaments = [...new Set(live.map((m) => m.tournament_id))];
@@ -70,6 +73,9 @@ export default async function HomePage() {
         <LiveRefresh watch={`tournament:${featured.id}`} intervalMs={8000} />
       )}
       {live.length > 0 && <LiveRefresh watch="matches" intervalMs={8000} />}
+      {isNew ? (
+        <NextHome live={live} />
+      ) : (
       <HomeView
         featured={featured}
         approved={featured ? (counts[featured.id] ?? 0) : 0}
@@ -81,6 +87,7 @@ export default async function HomePage() {
         upperRounds={upperRounds}
         dashboard={me ? <HomeDashboard player={me} tournament={upcoming[0] ?? featured ?? null} liveMatches={live.length} mapImages={mapImages} /> : undefined}
       />
+      )}
     </>
   );
 }
