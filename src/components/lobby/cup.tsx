@@ -409,7 +409,7 @@ export function CupBracket({ cup, isHost, busy, run, code }: { cup: ViewCup; isH
                       </div>
                       {m.code ? (
                         <Link href={`/lobby/${m.code}`} className={btnClass(m.mine ? "primary" : "quiet", "sm")}>
-                          {m.mine ? t("Мой матч") : t("Открыть")}
+                          {m.mine ? t("Мой матч") : m.state === "playing" ? t("Смотреть") : t("Открыть")}
                         </Link>
                       ) : m.game ? (
                         <Link href={`/lobbies/games/${m.game}?tab=stats`} className={btnClass("quiet", "sm")}>

@@ -28,6 +28,9 @@ import type { LobbySettings } from "./lobby-settings";
 import { tierOf, type TierKey } from "./tiers";
 import type { Player } from "./types";
 import { voiceOnline } from "./voice";
+import { rating2 } from "./twenty-core";
+import { liveFacts, type LiveFacts, type LiveRound, type RoundEvent } from "./lobby-rounds-core";
+export type { LiveRound } from "./lobby-rounds-core";
 import { isPremium, premiumStyle } from "./premium";
 import { twentyBriefs, vetoEdge, type TwentyBrief } from "./twenty";
 import { playerStrength, teamBalance, type Balance, type RoleKey } from "./twenty-core";
@@ -87,10 +90,42 @@ export type ViewGame = {
   note: string | null;
   network: "lan" | "internet";
   finished_at: string | null;
+  /** идущая карта: цифры игроков по ходу матча (обновляются после каждого раунда); null — карта ещё не началась */
+  live_stats: LiveStat[] | null;
+  /** идущая карта по логу сервера: лента раундов, сторона первой команды и кто кого убил; null — лога ещё нет */
+  live_rounds: LiveRound[] | null;
+  live_side1: "CT" | "T" | null;
+  live_duels: [string, string, number][] | null;
+};
+
+/** Строка живой статистики: один игрок на идущей карте */
+export type LiveStat = { steam_id: string; name: string; team: 1 | 2; kills: number; deaths: number; assists: number; adr: number; hs: number; kast: number | null; rating: number } & LiveExtra;
+/** Подробности для вкладки «Статистика»: серии убийств, клатчи, гранаты, бомба — сервер присылает их после каждого раунда */
+export type LiveExtra = {
+  rounds: number;
+  hsKills: number;
+  mvp: number;
+  /** раунды с 2, 3, 4 и 5 убийствами */
+  multi: [number, number, number, number];
+  /** выигранные клатчи 1v1 … 1v5 */
+  clutch: [number, number, number, number, number];
+  utilDamage: number;
+  flashed: number;
+  flashAssists: number;
+  teamFlashed: number;
+  plants: number;
+  defuses: number;
+  /** из лога сервера (появляются с задержкой в несколько секунд): первые убийства и смерти, размены, оружие */
+  firstKills: number;
+  firstDeaths: number;
+  tradeKills: number;
+  weapons: [string, number][];
 };
 
 export type LobbyView = {
   access: "ok" | "password" | "closed_lobby";
+  /** гость в комнате матча большого открытого лобби: смотрит счёт и статистику, войти и писать в чат не может */
+  watch: boolean;
   now: string;
   me: { id: string; slot: Slot | null; isHost: boolean; isAdmin: boolean; inGame: boolean } | null;
   lobby: {
@@ -195,7 +230,7 @@ function viewCup(lobby: Lobby, viewerId: string | null, canOpen: boolean, mapSco
       .map((m) => {
         const mine = team >= 0 && (m.a === team || m.b === team);
         if (mine && m.state === "playing" && m.code) myRoom = m.code;
-        // комнату матча открывают его игроки, организатор и админ
+        // комнату матча открывают его игроки, организатор и админ; в открытом лобби — любой гость (на просмотр)
         const room = m.code ? mapScores.get(m.code) : undefined;
         const maps = room?.maps ?? [];
         // идущий матч: счёт серии — по уже сыгранным картам
@@ -205,6 +240,102 @@ function viewCup(lobby: Lobby, viewerId: string | null, canOpen: boolean, mapSco
       }),
   }));
   return { format: cup.format, state: cup.state, names: cup.names, champion: cup.champion, rounds: view, table: cup.format === "round" ? standings(cup) : null, myRoom, out: teamOut(cup, team), winners };
+}
+
+/** Живая статистика читается при каждом опросе комнаты всеми зрителями — держим её в памяти пару секунд */
+const LIVE_STATS_MS = 3000;
+const liveStatsCache = new Map<string, { at: number; rows: LiveStat[] }>();
+
+export async function liveStats(gameId: string, mapNumber: number): Promise<LiveStat[]> {
+  const key = `${gameId}:${mapNumber}`;
+  const hit = liveStatsCache.get(key);
+  if (hit && Date.now() - hit.at < LIVE_STATS_MS) return hit.rows;
+  const { data } = await db()
+    .from("lobby_player_stats")
+    .select("steam_id, name, team, kills, deaths, assists, damage, headshot_kills, rounds_played, kast, clutch_wins, mvp, raw")
+    .eq("game_id", gameId)
+    .eq("map_number", mapNumber);
+  const rows = (data ?? [])
+    .map((r): LiveStat => {
+      const rounds = r.rounds_played || 0;
+      const raw = (r.raw ?? {}) as Record<string, unknown>;
+      const n = (k: string) => (typeof raw[k] === "number" ? (raw[k] as number) : 0);
+      return {
+        rounds,
+        hsKills: r.headshot_kills,
+        mvp: r.mvp ?? 0,
+        multi: [n("2k"), n("3k"), n("4k"), n("5k")],
+        clutch: [n("1v1"), n("1v2"), n("1v3"), n("1v4"), n("1v5")],
+        utilDamage: n("utility_damage"),
+        flashed: n("enemies_flashed"),
+        flashAssists: n("flash_assists"),
+        teamFlashed: n("friendlies_flashed"),
+        plants: n("bomb_plants"),
+        defuses: n("bomb_defuses"),
+        firstKills: 0,
+        firstDeaths: 0,
+        tradeKills: 0,
+        weapons: [],
+        steam_id: r.steam_id,
+        name: r.name ?? "",
+        team: r.team === 2 ? 2 : 1,
+        kills: r.kills,
+        deaths: r.deaths,
+        assists: r.assists,
+        adr: rounds ? Math.round(r.damage / rounds) : 0,
+        hs: r.kills ? Math.round((100 * r.headshot_kills) / r.kills) : 0,
+        kast: rounds && r.kast > 0 ? Math.round((100 * r.kast) / rounds) : null,
+        rating: rating2({ rounds, kills: r.kills, deaths: r.deaths, assists: r.assists, damage: r.damage, kast: r.kast, clutches: r.clutch_wins }),
+      };
+    })
+    .sort((a, b) => b.rating - a.rating);
+  if (liveStatsCache.size > 200) liveStatsCache.clear();
+  liveStatsCache.set(key, { at: Date.now(), rows });
+  return rows;
+}
+
+/** Лог идущей карты читается целиком (150–250 КБ на игру) — пересчитываем не чаще раза в 10 секунд на игру */
+const LIVE_FACTS_MS = 10_000;
+const liveFactsCache = new Map<string, { at: number; total: number; value: LiveFacts | null }>();
+
+async function liveDetail(gameId: string, players: { steam_id: string; team: number }[], total: number): Promise<LiveFacts | null> {
+  const hit = liveFactsCache.get(gameId);
+  if (hit && (hit.total === total || Date.now() - hit.at < LIVE_FACTS_MS)) return hit.value;
+  const events: RoundEvent[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data } = await db().from("lobby_log_batches").select("events").eq("game_id", gameId).order("id").range(from, from + 999);
+    for (const b of data ?? []) events.push(...(b.events as unknown as RoundEvent[]));
+    if (!data || data.length < 1000) break;
+  }
+  const value = events.length ? liveFacts(events, players, total) : null;
+  if (liveFactsCache.size > 100) liveFactsCache.clear();
+  // лог мог ещё не дойти до этого раунда: тогда не запоминаем «на весь раунд», а пробуем снова через 10 секунд
+  liveFactsCache.set(gameId, { at: Date.now(), total: value && value.rounds.length >= total ? total : -1, value });
+  return value;
+}
+
+/** Цифры идущей карты: статистика MatchZy плюс факты из лога (KAST, первые убийства, размены, оружие) */
+export async function liveBoard(gameId: string, mapNumber: number, total: number): Promise<{ stats: LiveStat[]; detail: LiveFacts | null }> {
+  const stats = await liveStats(gameId, mapNumber);
+  if (!stats.length) return { stats, detail: null };
+  const detail = await liveDetail(gameId, stats.map((r) => ({ steam_id: r.steam_id, team: r.team })), total).catch(() => null);
+  if (!detail) return { stats, detail };
+  return {
+    detail,
+    stats: stats.map((r) => {
+      const f = detail.facts.get(r.steam_id);
+      if (!f) return r;
+      return {
+        ...r,
+        kast: r.kast ?? (f.rounds ? Math.round((100 * f.kast) / f.rounds) : null),
+        firstKills: f.first_kills,
+        firstDeaths: f.first_deaths,
+        tradeKills: f.trade_kills,
+        flashAssists: Math.max(r.flashAssists, f.flash_assists),
+        weapons: Object.entries(f.weapons).sort((a, b) => b[1] - a[1]),
+      };
+    }),
+  };
 }
 
 /** Служебные пометки игры хранятся по-русски; игроку показываем на его языке (динамические — по шаблону) */
@@ -267,8 +398,12 @@ export async function buildLobbyView(code: string, viewer: Player | null, opts: 
   const isHost = !!viewer && lobby.host_id === viewer.id;
   // закрытое и приватное лобби постороннему — только экран входа (пароль или ссылка-приглашение)
   // организатор большого лобби — хост и в комнатах матчей, хотя сам в них может не играть
-  const access: LobbyView["access"] =
-    lobby.status === "closed" && !mine && !opts.admin ? "closed_lobby" : mine || isHost || opts.admin || lobby.visibility === "public" ? "ok" : "password";
+  // комнату матча большого открытого лобби гость открывает на просмотр: счёт и статистика, без адреса сервера и чата
+  const cupOf = lobby.settings.cup_of;
+  const watch = !mine && !isHost && !opts.admin && !!cupOf && (await getLobbyByCode(cupOf.code))?.visibility === "public";
+  const access: LobbyView["access"] = watch
+    ? "ok"
+    : lobby.status === "closed" && !mine && !opts.admin ? "closed_lobby" : mine || isHost || opts.admin || lobby.visibility === "public" ? "ok" : "password";
   // приватное лобби постороннему без ссылки-приглашения не показываем вовсе
   const hidden = access !== "ok" && lobby.visibility === "private";
   const inGame = !!viewer && !!game && [...game.team1.players, ...game.team2.players].some((p) => p.id === viewer.id);
@@ -278,7 +413,7 @@ export async function buildLobbyView(code: string, viewer: Player | null, opts: 
   const mixLoad = hidden ? Promise.resolve({ players: {} as Record<string, TwentyBrief>, fit: null }) : twentyBriefs().catch(() => ({ players: {} as Record<string, TwentyBrief>, fit: null }));
   const [inVoice, { data: msgs }, { data: bans }, { data: past }, mapImages, mixData] = await Promise.all([
     hidden ? new Set<string>() : voiceOnline(members.map((m) => m.player_id)),
-    access === "ok"
+    access === "ok" && !watch
       ? db()
           .from("lobby_messages")
           .select("id, player_id, body, created_at, player:players(nickname, avatar_url)")
@@ -324,8 +459,14 @@ export async function buildLobbyView(code: string, viewer: Player | null, opts: 
     if (Object.values(edge).some((e) => e.team1 || e.team2)) mapEdge = edge;
   }
 
+  const liveIdx = game && access === "ok" && game.status === "live" ? game.maps.findIndex((m) => m.status === "live") : -1;
+  const liveMap = game && liveIdx >= 0 ? game.maps[liveIdx] : null;
+  const board = game && liveMap ? await liveBoard(game.id, liveIdx + 1, liveMap.team1_score + liveMap.team2_score).catch(() => null) : null;
+  const live = board?.stats ?? null;
+
   return {
     access,
+    watch,
     now: new Date().toISOString(),
     me: viewer ? { id: viewer.id, slot: mine?.slot ?? null, isHost, isAdmin: opts.admin, inGame } : null,
     lobby: {
@@ -352,7 +493,7 @@ export async function buildLobbyView(code: string, viewer: Player | null, opts: 
       slot,
       name: cupTeams(lobby.settings.players) > 0 ? ((lobby.bracket as Cup | null)?.names?.[i] ?? `Команда ${i + 1}`) : i === 0 ? lobby.team1_name : lobby.team2_name,
     })),
-    cup: access === "ok" ? viewCup(lobby, viewer?.id ?? null, isHost || opts.admin, await cupMapScores(lobby).catch(() => new Map()), await cupWinners(lobby).catch(() => [])) : null,
+    cup: access === "ok" ? viewCup(lobby, viewer?.id ?? null, isHost || opts.admin || lobby.visibility === "public", await cupMapScores(lobby).catch(() => new Map()), await cupWinners(lobby).catch(() => [])) : null,
     members: hidden
       ? []
       : members.map((m) => {
@@ -412,6 +553,10 @@ export async function buildLobbyView(code: string, viewer: Player | null, opts: 
             note: noteText(game.note, t),
             network: game.settings.network,
             finished_at: game.finished_at,
+            live_stats: live?.length ? live : null,
+            live_rounds: board?.detail?.rounds ?? null,
+            live_side1: board?.detail?.side1 ?? null,
+            live_duels: board?.detail?.duels ?? null,
           }
         : null,
     history: ((past ?? []) as { id: string; team1: GameTeam; team2: GameTeam; team1_score: number; team2_score: number; winner: 1 | 2 | null; maps: GameMap[]; finished_at: string | null }[]).map((g) => ({

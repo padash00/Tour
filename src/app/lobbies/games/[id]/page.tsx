@@ -493,10 +493,10 @@ export default async function LobbyGamePage(props: PageProps<"/lobbies/games/[id
           </div>
           <div className="mt-5 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4 sm:gap-10">
             {headTeam(1)}
-            <div className="num flex items-baseline gap-3 text-[40px] font-bold leading-none text-white [text-shadow:0_2px_12px_rgb(0_0_0/0.7)] sm:text-[56px]">
-              <span className={cn(winner === 1 && "text-accent", winner === 2 && "opacity-60")}>{game.team1_score}</span>
-              <span className="text-[16px] font-semibold uppercase text-white/60">vs</span>
-              <span className={cn(winner === 2 && "text-accent", winner === 1 && "opacity-60")}>{game.team2_score}</span>
+            <div className="num flex items-baseline gap-3 text-[52px] font-extrabold italic leading-none text-white [text-shadow:0_2px_12px_rgb(0_0_0/0.7)] sm:text-[84px]">
+              <span className={cn(winner === 1 && "text-[#7CFF4F]", winner === 2 && "opacity-60")}>{game.team1_score}</span>
+              <span className="text-white/60">:</span>
+              <span className={cn(winner === 2 && "text-[#7CFF4F]", winner === 1 && "opacity-60")}>{game.team2_score}</span>
             </div>
             {headTeam(2)}
           </div>

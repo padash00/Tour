@@ -5,7 +5,7 @@ import { AdminBadge } from "@/components/admin-badge";
 import { Crown, Headphones } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import * as A from "@/app/actions/lobby";
-import type { LobbyView, ViewMember } from "@/lib/lobby-view";
+import type { LiveStat, LobbyView, ViewMember } from "@/lib/lobby-view";
 import { BOT_DIFFICULTY } from "@/lib/lobby-settings";
 import { Avatar, FaceitLevel } from "../ui";
 import { Menu, MenuItem as DsMenuItem, MenuSeparator, cn } from "@/components/ds";
@@ -57,6 +57,8 @@ export function TeamCard({
   const empty = Math.max(0, size - members.length - bots.length);
   const canAddBot = isHost && view.lobby.status === "waiting" && !view.lobby.draft && !view.lobby.settings.pot;
   const captain = view.captains[team === "team1" ? 0 : 1];
+  // идёт карта: под игроком — его цифры в этом матче, а не итоги из «Микса»
+  const live = view.game?.status === "live" ? new Map((view.game.live_stats ?? []).map((r) => [r.steam_id, r])) : null;
 
   return (
     <div className="rounded-surface border border-line-subtle bg-surface">
@@ -107,7 +109,7 @@ export function TeamCard({
             )}
           >
             <PlayerLine m={m} view={view} isHost={isHost} run={run} code={code} big captain={m.id === captain} />
-            <MixStats mix={m.mix} />
+            {live ? <LiveRow stat={live.get(m.steam_id)} /> : <MixStats mix={m.mix} />}
           </div>
         ))}
         {bots.map((b) => (
@@ -169,6 +171,52 @@ function MixStats({ mix }: { mix: ViewMember["mix"] }) {
         <span className="block truncate text-[10.5px] leading-tight text-fg-3">{mix.role ? t(ROLES[mix.role].label) : t("Карта")}</span>
       </span>
     </div>
+  );
+}
+
+/** Цифры игрока на идущей карте: обновляются после каждого раунда. До первого раунда — прочерки */
+function LiveRow({ stat }: { stat: LiveStat | undefined }) {
+  const t = useT();
+  const kd = stat ? (stat.deaths ? stat.kills / stat.deaths : stat.kills) : null;
+  // KD в узкой карточке прячем: он читается из K/D/A, а рейтингу и KAST иначе не хватает места
+  const cells: [string, string, string?][] = [
+    [stat ? `${stat.kills}/${stat.deaths}/${stat.assists}` : "—", "K/D/A"],
+    [stat && stat.kills ? `${stat.hs}%` : "—", "HS"],
+    [kd === null ? "—" : kd.toFixed(2), "KD", "hidden min-[1800px]:block"],
+    [stat ? String(stat.adr) : "—", "ADR"],
+    [stat && stat.kast !== null ? `${stat.kast}%` : "—", "KAST"],
+  ];
+  // заметные моменты матча — значками: эйс, четыре убийства за раунд, выигранный клатч (самый трудный)
+  const hardest = stat ? stat.clutch.reduce((best, n, i) => (n > 0 ? i + 1 : best), 0) : 0;
+  const feats: string[] = stat
+    ? [
+        stat.multi[3] ? (stat.multi[3] > 1 ? `ACE ×${stat.multi[3]}` : "ACE") : "",
+        stat.multi[2] ? (stat.multi[2] > 1 ? `4K ×${stat.multi[2]}` : "4K") : "",
+        hardest ? t("Клатч 1v{n}", { n: hardest }) : "",
+      ].filter(Boolean)
+    : [];
+  const tone = !stat ? "bg-ink/[0.06] text-fg-3" : stat.rating >= 1.1 ? "bg-ok/15 text-ok" : stat.rating < 0.9 ? "bg-danger/15 text-danger" : "bg-ink/[0.06] text-fg";
+  return (
+    <>
+    {feats.length > 0 && (
+      <div className="mx-3 -mt-1 mb-2 flex flex-wrap gap-1.5">
+        {feats.map((f) => (
+          <span key={f} className="rounded-chip bg-gold/[0.16] px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-[0.04em] text-gold animate-[pop_.3s_cubic-bezier(.2,.8,.2,1)]">{f}</span>
+        ))}
+      </div>
+    )}
+    <div key={stat?.kills ?? 0} className={cn("mx-3 mb-3 flex items-center justify-between gap-x-2 overflow-hidden rounded-control bg-bg/70 px-3 py-2 shadow-[inset_0_0_0_1px_var(--color-line)]", stat && stat.kills > 0 && "animate-[row-flash_1.2s_ease-out]")} title={t("Статистика игрока в этом матче")}>
+      {cells.map(([value, label, hide]) => (
+        <span key={label} className={hide}>
+          <span className="num block whitespace-nowrap text-[14px] font-bold leading-tight text-fg">{value}</span>
+          <span className="block whitespace-nowrap text-[10.5px] leading-tight text-fg-3">{label}</span>
+        </span>
+      ))}
+      <span className={cn("num shrink-0 rounded-[6px] px-2 py-1.5 text-[14px] font-bold leading-none", tone)} title={t("Рейтинг в этом матче")}>
+        {stat ? stat.rating.toFixed(2) : "—"}
+      </span>
+    </div>
+    </>
   );
 }
 

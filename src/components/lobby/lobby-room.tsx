@@ -17,6 +17,9 @@ import { CenterColumn, StageBanner } from "./center";
 import { Chat } from "./chat";
 import { Countdown, LobbyClock } from "./countdown";
 import { Gate, JoinGate } from "./join-gate";
+import { LiveStats } from "./game-panel";
+import { RoundStrip, TeamCompare } from "./live";
+import { CopyConnect } from "../copy-connect";
 import { EmptySlot, Panel, PlayerLine, TeamCard } from "./team-card";
 import { BalanceStrip } from "./balance";
 import { CupBoard, CupBracket, CupResult, CupTeams, MyMatchBanner } from "./cup";
@@ -27,6 +30,11 @@ import { useSetNavSection } from "@/components/shell/section";
 import { tr } from "@/lib/i18n/core";
 
 type Slot = ViewMember["slot"];
+
+/** Сторона команды на идущей карте — рядом с её названием на баннере */
+function SideChip({ side }: { side: "CT" | "T" }) {
+  return <span className={cn("shrink-0 rounded-[5px] px-1.5 py-0.5 text-[11px] font-extrabold leading-none text-white [text-shadow:none]", side === "CT" ? "bg-side-ct" : "bg-side-t")}>{side}</span>;
+}
 
 function LobbyProgress({ phase }: { phase: ReturnType<typeof phaseOf> }) {
   const t = useT();
@@ -103,6 +111,7 @@ export function LobbyRoom({
   const [busy, start] = useTransition();
   const [tab, setTab] = useState<"chat" | "settings">(() => (initial.me?.isHost || initial.me?.isAdmin ? "settings" : "chat"));
   const [advanced, setAdvanced] = useState(false);
+  const [matchTab, setMatchTab] = useState<"match" | "stats">("match");
   const [templates, setTemplates] = useState(initialTemplates);
   const settingsQueue = useRef<Promise<void>>(Promise.resolve());
 
@@ -193,6 +202,22 @@ export function LobbyRoom({
   // «Десятка»: до выбора капитанами все игроки стоят в ожидании — считаем и их
   // несколько команд (лобби на 20–40 игроков): составы и сетка вместо двух карточек команд
   const many = view.teams.length > 2;
+  const liveTabs = !many && game?.status === "live";
+  // счёт на баннере: по ходу карты — её раунды и стороны команд, после игры — итог и победитель
+  const lastMap = game?.maps.filter((m) => m.status === "finished").at(-1);
+  const head =
+    !game || many
+      ? null
+      : game.status === "live"
+        ? (() => {
+            const m = game.maps.find((x) => x.status === "live") ?? game.maps[0];
+            return m ? { a: m.team1_score, b: m.team2_score, side1: game.live_side1, won: null as string | null } : null;
+          })()
+        : game.status === "finished" && game.winner
+          ? { a: game.best_of > 1 ? game.team1_score : (lastMap?.team1_score ?? 0), b: game.best_of > 1 ? game.team2_score : (lastMap?.team2_score ?? 0), side1: null, won: game.winner === 1 ? game.team1.name : game.team2.name }
+          : null;
+  // идёт карта: её счёт показан прямо на баннере
+  const liveMap = game?.status === "live" ? (game.maps.find((m) => m.status === "live") ?? game.maps[0] ?? null) : null;
   const needPlayers = playersNeeded(s);
   const playersNow = s.pot || many ? members.filter((m) => m.slot !== "spec").length : team1.length + team2.length + lobby.bots.team1.length + lobby.bots.team2.length;
   const draft = lobby.draft;
@@ -242,7 +267,9 @@ export function LobbyRoom({
           <main className="min-w-0 space-y-5">
             {/* баннер карты: навигация, число игроков, выход */}
             <MapThumb map={headMap} image={view.mapImages[headMap]} className="rounded-surface border border-line-subtle">
-              <div className="relative flex min-h-[148px] flex-col justify-between gap-6 p-3 sm:p-4">
+              {/* счёт лежит на фото карты: затемняем его, чтобы цифры и названия команд читались на светлых картах */}
+              {head && <span className="absolute inset-0 bg-black/40" />}
+              <div className={cn("relative flex flex-col justify-between p-3 sm:p-4", head ? "min-h-[220px] gap-3" : "min-h-[148px] gap-6")}>
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-1.5">
                     <Link href={home.href} className="inline-flex h-10 items-center gap-2 rounded-control bg-bg/70 px-3 text-[14px] font-medium text-fg backdrop-blur-sm transition-colors hover:bg-bg/90">
@@ -258,8 +285,19 @@ export function LobbyRoom({
                   <span className="num absolute left-1/2 top-0 hidden -translate-x-1/2 rounded-b-control bg-bg/80 px-4 py-2 text-[13px] font-medium text-fg-2 backdrop-blur-sm sm:block">
                     {t("Игроков")} <span className="text-fg">{playersNow}/{needPlayers}</span>
                   </span>
+                  {liveMap && game && (game.server_address || game.gotv_address || me?.isAdmin) && (
+                    <div className="flex flex-wrap items-center justify-end gap-1.5">
+                      {game.server_address && <CopyConnect address={game.server_address} size="md" />}
+                      {game.gotv_address && <CopyConnect address={game.gotv_address} size="md" label={t("Скопировать {label}", { label: "GOTV" })} />}
+                      {me?.isAdmin && (
+                        <button type="button" disabled={busy} onClick={() => run(() => A.cancelCurrentGame(code))} className="inline-flex h-10 items-center rounded-control border border-danger/40 bg-[#1a0b10cc] px-3 text-[14px] font-medium text-danger backdrop-blur-sm transition-colors hover:bg-danger/20 disabled:opacity-60">
+                          {t("Остановить матч")}
+                        </button>
+                      )}
+                    </div>
+                  )}
                   {/* закрытое лобби и игрок идущей игры: кнопки выхода нет (сервер выйти тоже не даст) */}
-                  {lobby.status === "closed" || (me?.inGame && game && game.status !== "finished" && game.status !== "cancelled") ? null : isMember ? (
+                  {lobby.status === "closed" || view.watch || liveMap || (me?.inGame && game && game.status !== "finished" && game.status !== "cancelled") ? null : isMember ? (
                     <button
                       type="button"
                       disabled={busy}
@@ -280,15 +318,35 @@ export function LobbyRoom({
                     </Button>
                   )}
                 </div>
+                {head && game && (
+                  <div className="[text-shadow:0_2px_12px_rgb(0_0_0/0.75)]">
+                    {head.won && <div className="mb-1 text-center text-[12px] font-bold uppercase tracking-[0.2em] text-[#7CFF4F]">{t("Победа {name}", { name: head.won })}</div>}
+                    <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 sm:gap-6">
+                      <div className="flex min-w-0 items-center justify-end gap-2">
+                        {head.side1 && <SideChip side={head.side1} />}
+                        <span className="truncate text-[15px] font-semibold text-white sm:text-[22px]">{game.team1.name}</span>
+                      </div>
+                      <div className="num flex items-baseline gap-1.5 text-[52px] font-extrabold italic leading-none tracking-[-0.02em] text-white sm:text-[84px]">
+                        <span key={`a${head.a}`} className={cn("inline-block animate-[score-pop_.6s_ease-out]", head.a > head.b && "text-[#7CFF4F]")}>{head.a}</span>
+                        <span className="text-white/70">:</span>
+                        <span key={`b${head.b}`} className={cn("inline-block animate-[score-pop_.6s_ease-out]", head.b > head.a && "text-[#7CFF4F]")}>{head.b}</span>
+                      </div>
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span className="truncate text-[15px] font-semibold text-white sm:text-[22px]">{game.team2.name}</span>
+                        {head.side1 && <SideChip side={head.side1 === "CT" ? "T" : "CT"} />}
+                      </div>
+                    </div>
+                  </div>
+                )}
                 <div className="flex flex-wrap items-end justify-between gap-3">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       {/* заголовок лежит на фото карты под тёмной подложкой — он всегда белый, иначе в светлой теме его не прочитать */}
-                      <h1 className="num text-[24px] font-bold tracking-[-0.02em] text-white [text-shadow:0_1px_8px_rgb(0_0_0/0.6)] sm:text-[30px]">{t("Лобби #{code}", { code: lobby.code })}</h1>
+                      <h1 className={cn("num font-bold tracking-[-0.02em] text-white [text-shadow:0_1px_8px_rgb(0_0_0/0.6)]", head ? "text-[16px] sm:text-[18px]" : "text-[24px] sm:text-[30px]")}>{t("Лобби #{code}", { code: lobby.code })}</h1>
                       <Status info={lobbyStatus[phase]} size="sm" />
                     </div>
                     <p className="mt-1 truncate text-meta font-medium text-white/85 [text-shadow:0_1px_6px_rgb(0_0_0/0.6)]">
-                      {mapLabel(headMap)} · {lobby.visibility === "public" ? t("открытое") : lobby.visibility === "closed" ? t("по паролю") : t("приватное")}
+                      {mapLabel(headMap)}{liveMap && game && game.best_of > 1 ? ` · ${t("серия")} ${game.team1_score}:${game.team2_score}` : ""} · {lobby.visibility === "public" ? t("открытое") : lobby.visibility === "closed" ? t("по паролю") : t("приватное")}
                     </p>
                   </div>
                   <span className="num rounded-control bg-bg/70 px-3 py-1.5 text-meta text-fg-2 backdrop-blur-sm sm:hidden">
@@ -298,7 +356,30 @@ export function LobbyRoom({
               </div>
             </MapThumb>
 
-            {showProgress && (
+            {/* идёт карта: сразу под баннером со счётом — вкладки «Матч» (составы с цифрами игроков) и «Статистика» (таблица по командам) */}
+            {liveTabs && (
+              <div role="tablist" aria-label={t("Матч")} className="flex justify-center gap-2 border-b border-line-subtle">
+                {(
+                  [
+                    ["match", t("Матч")],
+                    ["stats", t("Статистика")],
+                  ] as const
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    role="tab"
+                    aria-selected={matchTab === key}
+                    onClick={() => setMatchTab(key)}
+                    className={cn("-mb-px h-11 border-b-2 px-5 text-[15px] font-semibold transition-colors", matchTab === key ? "border-accent text-accent" : "border-transparent text-fg-3 hover:text-fg")}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {showProgress && !liveMap && (
               <div className="rounded-surface border border-line-subtle bg-shell px-4 py-3">
                 <LobbyProgress phase={phase} />
               </div>
@@ -346,10 +427,16 @@ export function LobbyRoom({
               </>
             )}
 
-            {view.balance && !many && <BalanceStrip balance={view.balance} team1={lobby.team1_name} team2={lobby.team2_name} />}
+            {liveTabs && game?.live_rounds && game.live_rounds.length > 0 && <RoundStrip rounds={game.live_rounds} team1={game.team1.name} team2={game.team2.name} />}
+            {liveTabs && matchTab === "match" && game?.live_stats && <TeamCompare rows={game.live_stats} />}
+
+            {view.balance && !many && !liveMap && <BalanceStrip balance={view.balance} team1={lobby.team1_name} team2={lobby.team2_name} />}
+
+
+            {liveTabs && matchTab === "stats" && game && <LiveStats rows={game.live_stats ?? []} team1={game.team1.name} team2={game.team2.name} duels={game.live_duels} avatars={new Map(members.map((m) => [m.steam_id, m.avatar_url]))} />}
 
             {/* составы по бокам, в центре — главное действие и сводка, как в комнате матча */}
-            <div className={cn("grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(220px,260px)_minmax(0,1fr)]", many && "hidden")}>
+            <div className={cn("grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(220px,260px)_minmax(0,1fr)]", (many || (liveTabs && matchTab === "stats")) && "hidden")}>
               <TeamCard
                 team="team1"
                 name={lobby.team1_name}
@@ -364,6 +451,15 @@ export function LobbyRoom({
                 onEmpty={() => clickEmpty("team1")}
               />
               <div className="order-first lg:order-none lg:pt-1">
+                {/* идёт карта: её фото и номер раунда — между составами */}
+                {liveMap && (
+                  <MapThumb map={liveMap.map} image={view.mapImages[liveMap.map]} className="mb-3 hidden h-[150px] rounded-surface border border-line-subtle lg:block">
+                    <span className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 px-3 py-2.5 text-[13px] font-semibold text-white [text-shadow:0_1px_6px_rgb(0_0_0/0.7)]">
+                      <span className="truncate">{mapLabel(liveMap.map)}</span>
+                      <span className="num shrink-0">{t("Раунд {n}", { n: liveMap.team1_score + liveMap.team2_score + 1 })}</span>
+                    </span>
+                  </MapThumb>
+                )}
                 <CenterColumn view={view} isHost={isHost} busy={busy} run={run} code={code} onInvite={lobby.invite_token ? copyInvite : null} />
               </div>
               <TeamCard
@@ -407,7 +503,7 @@ export function LobbyRoom({
               </section>
             ) : null}
 
-            {!board && <div className={cn("grid gap-4", !many && spectatorsPanel && "lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]")}>
+            {!board && !(liveMap && !waiting.length && !spectatorsPanel) && <div className={cn("grid gap-4", !many && spectatorsPanel && "lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]")}>
               {!board && <Panel
                 title={t("В ожидании")}
                 count={waiting.length}

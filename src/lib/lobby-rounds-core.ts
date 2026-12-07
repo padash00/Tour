@@ -284,5 +284,62 @@ export function roundFacts(events: RoundEvent[], maps: { total: number; players:
   });
 }
 
+/** Раунд идущей карты для ленты раундов: кто взял, за какую сторону и чем закончился */
+export type LiveRound = { winner: 1 | 2 | null; side: Side | null; how: "elim" | "bomb" | "defuse" | "time" };
+export type LiveFacts = { facts: Map<string, RoundFact>; rounds: LiveRound[]; duels: [string, string, number][]; side1: Side | null };
+
+/**
+ * Факты идущей карты — по последнему отрезку лога (с последнего Match_Start). total — раундов по счёту MatchZy:
+ * если отрезок с ним не сходится (лог отстал или это ещё прошлая карта), лучше ничего, чем чужие цифры.
+ */
+export function liveFacts(events: RoundEvent[], players: { steam_id: string; team: number }[], total: number): LiveFacts | null {
+  const all = segments(events);
+  const last = all[all.length - 1];
+  if (!last || !players.length || Math.abs(last.length - total) > Math.max(2, Math.round(total * 0.15))) return null;
+  const teamOf = new Map(players.map((p) => [p.steam_id, p.team]));
+  const teamSize = Math.max(1, Math.min(5, Math.max(...[1, 2].map((team) => players.filter((p) => p.team === team).length))));
+  const duels = new Map<string, number>();
+  const rounds: LiveRound[] = [];
+  let side1: Side | null = null;
+  for (const round of last) {
+    let s1: Side | null = null;
+    const deaths: Record<Side, number> = { CT: 0, T: 0 };
+    let planted = false;
+    let defused = false;
+    const see = (a: { steamId: string | null; side: Side | null }) => {
+      const team = a.steamId ? teamOf.get(a.steamId) : undefined;
+      if (team && a.side && !s1) s1 = team === 1 ? a.side : a.side === "CT" ? "T" : "CT";
+    };
+    for (const e of round.events) {
+      if (e.type === "kill") {
+        see(e.killer);
+        see(e.victim);
+        if (e.victim.side) deaths[e.victim.side]++;
+        if (enemy(e) && e.killer.steamId && e.victim.steamId) {
+          const key = `${e.killer.steamId}>${e.victim.steamId}`;
+          duels.set(key, (duels.get(key) ?? 0) + 1);
+        }
+      } else if (e.type === "suicide") {
+        see(e.victim);
+        if (e.victim.side) deaths[e.victim.side]++;
+      } else if (e.type === "plant") {
+        see(e.actor);
+        planted = true;
+      } else if (e.type === "defuse") {
+        see(e.actor);
+        defused = true;
+      }
+    }
+    side1 = s1 ?? side1;
+    const w = round.winner;
+    const winner = !w || !side1 ? null : w === side1 ? 1 : 2;
+    const how: LiveRound["how"] = defused && w === "CT" ? "defuse" : w === "T" ? (planted && deaths.CT < teamSize ? "bomb" : "elim") : deaths.T < teamSize ? "time" : "elim";
+    rounds.push({ winner, side: w, how });
+  }
+  // после 12-го раунда команды меняются сторонами: следующий раунд первая команда играет уже за другую
+  if (side1 && rounds.length === 12) side1 = side1 === "CT" ? "T" : "CT";
+  return { facts: factsOfMap(last, players), rounds, duels: [...duels].map(([k, n]) => [...k.split(">"), n] as [string, string, number]), side1 };
+}
+
 /** Снайперские винтовки — для роли «снайпер» */
 export const SNIPER_WEAPONS = ["awp", "ssg08", "scar20", "g3sg1"];
