@@ -105,7 +105,7 @@ export default async function PlayerPage(props: PageProps<"/players/[steamId]">)
         { label: t("Хайлайты"), value: clips.length, href: href("clips") },
       ]}
       tabs={
-        <nav className="flex gap-1.5 overflow-x-auto p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label={t("Разделы профиля")}>
+        <nav className="ds-pills flex gap-1.5 overflow-x-auto p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label={t("Разделы профиля")}>
           {tabList.map(([key, label, count]) => (
             <Link
               key={key}

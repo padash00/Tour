@@ -8,6 +8,8 @@ import { MarkAllReadButton } from "@/components/notifications/actions";
 import { NotificationFeed } from "@/components/public/notification-feed";
 import { Container, EmptyState, Meta, PageTitle, cn } from "@/components/ds";
 import { getT } from "@/lib/i18n/server";
+import { newUi } from "@/lib/ui-version-server";
+import { redirect } from "next/navigation";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getT();
@@ -19,6 +21,8 @@ const PAGE = 30;
 export default async function NotificationsPage(props: PageProps<"/notifications">) {
   const t = await getT();
   const player = await requirePlayer("/notifications");
+  // в новой версии отдельной страницы нет: ссылки из Telegram и меню открывают панель колокольчика
+  if (await newUi()) redirect("/?notifications=1");
   const sp = await props.searchParams;
   const page = Math.max(1, Number(sp.page) || 1);
   const { count: unread } = await db().from("notifications").select("id", { count: "exact", head: true }).eq("player_id", player.id).is("read_at", null);

@@ -4,7 +4,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/supabase";
 import { getGame } from "@/lib/lobby";
-import { getMatchDemos } from "@/lib/demos";
+import { demoFileName, getMatchDemos } from "@/lib/demos";
+import { DemoPanel } from "@/components/next/demos";
 import { clipsOfGame } from "@/lib/allstar";
 import { ClipGrid } from "@/components/clips/clips";
 import { mapLabel } from "@/lib/maps";
@@ -22,6 +23,8 @@ import { NavSection } from "@/components/shell/nav-section";
 import { Avatar, Button, Container, Panel, cn } from "@/components/ds";
 import { PlusBadge } from "@/components/plus-badge";
 import { isPremium } from "@/lib/premium";
+import { MatchHero, MatchMvp, MatchSquads, type HeroTeam, type Squad } from "@/components/next/match-page";
+import { newUi } from "@/lib/ui-version-server";
 
 export const dynamic = "force-dynamic";
 
@@ -457,51 +460,133 @@ export default async function LobbyGamePage(props: PageProps<"/lobbies/games/[id
     </Link>
   );
 
+  const isNew = await newUi();
+  const links = (
+    <>
+      {cup?.code && (
+        <Button href={`/twenty?lobby=${cup.code}`} variant="ghost" size="sm">{t("Рейтинг игроков этого лобби")}</Button>
+      )}
+      {/* матч большого лобби играется в своей комнате, и после игры она закрыта: возвращаем к сетке большого лобби.
+          У обычного лобби ссылка есть, пока оно открыто */}
+      {cup?.code ? (
+        <Button href={`/lobby/${cup.code}`} variant="secondary" size="sm">{t("К сетке · лобби #{code}", { code: cup.code })}</Button>
+      ) : (
+        lobby?.code && lobby.status !== "closed" && (
+          <Button href={`/lobby/${lobby.code}`} variant="secondary" size="sm">{t("В лобби #{code}", { code: lobby.code })}</Button>
+        )
+      )}
+    </>
+  );
+  const heroTeam = (team: 1 | 2): HeroTeam => {
+    const avg = teamAvg(team);
+    return { name: (team === 1 ? game.team1 : game.team2).name, score: team === 1 ? game.team1_score : game.team2_score, won: winner === team, facts: lines.length ? [avg.elo != null && `ELO ${avg.elo}`, `${t("Рейтинг")} ${f2(avg.rating)}`, `ADR ${f1(avg.adr)}`].filter(Boolean).join(" · ") : "" };
+  };
+  const squadOf = (team: 1 | 2): Squad => {
+    const squad = team === 1 ? game.team1 : game.team2;
+    const byId = new Map(lines.map((l) => [l.steam_id, l]));
+    const shown = onlyMap ? game.maps[onlyMap - 1] : null;
+    return {
+      name: squad.name,
+      won: shown ? (team === 1 ? shown.team1_score > shown.team2_score : shown.team2_score > shown.team1_score) : winner === team,
+      score: shown ? (team === 1 ? shown.team1_score : shown.team2_score) : team === 1 ? game.team1_score : game.team2_score,
+      bots: squad.bots.length > 0 ? t("+ {n} бот(а)", { n: squad.bots.length }) : null,
+      rows: [...squad.players]
+        .sort((a, b) => (byId.get(b.steam_id)?.rating ?? 0) - (byId.get(a.steam_id)?.rating ?? 0))
+        .map((p) => {
+          const l = byId.get(p.steam_id);
+          return {
+            steam_id: p.steam_id,
+            nick: p.nickname,
+            avatar: person.get(p.steam_id)?.avatar_url ?? null,
+            elo: person.get(p.steam_id)?.faceit_elo ?? null,
+            marks: [mvp?.steam_id === p.steam_id && "MVP", adm(p.steam_id) && t("Админ"), plus(p.steam_id) && "Plus"].filter((x): x is string => !!x),
+            rating: l?.rating ?? null,
+            cells: l
+              ? [
+                  `${l.kills}/${l.deaths}/${l.assists}`,
+                  f2(per(l.kills, Math.max(1, l.deaths))),
+                  f1(per(l.damage, l.rounds)),
+                  `${Math.round(per(100 * l.hs, l.kills))}%`,
+                  l.kast ? `${Math.round(per(100 * l.kast, l.rounds))}%` : "—",
+                  ...(hasSwing ? [l.swingRounds ? `${l.swingSum >= 0 ? "+" : ""}${f1(per(100 * l.swingSum, l.swingRounds))}%` : "—"] : []),
+                  String(l.mvp),
+                ]
+              : null,
+          };
+        }),
+    };
+  };
+
   return (
     <Container width="match" className="space-y-4 pb-12 pt-5">
       {/* игра на банк и матч большого лобби — это «Микс», а не раздел «Лобби» */}
       <NavSection href={game.settings.pot || cup ? "/twenty" : null} />
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line-subtle">
-        <h1 className="pb-3 text-title font-semibold text-fg">{t("Комната матча")}</h1>
-        <nav className="flex gap-8" aria-label={t("Разделы комнаты матча")}>
-          {tabLink("overview", t("Обзор"))}
-          {tabLink("stats", t("Статистика"))}
-        </nav>
-        <div className="flex flex-wrap gap-2 pb-3">
-          {cup?.code && (
-            <Button href={`/twenty?lobby=${cup.code}`} variant="ghost" size="sm">{t("Рейтинг игроков этого лобби")}</Button>
-          )}
-          {/* матч большого лобби играется в своей комнате, и после игры она закрыта: возвращаем к сетке большого лобби.
-              У обычного лобби ссылка есть, пока оно открыто */}
-          {cup?.code ? (
-            <Button href={`/lobby/${cup.code}`} variant="secondary" size="sm">{t("К сетке · лобби #{code}", { code: cup.code })}</Button>
-          ) : (
-            lobby?.code && lobby.status !== "closed" && (
-              <Button href={`/lobby/${lobby.code}`} variant="secondary" size="sm">{t("В лобби #{code}", { code: lobby.code })}</Button>
-            )
-          )}
-        </div>
-      </div>
-
-      {/* шапка: команды и счёт на фоне карты */}
-      <MapThumb map={headMap} image={images[headMap]} className="rounded-surface border border-line-subtle">
-        {/* тёмная подложка: шапка лежит на фото карты, белый текст должен читаться и в светлой теме */}
-        <div className="relative bg-black/55 px-4 py-6 sm:px-8 sm:py-8">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] font-medium text-white/85">
-            <span>{t(MODES[game.settings.mode].label)} · BO{game.best_of} · {t("Неофициальный матч")}</span>
-            <span>{game.finished_at ? formatDateTime(game.finished_at, t.lang) : game.status === "cancelled" ? t("Матч отменён.") : t("Матч ещё идёт.")}</span>
-          </div>
-          <div className="mt-5 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4 sm:gap-10">
-            {headTeam(1)}
-            <div className="num flex items-baseline gap-3 text-[52px] font-extrabold italic leading-none text-white [text-shadow:0_2px_12px_rgb(0_0_0/0.7)] sm:text-[84px]">
-              <span className={cn(winner === 1 && "text-[#7CFF4F]", winner === 2 && "opacity-60")}>{game.team1_score}</span>
-              <span className="text-white/60">:</span>
-              <span className={cn(winner === 2 && "text-[#7CFF4F]", winner === 1 && "opacity-60")}>{game.team2_score}</span>
+      {isNew ? (
+        <>
+          <div className="nx-m-top">
+            <h1 className="sr-only">{`${game.team1.name} ${game.team1_score}:${game.team2_score} ${game.team2.name}`}</h1>
+            <nav className="ds-tabs" aria-label={t("Разделы комнаты матча")}>
+              <div className="flex">
+                {(["overview", "stats"] as const).map((key) => (
+                  <Link key={key} href={href({ tab: key === "stats" ? "stats" : null })} scroll={false} aria-current={tab === key ? "page" : undefined} className="inline-flex items-center">
+                    {key === "stats" ? t("Статистика") : t("Обзор")}
+                  </Link>
+                ))}
+              </div>
+            </nav>
+            <div className="flex flex-wrap gap-2">
+              {tab === "overview" && demos.length > 0 && (
+                <Button href="#demo" variant="secondary" size="sm">
+                  {t("Скачать демо")}
+                </Button>
+              )}
+              {links}
             </div>
-            {headTeam(2)}
           </div>
-        </div>
-      </MapThumb>
+          <MatchHero
+            teams={[heroTeam(1), heroTeam(2)]}
+            note={[`BO${game.best_of}`, game.finished_at ? formatDateTime(game.finished_at, t.lang) : game.status === "cancelled" ? t("Матч отменён.") : t("Матч ещё идёт.")].join(" · ")}
+            maps={[
+              { key: "all", label: t("Весь матч"), score: null, image: null, href: href({ map: null }), active: !onlyMap },
+              ...game.maps.flatMap((m, i) => (m.status === "pending" ? [] : [{ key: String(i), label: mapLabel(m.map), score: `${m.team1_score}:${m.team2_score}`, image: images[m.map] ?? null, href: href({ map: i + 1 }), active: onlyMap === i + 1 }])),
+            ]}
+            t={t}
+          />
+        </>
+      ) : (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line-subtle">
+            <h1 className="pb-3 text-title font-semibold text-fg">{t("Комната матча")}</h1>
+            <nav className="flex gap-8" aria-label={t("Разделы комнаты матча")}>
+              {tabLink("overview", t("Обзор"))}
+              {tabLink("stats", t("Статистика"))}
+            </nav>
+            <div className="flex flex-wrap gap-2 pb-3">
+              {links}
+            </div>
+          </div>
+
+          {/* шапка: команды и счёт на фоне карты */}
+          <MapThumb map={headMap} image={images[headMap]} className="rounded-surface border border-line-subtle">
+            {/* тёмная подложка: шапка лежит на фото карты, белый текст должен читаться и в светлой теме */}
+            <div className="relative bg-black/55 px-4 py-6 sm:px-8 sm:py-8">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] font-medium text-white/85">
+                <span>{t(MODES[game.settings.mode].label)} · BO{game.best_of} · {t("Неофициальный матч")}</span>
+                <span>{game.finished_at ? formatDateTime(game.finished_at, t.lang) : game.status === "cancelled" ? t("Матч отменён.") : t("Матч ещё идёт.")}</span>
+              </div>
+              <div className="mt-5 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4 sm:gap-10">
+                {headTeam(1)}
+                <div className="num flex items-baseline gap-3 text-[52px] font-extrabold italic leading-none text-white [text-shadow:0_2px_12px_rgb(0_0_0/0.7)] sm:text-[84px]">
+                  <span className={cn(winner === 1 && "text-[#7CFF4F]", winner === 2 && "opacity-60")}>{game.team1_score}</span>
+                  <span className="text-white/60">:</span>
+                  <span className={cn(winner === 2 && "text-[#7CFF4F]", winner === 1 && "opacity-60")}>{game.team2_score}</span>
+                </div>
+                {headTeam(2)}
+              </div>
+            </div>
+          </MapThumb>
+        </>
+      )}
 
       {mine && (
         <section aria-label={t("Твой итог")} className={cn("flex flex-wrap items-center gap-x-6 gap-y-3 rounded-surface border bg-surface px-4 py-3.5 sm:px-5", winner === mine.team ? "border-ok/45" : "border-line-subtle")}>
@@ -547,71 +632,114 @@ export default async function LobbyGamePage(props: PageProps<"/lobbies/games/[id
       )}
 
       {/* карты серии: нажатие — цифры только за эту карту */}
-      <div className="flex flex-wrap items-center gap-2">
-        <Button href={href({ map: null })} scroll={false} variant={onlyMap ? "secondary" : "primary"} size="sm">{t("Весь матч")}</Button>
-        {/* карта, до которой серия не дошла (2:0 в BO3), в сыгранном матче не показывается: статистики по ней нет */}
-        {game.maps.map((map, i) =>
-          map.status === "pending" && game.status !== "live" && game.status !== "waiting" && game.status !== "veto" ? null : (
-            <Button key={i} href={href({ map: i + 1 })} scroll={false} variant={onlyMap === i + 1 ? "primary" : "secondary"} size="sm">
-              {mapLabel(map.map)}{map.status !== "pending" ? ` ${map.team1_score}:${map.team2_score}` : ""}
-            </Button>
-          ),
-        )}
-      </div>
+      {!isNew && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button href={href({ map: null })} scroll={false} variant={onlyMap ? "secondary" : "primary"} size="sm">{t("Весь матч")}</Button>
+          {/* карта, до которой серия не дошла (2:0 в BO3), в сыгранном матче не показывается: статистики по ней нет */}
+          {game.maps.map((map, i) =>
+            map.status === "pending" && game.status !== "live" && game.status !== "waiting" && game.status !== "veto" ? null : (
+              <Button key={i} href={href({ map: i + 1 })} scroll={false} variant={onlyMap === i + 1 ? "primary" : "secondary"} size="sm">
+                {mapLabel(map.map)}{map.status !== "pending" ? ` ${map.team1_score}:${map.team2_score}` : ""}
+              </Button>
+            ),
+          )}
+        </div>
+      )}
 
       {tab === "overview" ? (
         <div className="space-y-4">
           {/* составы рядом, на всю ширину: цифры каждого игрока в одну строку */}
-          <div className="grid items-start gap-4 xl:grid-cols-2">
-            {overviewTeam(1)}
-            {overviewTeam(2)}
-          </div>
+          {isNew ? (
+            <>
+              {mvp && (
+                <MatchMvp
+                  title={onlyMap ? t("Лучший игрок карты") : t("Лучший игрок матча")}
+                  card={{ steam_id: mvp.steam_id, nickname: nameOf(mvp), avatar_url: person.get(mvp.steam_id)?.avatar_url?.replace(/_medium\.jpg$/, "_full.jpg") ?? null, rating: mvp.rating, maps: mvp.kills, adr: per(mvp.damage, mvp.rounds), role: (mvp.team === 1 ? game.team1 : game.team2).name }}
+                  labels={{ adr: "ADR", maps: t("убийств") }}
+                  cells={[
+                    [`${mvp.kills}/${mvp.deaths}/${mvp.assists}`, t("У/С/А")],
+                    [`${Math.round(per(100 * mvp.hs, mvp.kills))}%`, t("ХШ")],
+                    [mvp.kast ? `${Math.round(per(100 * mvp.kast, mvp.rounds))}%` : "—", "KAST"],
+                    [String(mvp.clutches), t("Клатчи")],
+                  ]}
+                  leaders={leaders.map((x) => ({ label: x.label, value: x.value, nick: nameOf(x.who), avatar: person.get(x.who.steam_id)?.avatar_url ?? null, steam_id: x.who.steam_id }))}
+                />
+              )}
+              <MatchSquads
+                squads={[squadOf(1), squadOf(2)]}
+                columns={[{ label: t("У/С/А"), hint: t("Убийства, смерти, помощь") }, { label: t("У/С"), hint: t("Убийств на смерть") }, { label: "ADR", hint: t("Средний урон за раунд") }, { label: t("ХШ"), hint: t("Убийства в голову") }, { label: "KAST", hint: t("Доля раундов с убийством, помощью, выживанием или разменом") }, ...(hasSwing ? [{ label: "Swing", hint: t("Средний вклад в шанс победы раунда, п.п. за раунд") }] : []), { label: "MVP" }]}
+                t={t}
+              />
+            </>
+          ) : (
+            <div className="grid items-start gap-4 xl:grid-cols-2">
+              {overviewTeam(1)}
+              {overviewTeam(2)}
+            </div>
+          )}
           {/* сервер, карты серии и демо — одной полосой под составами */}
-          <div className="grid items-stretch gap-3 lg:grid-cols-[220px_minmax(0,1fr)_minmax(0,1fr)]">
-            <div className="rounded-surface border border-line-subtle bg-surface px-4 py-3">
-              <div className="text-[11px] font-semibold uppercase tracking-[0.1em] text-fg-3">{t("Сервер")}</div>
-              <div className="mt-1 text-[14px] font-medium text-fg">F16 Arena · {t("сервер клуба")}</div>
-              <Link href={href({ tab: "stats" })} className="mt-2 inline-block text-[13px] font-semibold text-accent hover:underline">{t("Статистика матча")} →</Link>
+          {isNew ? (
+            <DemoPanel
+              online={demoInfo.online}
+              items={demos.map((d) => {
+                const map = game.maps[d.mapNumber - 1].map;
+                return {
+                  key: d.file,
+                  label: `${mapLabel(map)}${d.parts > 1 ? `, ${t("ч. {n}", { n: d.part })}` : ""}`,
+                  image: images[map] ?? null,
+                  size: t("{n} МБ", { n: Math.max(1, Math.round(d.size / 1e6)) }),
+                  href: `/lobbies/games/${game.id}/demo?f=${encodeURIComponent(d.file)}`,
+                  file: demoFileName(game.matchzy_id!, d.mapNumber, map, d.part, d.parts),
+                };
+              })}
+            />
+          ) : (
+            <div className="grid items-stretch gap-3 lg:grid-cols-[220px_minmax(0,1fr)_minmax(0,1fr)]">
+              <div className="rounded-surface border border-line-subtle bg-surface px-4 py-3">
+                <div className="text-[11px] font-semibold uppercase tracking-[0.1em] text-fg-3">{t("Сервер")}</div>
+                <div className="mt-1 text-[14px] font-medium text-fg">F16 Arena · {t("сервер клуба")}</div>
+                <Link href={href({ tab: "stats" })} className="mt-2 inline-block text-[13px] font-semibold text-accent hover:underline">{t("Статистика матча")} →</Link>
+              </div>
+              <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${Math.max(1, game.maps.filter((m) => m.status !== "pending").length)}, minmax(0, 1fr))` }}>
+                {game.maps.map((map, i) =>
+                  map.status === "pending" ? null : (
+                    <Link key={i} href={href({ map: onlyMap === i + 1 ? null : i + 1 })} scroll={false}>
+                      <MapThumb map={map.map} image={images[map.map]} className={cn("h-full min-h-[72px] rounded-surface border transition-colors", onlyMap === i + 1 ? "border-accent" : "border-line-subtle hover:border-line-strong")}>
+                        <span className="absolute bottom-2 left-3 text-[14px] font-semibold">{mapLabel(map.map)}</span>
+                        <span className="num absolute right-3 top-2 text-[18px] font-semibold">{map.team1_score}:{map.team2_score}</span>
+                      </MapThumb>
+                    </Link>
+                  ),
+                )}
+              </div>
+              <div className="rounded-surface border border-line-subtle bg-surface px-4 py-3">
+                <div className="text-[11px] font-semibold uppercase tracking-[0.1em] text-accent">{t("Смотреть демо")}</div>
+                {demos.length > 0 ? (
+                  <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
+                    {demos.map((d) => {
+                      const label = `${mapLabel(game.maps[d.mapNumber - 1].map)}${d.parts > 1 ? ` · ${t("ч. {n}", { n: d.part })}` : ""}`;
+                      return demoInfo.online ? (
+                        <a key={d.file} href={`/lobbies/games/${game.id}/demo?f=${encodeURIComponent(d.file)}`} rel="nofollow" className="font-medium text-fg hover:text-accent">
+                          {label} · {t("{n} МБ", { n: Math.max(1, Math.round(d.size / 1e6)) })}
+                        </a>
+                      ) : (
+                        <span key={d.file} className="text-fg-4">{label} — {t("сервер выключен")}</span>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="mt-1 text-[13px] text-fg-3">{t("Демо появятся после карты.")}</div>
+                )}
+                <p className="mt-1.5 text-[11px] leading-snug text-fg-3">
+                  {t("Демо хранятся 7 дней после игры.")}{" "}
+                  {t("Открыть в CS2: положите файл в папку game\\csgo и введите в консоли playdemo имя_файла.")}
+                </p>
+              </div>
             </div>
-            <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${Math.max(1, game.maps.filter((m) => m.status !== "pending").length)}, minmax(0, 1fr))` }}>
-              {game.maps.map((map, i) =>
-                map.status === "pending" ? null : (
-                  <Link key={i} href={href({ map: onlyMap === i + 1 ? null : i + 1 })} scroll={false}>
-                    <MapThumb map={map.map} image={images[map.map]} className={cn("h-full min-h-[72px] rounded-surface border transition-colors", onlyMap === i + 1 ? "border-accent" : "border-line-subtle hover:border-line-strong")}>
-                      <span className="absolute bottom-2 left-3 text-[14px] font-semibold">{mapLabel(map.map)}</span>
-                      <span className="num absolute right-3 top-2 text-[18px] font-semibold">{map.team1_score}:{map.team2_score}</span>
-                    </MapThumb>
-                  </Link>
-                ),
-              )}
-            </div>
-            <div className="rounded-surface border border-line-subtle bg-surface px-4 py-3">
-              <div className="text-[11px] font-semibold uppercase tracking-[0.1em] text-accent">{t("Смотреть демо")}</div>
-              {demos.length > 0 ? (
-                <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
-                  {demos.map((d) => {
-                    const label = `${mapLabel(game.maps[d.mapNumber - 1].map)}${d.parts > 1 ? ` · ${t("ч. {n}", { n: d.part })}` : ""}`;
-                    return demoInfo.online ? (
-                      <a key={d.file} href={`/lobbies/games/${game.id}/demo?f=${encodeURIComponent(d.file)}`} rel="nofollow" className="font-medium text-fg hover:text-accent">
-                        {label} · {t("{n} МБ", { n: Math.max(1, Math.round(d.size / 1e6)) })}
-                      </a>
-                    ) : (
-                      <span key={d.file} className="text-fg-4">{label} — {t("сервер выключен")}</span>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className="mt-1 text-[13px] text-fg-3">{t("Демо появятся после карты.")}</div>
-              )}
-              <p className="mt-1.5 text-[11px] leading-snug text-fg-3">
-                {t("Демо хранятся 7 дней после игры.")}{" "}
-                {t("Открыть в CS2: положите файл в папку game\\csgo и введите в консоли playdemo имя_файла.")}
-              </p>
-            </div>
-          </div>
+          )}
           {gameClips.length > 0 && (
             <div>
-              <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-accent">{t("Хайлайты матча")}</div>
+              {isNew ? <h2 className="ds-h2 mb-3 mt-8">{t("Хайлайты матча")}</h2> : <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-accent">{t("Хайлайты матча")}</div>}
               <ClipGrid clips={gameClips} where="matchResults" showPlayer openId={one("clip") || null} className="lg:grid-cols-5" />
             </div>
           )}

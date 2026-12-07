@@ -1,3 +1,5 @@
+import { PageHead } from "@/components/next/page-head";
+import { HomeBanner } from "@/components/next/banner";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getCurrentPlayer, isAdmin } from "@/lib/auth";
@@ -21,6 +23,12 @@ import { AchievementsTab, HallOfFame, seasonDaysLeft, seasonLabel } from "@/comp
 import { MapsTab, RatingHelp, RatingTable, SORTS, StyleTab, whoOf, type SortKey } from "@/components/twenty/tabs";
 import { RATING3_AVERAGE, RATING3_FROM } from "@/lib/twenty-core";
 import { WeaponsTab } from "@/components/twenty/weapons";
+import { MixBoard } from "@/components/next/mix-board";
+import { MixGames } from "@/components/next/mix-games";
+import { MixAwards, MixMaps, MixRecords, MixStyle, MixTable, MixWeapons } from "@/components/next/mix-tabs";
+import { MixNominations } from "@/components/next/mix-nominations";
+import { money } from "@/components/twenty/money";
+import { newUi } from "@/lib/ui-version-server";
 
 export const dynamic = "force-dynamic";
 
@@ -64,7 +72,9 @@ export default async function TwentyPage(props: PageProps<"/twenty">) {
   const need = season ? seasonMinMaps(season) : 0;
   const needNext = season === nowSeason && seasonMinMaps(nextSeason(nowSeason)) !== need ? seasonMinMaps(nextSeason(nowSeason)) : null;
 
+  const isNew = await newUi();
   const player = await getCurrentPlayer();
+  const me = player?.steam_id ?? null;
   // «Проверка» — только админам и тем, кому админ открыл доступ; остальным вкладки нет вовсе
   const canCheck = await canViewChecks(player);
   const tab: Tab = askedTab === "check" && !canCheck ? "rating" : askedTab;
@@ -88,47 +98,67 @@ export default async function TwentyPage(props: PageProps<"/twenty">) {
     return s ? `/twenty?${s}` : "/twenty";
   };
 
+  const controls = (
+    <>
+      {code && (
+        <Button href="/twenty" variant="secondary">
+          {t("Общий рейтинг")}
+        </Button>
+      )}
+      {!code && (
+        <SelectNav
+          label={t("Сезон")}
+          value={allTime ? "all" : season!}
+          options={[
+            // сезон, который идёт, есть в списке всегда — даже если в нём ещё не играли
+            ...[...new Set([nowSeason, ...twenty.seasons.map((x) => x.key)])].map((key) => ({ value: key, label: key === nowSeason ? t("Сезон: {name}", { name: seasonLabel(key, t) }) : seasonLabel(key, t), href: key === nowSeason ? "/twenty" : `/twenty?season=${key}` })),
+            { value: "all", label: t("За всё время"), href: "/twenty?season=all" },
+          ]}
+        />
+      )}
+      {(!mine || mine.released) && !code && <CreatePotButton loggedIn={!!player} />}
+      {/* кто уже сидит в лобби, новую игру собрать не может — показываем, куда вернуться, а не пустое место */}
+      {mine && !mine.released && !code && (
+        <div className="flex flex-col items-end gap-1">
+          <Button href={`/lobby/${mine.code}`}>{t("Моё лобби #{code}", { code: mine.code })}</Button>
+          <span className="text-micro text-fg-3">{t("Новую игру можно собрать после выхода из лобби")}</span>
+        </div>
+      )}
+    </>
+  );
+
   return (
-    <Container className="space-y-10 pb-16 pt-8 sm:pt-10">
-      <header className="flex flex-wrap items-end justify-between gap-5">
-        <div>
-          <PageTitle>{code ? t("Рейтинг лобби #{code}", { code }) : t("Микс")}</PageTitle>
-          <p className="mt-1 max-w-read text-meta text-fg-3">
-            {code
-              ? t("Все игроки этого вечера по сыгранным картам. Рейтинг 1.00 — средний игрок.")
-              : t("Игры на банк: «Десятка» и большие лобби на 20, 30 и 40 игроков. Капитаны разбирают игроков, команды играют между собой. Здесь такие игры создаются, и здесь общий рейтинг — кто король.")}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {code && (
-            <Button href="/twenty" variant="secondary">
-              {t("Общий рейтинг")}
-            </Button>
-          )}
-          {!code && (
-            <SelectNav
-              label={t("Сезон")}
-              value={allTime ? "all" : season!}
-              options={[
-                // сезон, который идёт, есть в списке всегда — даже если в нём ещё не играли
-                ...[...new Set([nowSeason, ...twenty.seasons.map((x) => x.key)])].map((key) => ({ value: key, label: key === nowSeason ? t("Сезон: {name}", { name: seasonLabel(key, t) }) : seasonLabel(key, t), href: key === nowSeason ? "/twenty" : `/twenty?season=${key}` })),
-                { value: "all", label: t("За всё время"), href: "/twenty?season=all" },
-              ]}
-            />
-          )}
-          {(!mine || mine.released) && !code && <CreatePotButton loggedIn={!!player} />}
-          {/* кто уже сидит в лобби, новую игру собрать не может — показываем, куда вернуться, а не пустое место */}
-          {mine && !mine.released && !code && (
-            <div className="flex flex-col items-end gap-1">
-              <Button href={`/lobby/${mine.code}`}>{t("Моё лобби #{code}", { code: mine.code })}</Button>
-              <span className="text-micro text-fg-3">{t("Новую игру можно собрать после выхода из лобби")}</span>
-            </div>
-          )}
-        </div>
-      </header>
+    <Container className={isNew ? "space-y-7 pb-16 pt-6" : "space-y-10 pb-16 pt-8 sm:pt-10"}>
+      {isNew ? (
+        <PageHead
+          title={code ? t("Вечер #{code}", { code }) : t("Микс")}
+          map="de_ancient"
+          stats={[
+            { value: matches, label: t.plural(matches, "матч", "матча", "матчей") },
+            { value: rows.length, label: t.plural(rows.length, "игрок", "игрока", "игроков") },
+            ...(season ? [{ value: money(SEASON_PRIZES.reduce((x, y) => x + y, 0), t), label: t("призовой фонд") }] : []),
+          ]}
+        >
+          {controls}
+        </PageHead>
+      ) : (
+        <header className="flex flex-wrap items-end justify-between gap-5">
+          <div>
+            <PageTitle>{code ? t("Рейтинг лобби #{code}", { code }) : t("Микс")}</PageTitle>
+            <p className="mt-1 max-w-read text-meta text-fg-3">
+              {code
+                ? t("Все игроки этого вечера по сыгранным картам. Рейтинг 1.00 — средний игрок.")
+                : t("Игры на банк: «Десятка» и большие лобби на 20, 30 и 40 игроков. Капитаны разбирают игроков, команды играют между собой. Здесь такие игры создаются, и здесь общий рейтинг — кто король.")}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {controls}
+          </div>
+        </header>
+      )}
 
       {/* идущая игра — первым экраном на любой вкладке: её не должны пропустить */}
-      {!code && <LiveGames games={open} images={images} t={t} mineCode={mine?.code ?? null} />}
+      {!code && (isNew ? open.map((l) => <HomeBanner key={l.code} lobby={l} season={nowSeason} image={images[l.game?.map ?? l.settings.maps[0]] ?? null} quiet={mine?.code === l.code} t={t} />) : <LiveGames games={open} images={images} t={t} mineCode={mine?.code ?? null} />)}
 
       {(king || twenty.seasons.length > 0) && (
         <ContextNav
@@ -146,7 +176,32 @@ export default async function TwentyPage(props: PageProps<"/twenty">) {
         />
       )}
 
-      {king && tab === "rating" && (
+      {isNew && king && tab === "rating" && (
+        <>
+          <MixBoard
+            key={`${code ?? season ?? "all"}`}
+            season={{
+              title: code ? t("Лобби #{code}", { code }) : season ? seasonLabel(season, t) : t("За всё время"),
+              matches: code ? matches : undefined,
+              text: code ? t("Играли: {n}", { n: rows.length }) : season ? t("Призы получают те, кто сыграл за месяц от {n} карт.", { n: need }) : t("В таблице — сыгравшие от {n} карт. Матчей учтено: {m}", { n: TWENTY_MIN_MAPS, m: matches }),
+              daysLeft: season === nowSeason ? seasonDaysLeft(nowSeason) : null,
+              prizes: season ? SEASON_PRIZES.map((sum) => money(sum, t)) : null,
+              emptyText: season ? t("Место свободно — никто не набрал {n} карт", { n: need }) : t("Место свободно"),
+            }}
+            need={need}
+            startTable={!!str(sp.sort)}
+            players={rows.map((r) => {
+              const p = who(r.steam_id, r.name);
+              return { steam_id: r.steam_id, nickname: p.nickname, avatar_url: p.avatar_url, rating: r.rating, maps: r.maps, matches: r.matches, wins: r.wins, kd: r.kd, adr: r.adr, hsPct: r.hsPct, clutches: r.clutches, role: r.role, radar: r.radar, qualified: r.qualified };
+            })}
+            table={<MixTable rows={rows} who={who} me={me} sort={sort} sortHref={(key) => href("rating", { sort: key })} season={!!season} need={need} t={t} />}
+          />
+          <MixNominations items={twenty.nominations} who={who} t={t} />
+          <RatingHelp rows={rows} who={who} t={t} average={RATING3_AVERAGE} official={!!season && season >= RATING3_FROM} />
+        </>
+      )}
+
+      {!isNew && king && tab === "rating" && (
         <>
           {/* тройка лидеров — один раз: место, приз, игрок и его цифры */}
           <Podium
@@ -183,23 +238,23 @@ export default async function TwentyPage(props: PageProps<"/twenty">) {
 
       {check && <CheckTab {...check} href={(params = {}) => `/twenty?${new URLSearchParams({ tab: "check", ...params })}`} />}
 
-      {tab === "games" && <GamesTab games={twenty.games} total={matches} who={who} t={t} evening={!!code} />}
+      {tab === "games" && (isNew ? <MixGames games={twenty.games} total={matches} who={who} images={images} evening={!!code} t={t} /> : <GamesTab games={twenty.games} total={matches} who={who} t={t} evening={!!code} />)}
 
-      {king && tab === "maps" && <MapsTab boards={twenty.boards} rows={rows} who={who} t={t} images={images} selected={map} href={(params) => href("maps", params)} meSteamId={player?.steam_id ?? null} />}
+      {king && tab === "maps" && (isNew ? <MixMaps boards={twenty.boards} rows={rows} who={who} images={images} selected={map} href={(params) => href("maps", params)} me={me} t={t} /> : <MapsTab boards={twenty.boards} rows={rows} who={who} t={t} images={images} selected={map} href={(params) => href("maps", params)} meSteamId={player?.steam_id ?? null} />)}
 
-      {king && tab === "style" && <StyleTab rows={rows} who={who} t={t} a={a ?? player?.steam_id ?? null} b={b} href={(params) => href("style", params)} />}
+      {king && tab === "style" && (isNew ? <MixStyle rows={rows} who={who} a={a ?? me} b={b} href={(params) => href("style", params)} t={t} /> : <StyleTab rows={rows} who={who} t={t} a={a ?? player?.steam_id ?? null} b={b} href={(params) => href("style", params)} />)}
 
-      {king && tab === "weapons" && <WeaponsTab rows={rows} who={who} t={t} meSteamId={player?.steam_id ?? null} />}
+      {king && tab === "weapons" && (isNew ? <MixWeapons rows={rows} who={who} me={me} t={t} /> : <WeaponsTab rows={rows} who={who} t={t} meSteamId={player?.steam_id ?? null} />)}
 
       {tab === "records" && twenty.records.length > 0 && (
         <>
-          <RecordsTab records={twenty.records} duos={twenty.duos} who={who} t={t} />
+          {isNew ? <MixRecords records={twenty.records} duos={twenty.duos} who={who} t={t} /> : <RecordsTab records={twenty.records} duos={twenty.duos} who={who} t={t} />}
           <HallOfFame seasons={twenty.seasons} who={who} t={t} admin={isAdmin(player)} />
           {(code || season) && <p className="text-meta text-fg-3">{t("Рекорды и связки считаются по всем играм, а не по одному сезону или вечеру.")}</p>}
         </>
       )}
 
-      {tab === "awards" && twenty.records.length > 0 && <AchievementsTab board={twenty.achievementBoard()} who={who} t={t} players={Object.keys(twenty.players).length} />}
+      {tab === "awards" && twenty.records.length > 0 && (isNew ? <MixAwards board={twenty.achievementBoard()} who={who} players={Object.keys(twenty.players).length} t={t} /> : <AchievementsTab board={twenty.achievementBoard()} who={who} t={t} players={Object.keys(twenty.players).length} />)}
 
       {!king && tab !== "check" && (tab === "rating" || tab === "maps" || tab === "style" || tab === "weapons" || twenty.records.length === 0) && (
         <>
@@ -210,7 +265,7 @@ export default async function TwentyPage(props: PageProps<"/twenty">) {
         </>
       )}
 
-      {!code && tab === "games" && evenings.length > 0 && (
+      {!code && tab === "games" && evenings.length > 0 && (!isNew || matches > twenty.games.length) && (
         <Section title={t("Игровые вечера")} description={t("Рейтинг каждого вечера отдельно")}>
           <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
             {evenings.map((e) => (

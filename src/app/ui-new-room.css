@@ -1,0 +1,893 @@
+/* Комната лобби в новой версии */
+.nx-room {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  width: 100%;
+  max-width: var(--nx-w);
+  margin-inline: auto;
+  padding: 24px 16px 56px;
+}
+@media (min-width: 640px) {
+  .nx-room {
+    padding-inline: 24px;
+  }
+}
+@media (min-width: 1024px) {
+  .nx-room {
+    padding-inline: 32px;
+  }
+}
+
+.nx-room-score {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 6px clamp(14px, 2.4 * var(--u), 40px);
+}
+.nx-room-score strong {
+  overflow: hidden;
+  font-size: clamp(17px, 1.9 * var(--u), 30px);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nx-room-score strong:first-child {
+  text-align: right;
+}
+.nx-room-score b {
+  font-size: clamp(54px, 6.4 * var(--u), 100px);
+  font-weight: 800;
+  line-height: 0.95;
+  letter-spacing: -0.04em;
+}
+.nx-behind {
+  color: #8f939d;
+}
+.nx-room-score p {
+  grid-column: 1 / -1;
+  text-align: center;
+}
+/* этапы: сплошная полоса со скосами */
+.nx-steps {
+  display: flex;
+  margin: 0 -26px;
+  border-top: 1px solid #3a3e47;
+  background: #0f1013;
+}
+.nx-steps li {
+  flex: 1;
+  min-width: 0;
+  padding: 12px 10px;
+  overflow: hidden;
+  color: #9a9ea8;
+  font-weight: 700;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nx-steps .nx-past {
+  color: #fff;
+}
+.nx-steps .nx-now {
+  background: var(--nx-orange);
+  color: #16171a;
+  clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
+}
+
+.nx-turn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 18px 22px;
+  overflow: hidden;
+  border-radius: 14px;
+  background: linear-gradient(112deg, var(--team) 0 26px, #fff 26px 32px, transparent 32px), var(--nx-dark);
+  color: #fff;
+}
+.nx-turn > div {
+  min-width: 0;
+  padding-left: 34px;
+}
+.nx-turn p {
+  color: #c9ccd3;
+}
+.nx-turn > b {
+  font-size: 56px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.05em;
+}
+/* ── две команды: дорожки ── */
+.nx-lane {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+  gap: 14px;
+}
+.nx-lane > header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 18px 44px 18px 18px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: linear-gradient(98deg, transparent 0 calc(100% - 40px), #fff calc(100% - 40px) calc(100% - 34px), var(--team) calc(100% - 34px)), var(--nx-dark);
+  color: #fff;
+}
+.nx-lane h2 {
+  overflow-wrap: anywhere;
+}
+.nx-lane h2 button {
+  margin-left: 4px;
+  padding: 6px;
+  color: #b9bcc4;
+  cursor: pointer;
+}
+.nx-lane > header input {
+  width: 100%;
+  height: 40px;
+  padding: 0 10px;
+  border: 1px solid #ffffff59;
+  border-radius: 8px;
+  background: #0f1013;
+  color: #fff;
+}
+.nx-lane > header b {
+  margin-top: auto;
+  font-size: 44px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.05em;
+}
+.nx-lane > header p {
+  color: #c9ccd3;
+  font-size: 14px;
+}
+.nx-lane-cards {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  gap: 12px;
+}
+.nx-seat {
+  display: grid;
+  grid-template-rows: 1fr auto;
+}
+
+
+/* ── полоса действий над афишей ── */
+.nx-room-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.nx-room-tools > a:first-child {
+  margin-right: auto;
+}
+.nx-room-tools > :is(a, button):not(.ds-primary) {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 22px;
+  background: var(--color-pill);
+  font-family: var(--font-names);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  clip-path: polygon(11px 0, 100% 0, calc(100% - 11px) 100%, 0 100%);
+}
+.nx-room-tools > :is(a, button):not(.ds-primary):hover {
+  background: var(--nx-tab, #16171a);
+  color: var(--nx-tab-text, #fff);
+}
+.nx-room-tools > .nx-leave:not(.ds-primary) {
+  color: var(--color-danger);
+}
+.nx-room-tools .ds-primary ~ .ds-primary {
+  border-color: var(--color-line-strong);
+  background: var(--color-surface);
+  box-shadow: none;
+  color: var(--color-fg);
+}
+
+/* ── афиша ── */
+.nx-poster {
+  position: relative;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--nx-dark);
+  color: #fff;
+}
+.nx-poster > img {
+  position: absolute;
+  inset: 0 0 46px auto;
+  width: 46%;
+  height: calc(100% - 46px);
+  object-fit: cover;
+  opacity: 0.55;
+  clip-path: polygon(24% 0, 100% 0, 100% 100%, 0 100%);
+}
+.nx-poster::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 46px auto;
+  width: 46%;
+  background: #ff6a13;
+  clip-path: polygon(24% 0, 28% 0, 4% 100%, 0 100%);
+}
+.nx-poster-body {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 33%;
+  gap: clamp(24px, 14 * var(--u), 210px);
+  min-height: 290px;
+  padding: clamp(18px, 2 * var(--u), 30px);
+}
+.nx-poster-main {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 820px;
+}
+.nx-poster-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.nx-poster h1 {
+  font-size: clamp(26px, 2.5 * var(--u), 40px);
+  font-weight: 800;
+  line-height: 1.1;
+}
+.nx-poster .ds-status {
+  background: #ff6a13 !important;
+  color: #16171a !important;
+}
+.nx-poster p {
+  color: #c3c6cd;
+}
+.nx-poster-count {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+.nx-poster-count > b {
+  font-size: clamp(72px, 7.6 * var(--u), 118px);
+  font-weight: 800;
+  line-height: 0.9;
+}
+.nx-poster-count > span {
+  font-family: var(--font-display);
+  font-size: clamp(19px, 1.7 * var(--u), 27px);
+  font-weight: 800;
+  line-height: 1.25;
+}
+.nx-poster-count small {
+  display: block;
+  color: #ff8a42;
+  font-family: var(--font-sans);
+  font-size: 16px;
+  font-weight: 600;
+}
+.nx-poster-act {
+  margin-top: auto;
+}
+.nx-poster-act > section {
+  display: grid;
+  grid-template-columns: minmax(250px, auto) minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 20px;
+}
+.nx-poster-act > section > * {
+  grid-column: 1;
+}
+.nx-poster-act > section > p {
+  grid-column: 2;
+  grid-row: 1 / span 3;
+  color: #c3c6cd;
+  font-size: 15px;
+  text-align: left;
+}
+[data-ui="new"]:where(:has(.nx-wrap)) body:has(.nx-wrap) .nx-poster-act .ds-secondary,
+.nx-poster-act > section > div {
+  border-color: #ffffff38;
+  background: #ffffff14;
+  color: #fff;
+}
+.nx-poster-act > section > div button {
+  border-color: #ffffff26;
+  color: #fff;
+}
+.nx-poster-bank {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2px;
+  text-align: right;
+  text-shadow: 0 1px 10px #000c;
+}
+.nx-poster-bank p {
+  color: #fff;
+  font-size: 17px;
+}
+.nx-poster-bank b {
+  font-size: clamp(38px, 4 * var(--u), 62px);
+  font-weight: 800;
+  line-height: 1.05;
+  white-space: nowrap;
+}
+.nx-poster-bank > div {
+  display: flex;
+  gap: 5px;
+  margin-top: 12px;
+}
+.nx-poster-bank > div span {
+  height: 28px;
+  min-width: 30px;
+  background: #16171a;
+  font-size: 14px;
+}
+
+/* ── игроки и чат ── */
+.nx-room-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  align-items: start;
+  gap: 24px;
+}
+.nx-room-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+.nx-room-side {
+  position: sticky;
+  top: calc(var(--shell-h) + 16px);
+  display: grid;
+  gap: 12px;
+}
+.nx-room-side > h2 {
+  padding: 11px 18px;
+  margin-bottom: -12px;
+  border-radius: 12px 12px 0 0;
+  background: #16171a;
+  color: #fff;
+  font-size: 18px;
+}
+.nx-room-side > h2 + div {
+  height: min(520px, calc(100dvh - 330px));
+  min-height: 300px;
+  border-radius: 0 0 12px 12px;
+}
+.nx-room .nx-title small {
+  margin-left: 6px;
+  color: var(--color-fg-3);
+  font-size: 0.8em;
+}
+.nx-tiles + .nx-title {
+  margin-top: 20px;
+}
+.nx-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(146px, 1fr));
+  gap: 12px;
+}
+.nx-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--color-line);
+  background: var(--nx-panel);
+}
+.nx-tile > a {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  padding-bottom: 9px;
+}
+.nx-tile > a > :is(img, .nx-tile-letter) {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+}
+.nx-tile-letter {
+  display: grid;
+  place-items: center;
+  background: #2b2e35;
+  color: #fff;
+  font-family: var(--font-names);
+  font-size: 56px;
+  font-weight: 800;
+}
+.nx-tile > a > b {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 4px 20px 4px 10px;
+  background: var(--team, #16171a);
+  color: #fff;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.2;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
+}
+.nx-tile > a > em {
+  justify-self: start;
+  margin: -24px 0 2px;
+  padding: 1px 18px 1px 10px;
+  z-index: 1;
+  background: #ff6a13;
+  color: #16171a;
+  font-family: var(--font-names);
+  font-size: 13.5px;
+  font-style: normal;
+  font-weight: 800;
+  line-height: 1.5;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 9px) 100%, 0 100%);
+}
+.nx-tile strong,
+.nx-tile small {
+  overflow: hidden;
+  padding: 0 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nx-tile strong {
+  margin-top: 7px;
+  font-family: var(--font-names);
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+.nx-tile small {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--color-fg-3);
+  font-size: 14px;
+}
+.nx-tile-corner {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.nx-tile-corner > span {
+  height: 26px;
+  min-width: 26px;
+  background: #16171ae6;
+}
+.nx-tile-corner button {
+  width: 30px;
+  height: 30px;
+  background: #16171ae6;
+  color: #fff;
+}
+.nx-tile .rounded-chip {
+  justify-content: center;
+  width: 100%;
+  height: 34px;
+  border-width: 1px 0 0;
+  border-radius: 0 !important;
+  font-size: 14px;
+  font-weight: 700;
+}
+.nx-tile button.rounded-chip:hover {
+  background: var(--color-pill);
+}
+.nx-tile > p {
+  padding: 0 10px 8px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.nx-tile.nx-me {
+  border-color: #ff6a13;
+  box-shadow: 0 0 0 1px #ff6a13;
+}
+.nx-tile.nx-ready {
+  border-color: var(--color-ok);
+  box-shadow: 0 0 0 2px var(--color-ok);
+}
+.nx-tile.nx-ready > p {
+  color: var(--color-ok);
+}
+.nx-tile:is(.nx-wait, .nx-away) img {
+  filter: saturate(0.3);
+  opacity: 0.65;
+}
+.nx-tile > .ds-secondary {
+  border-width: 1px 0 0;
+  border-radius: 0;
+}
+.nx-tile > .ds-secondary:hover {
+  background: #ff6a13;
+  color: #16171a;
+}
+.nx-seats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(82px, 1fr));
+  gap: 8px;
+}
+.nx-seats button {
+  height: 58px;
+  background: var(--color-pill);
+  color: var(--color-fg-3);
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 800;
+  cursor: pointer;
+  clip-path: polygon(13px 0, 100% 0, calc(100% - 13px) 100%, 0 100%);
+}
+.nx-seats button:hover {
+  background: #ff6a13;
+  color: #16171a;
+}
+.nx-tile-bot {
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 14px 8px;
+  text-align: center;
+}
+.nx-tile-bot button,
+.nx-seat > button:last-child:not(:first-child) {
+  min-height: 38px;
+  color: var(--color-fg-3);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.nx-tile-free {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 190px;
+  border: 2px dashed var(--color-line-strong);
+  color: var(--color-fg-3);
+  font-weight: 700;
+  cursor: pointer;
+}
+.nx-tile-free:hover {
+  border-color: #ff6a13;
+  color: var(--color-fg);
+}
+
+/* ── команды строками ── */
+.nx-crews {
+  display: grid;
+  gap: 8px;
+}
+.nx-crews > article {
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr);
+  border: 1px solid var(--color-line);
+  background: var(--nx-panel);
+}
+.nx-crews > .nx-picking {
+  border-color: var(--team);
+  box-shadow: 0 0 0 2px var(--team);
+}
+.nx-crews header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding-right: 24px;
+  background: #16171a;
+  color: #fff;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 18px) 100%, 0 100%);
+}
+.nx-crews header > b {
+  display: grid;
+  flex: none;
+  place-items: center;
+  align-self: stretch;
+  width: 58px;
+  padding-right: 10px;
+  background: var(--team);
+  font-size: 28px;
+  font-weight: 800;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 18px) 100%, 0 100%);
+}
+.nx-crews header > div {
+  min-width: 0;
+}
+.nx-crews h3 {
+  overflow: hidden;
+  font-family: var(--font-names) !important;
+  font-size: 16px;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nx-crews header p {
+  color: #b9bcc4;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.nx-crews ul {
+  display: grid;
+  min-height: 66px;
+}
+.nx-crews li {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 8px 6px 8px 10px;
+}
+.nx-crews li + li {
+  border-left: 1px solid var(--color-line-subtle);
+}
+.nx-crews li > a {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.nx-crews li > a > span:last-child {
+  display: grid;
+  min-width: 0;
+  line-height: 1.25;
+}
+.nx-crews :is(strong, small) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nx-crews strong {
+  font-family: var(--font-names);
+  font-size: 15px;
+}
+.nx-crews small {
+  color: var(--color-fg-3);
+  font-size: 13px;
+}
+.nx-crews mark {
+  background: none;
+  color: var(--nx-text-accent);
+  font-weight: 700;
+}
+.nx-crews .nx-me strong {
+  color: var(--nx-text-accent);
+}
+/* отметка о взносе в узкой ячейке — значком; слово остаётся для чтения вслух */
+.nx-crews .rounded-chip {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  justify-content: center;
+  overflow: hidden;
+  font-size: 0;
+}
+.nx-crews .rounded-chip::before {
+  content: "₸";
+  font-size: 14px;
+  font-weight: 800;
+}
+.nx-crews .rounded-chip svg {
+  display: none;
+}
+.nx-crew-free {
+  background: repeating-linear-gradient(112deg, transparent 0 7px, color-mix(in srgb, var(--color-fg) 5%, transparent) 7px 9px);
+}
+.nx-crews .nx-crew-cap {
+  grid-column: 1 / -1;
+}
+.nx-crews .nx-crew-cap > button {
+  padding-block: 10px;
+}
+
+@media (max-width: 1180px) {
+  .nx-room-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .nx-room-side {
+    position: static;
+  }
+  .nx-lane {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .nx-lane > header {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 16px;
+  }
+  .nx-lane > header b {
+    margin: 0;
+    font-size: 26px;
+  }
+}
+@media (max-width: 760px) {
+  .nx-room-tools > :is(a, button):not(.ds-primary) {
+    padding: 0 16px;
+    font-size: 14px;
+  }
+  .nx-poster > img,
+  .nx-poster::before {
+    inset: 0 0 auto;
+    width: 100%;
+    height: 130px;
+    clip-path: polygon(0 0, 100% 0, 100% 66%, 0 100%);
+  }
+  .nx-poster::before {
+    clip-path: polygon(0 93%, 100% 59%, 100% 66%, 0 100%);
+  }
+  .nx-poster-body {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 144px 16px 18px;
+  }
+  .nx-poster-bank {
+    align-items: flex-start;
+    text-align: left;
+  }
+  .nx-poster-act > section {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .nx-poster-act > section > p {
+    grid-column: 1;
+    grid-row: auto;
+  }
+  .nx-steps {
+    font-size: 13px;
+  }
+  .nx-steps li {
+    padding-inline: 6px;
+  }
+  .nx-tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .nx-tile strong {
+    font-size: 14px;
+  }
+  .nx-tile small {
+    font-size: 12.5px;
+  }
+  .nx-tile > a > b {
+    font-size: 16px;
+  }
+  .nx-seats {
+    grid-template-columns: repeat(auto-fill, minmax(58px, 1fr));
+  }
+  .nx-seats button {
+    height: 46px;
+    font-size: 18px;
+  }
+  .nx-lane-cards {
+    display: flex;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding: 2px;
+  }
+  .nx-lane-cards > * {
+    flex: 0 0 40%;
+  }
+  .nx-crews > article {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .nx-crews header {
+    min-height: 50px;
+    clip-path: none;
+  }
+  .nx-crews ul {
+    grid-template-columns: minmax(0, 1fr) !important;
+    min-height: 0;
+  }
+  .nx-crews li + li {
+    border-top: 1px solid var(--color-line-subtle);
+    border-left: 0;
+  }
+  .nx-crew-free {
+    display: none !important;
+  }
+}
+
+/* ── окна: чёрная шапка со скосом ── */
+.nx-only {
+  display: none;
+}
+[data-ui="new"]:where(:has(.nx-wrap)) .ds-dialog {
+  border: 1px solid #3a3e47;
+  border-radius: 14px;
+}
+[data-ui="new"]:where(:has(.nx-wrap)) .ds-dialog > div:first-child {
+  padding-bottom: 18px;
+  border: 0;
+  background:
+    linear-gradient(112deg, transparent 0 calc(100% - 150px), #fff calc(100% - 150px) calc(100% - 143px), #ff6a13 calc(100% - 143px) calc(100% - 78px), transparent calc(100% - 78px)),
+    #16171a;
+  color: #fff;
+}
+[data-ui="new"]:where(:has(.nx-wrap)) .ds-dialog > div:first-child > div {
+  padding-right: 110px;
+}
+[data-ui="new"]:where(:has(.nx-wrap)) .ds-dialog > div:first-child h2 {
+  color: #fff;
+  font-size: 25px;
+  line-height: 1.2;
+}
+[data-ui="new"]:where(:has(.nx-wrap)) .ds-dialog > div:first-child :is(p, button) {
+  color: #c3c6cd;
+}
+[data-ui="new"]:where(:has(.nx-wrap)) .ds-seg {
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 0;
+  background: var(--color-pill);
+  clip-path: polygon(13px 0, 100% 0, calc(100% - 13px) 100%, 0 100%);
+}
+[data-ui="new"]:where(:has(.nx-wrap)) .ds-seg button {
+  min-width: 62px;
+  min-height: 40px;
+  padding: 0 20px;
+  border-radius: 0;
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 800;
+  clip-path: polygon(11px 0, 100% 0, calc(100% - 11px) 100%, 0 100%);
+}
+[data-ui="new"]:where(:has(.nx-wrap)) .ds-seg button[aria-checked="true"] {
+  background: var(--nx-tab, #16171a);
+  box-shadow: none;
+  color: var(--nx-tab-text, #fff);
+}
+/* тиры: плашка целиком цвета тира; выключенный — серый */
+[data-ui="new"]:where(:has(.nx-wrap)) .ds-tiers button {
+  padding: 12px 10px 12px 18px;
+  border: 0;
+  border-radius: 0;
+  background: var(--color-pill);
+  clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
+}
+[data-ui="new"]:where(:has(.nx-wrap)) .ds-tiers button > span:first-child {
+  font-size: 28px;
+  font-weight: 800;
+}
+[data-ui="new"]:where(:has(.nx-wrap)) .ds-tiers button[aria-pressed="true"] {
+  background: #16171a;
+  box-shadow: inset 0 -5px #ff6a13;
+}
+[data-ui="new"]:where(:has(.nx-wrap)) .ds-tiers button[aria-pressed="true"] > span:last-child {
+  color: #d5d7dc;
+}
+[data-ui="new"]:where(:has(.nx-wrap)) .ds-tiers button[aria-pressed="false"] > span:first-child {
+  color: var(--color-fg-4) !important;
+}
+[data-ui="new"]:where(:has(.nx-wrap)) .nx-sum {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 20px;
+  margin-bottom: 22px;
+  padding: 16px 22px;
+  background: linear-gradient(160deg, #ff8a42, #ff6a13 70%);
+  color: #16171a;
+  clip-path: polygon(18px 0, 100% 0, calc(100% - 18px) 100%, 0 100%);
+}
+[data-ui="new"]:where(:has(.nx-wrap)) .nx-sum p {
+  padding-left: 10px;
+  font-weight: 700;
+}
+[data-ui="new"]:where(:has(.nx-wrap)) .nx-sum b {
+  grid-column: 2;
+  grid-row: 1 / 4;
+  padding-right: 14px;
+  font-family: var(--font-display);
+  font-size: 44px;
+  font-weight: 800;
+  line-height: 1;
+}

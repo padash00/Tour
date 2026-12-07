@@ -7,7 +7,7 @@ import { cn } from "@/components/ds";
 import { useT } from "@/lib/i18n/client";
 
 /** Разделы настроек игрока — слева на большом экране, лентой сверху на телефоне */
-export function SettingsNav() {
+export function SettingsNav({ isNew = false }: { isNew?: boolean }) {
   const t = useT();
   const path = usePathname();
   const items = [
@@ -17,6 +17,20 @@ export function SettingsNav() {
     { href: "/me/settings/links", label: t("Привязки"), hint: "Steam, FACEIT, Telegram, TeamSpeak", icon: Link2 },
     { href: "/me/skins", label: t("Скины"), hint: t("оружие, ножи, перчатки"), icon: Brush },
   ];
+  if (isNew) {
+    return (
+      <nav className="ds-tabs" aria-label={t("Настройки")}>
+        <div className="flex overflow-x-auto">
+          {items.map((i) => (
+            <Link key={i.href} href={i.href} aria-current={path === i.href ? "page" : undefined} className="flex shrink-0 items-center gap-2.5 text-fg-2">
+              <i.icon className="size-[18px]" aria-hidden />
+              {i.label}
+            </Link>
+          ))}
+        </div>
+      </nav>
+    );
+  }
   return (
     <nav aria-label={t("Настройки")} className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-col lg:gap-1 lg:overflow-visible lg:px-0 lg:pb-0">
       {items.map((i) => {

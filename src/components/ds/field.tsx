@@ -208,7 +208,7 @@ export function Segmented<T extends string | number>({
   className?: string;
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className={cn("inline-flex rounded-control border border-line-subtle bg-shell p-0.5", className)}>
+    <div role="radiogroup" aria-label={label} className={cn("ds-seg inline-flex rounded-control border border-line-subtle bg-shell p-0.5", className)}>
       {options.map((o) => {
         const active = o.value === value;
         return (

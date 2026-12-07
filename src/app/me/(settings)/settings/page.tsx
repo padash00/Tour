@@ -1,3 +1,5 @@
+import { AvatarAndNick } from "@/components/next/settings";
+import { newUi } from "@/lib/ui-version-server";
 import type { Metadata } from "next";
 import { Gem } from "lucide-react";
 import { removeAvatar, setAvatar, setNickname } from "@/app/actions/profile";
@@ -21,6 +23,47 @@ export default async function SettingsProfilePage() {
   const admin = isAdmin(player);
   const nickLeft = admin ? 0 : nickCooldownLeft(player.nickname_changed_at);
   const premium = isPremium(player.premium_until);
+  if (await newUi()) {
+    return (
+      <>
+        <ViewerSync stamp={`${player.nickname}|${player.avatar_url ?? ""}`} />
+        <PageTitle>{t("Профиль")}</PageTitle>
+        <AvatarAndNick
+          t={t}
+          player={player}
+          nickNote={admin ? t("Администратор меняет ник без ограничения по сроку.") : t("Менять можно раз в {n} дней.", { n: NICK_COOLDOWN_DAYS })}
+          avatarNote={t("PNG, JPG или WEBP, квадратная картинка, до 1 МБ. Без аватара показывается первая буква ника.")}
+          nick={
+            <NickForm
+              action={setNickname}
+              current={player.nickname}
+              disabled={nickLeft ? t("Следующая смена ника — через {left} дн.", { left: nickLeft }) : undefined}
+              labels={{ field: t("Ник на сайте"), save: t("Сохранить ник"), saving: t("Сохраняем…") }}
+            />
+          }
+          upload={
+            <ActionForm action={setAvatar}>
+              <div className="flex flex-wrap gap-2">
+                <input name="avatar" type="file" accept="image/png,image/jpeg,image/webp" required aria-label={t("Файл картинки")} className="field min-w-[200px] flex-1" />
+                <SubmitButton variant="secondary" pendingText={t("Сохраняем…")}>
+                  {t("Загрузить аватар")}
+                </SubmitButton>
+              </div>
+            </ActionForm>
+          }
+          remove={
+            player.avatar_url && (
+              <ActionForm action={removeAvatar} className="-ml-3 mt-2">
+                <SubmitButton variant="ghost" size="sm" className="text-danger/80 hover:text-danger" confirm={t("Убрать аватар?")} pendingText={t("Сохраняем…")}>
+                  {t("Убрать аватар")}
+                </SubmitButton>
+              </ActionForm>
+            )
+          }
+        />
+      </>
+    );
+  }
   return (
     <>
       <ViewerSync stamp={`${player.nickname}|${player.avatar_url ?? ""}`} />

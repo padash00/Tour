@@ -28,12 +28,12 @@ export async function SiteHeader() {
   const isNew = await newUi();
   return (
     <HeaderShell>
-      <div className="flex h-[var(--header-h)] w-full items-center gap-3 px-4 sm:px-6 lg:px-8">
+      <div className="nx-wrap flex h-[var(--header-h)] w-full items-center gap-3 px-4 sm:px-6 lg:px-8">
         <span className={isNew ? undefined : "lg:hidden"}>
           <Logo height={26} />
         </span>
         {isNew ? <TopNav /> : <SidebarToggle />}
-        <HeaderUser />
+        <HeaderUser isNew={isNew} />
       </div>
       {/* на телефоне срочное действие — отдельной строкой под шапкой (на десктопе — внутри шапки) */}
       <MobileActivityBar />
@@ -47,7 +47,7 @@ export async function SiteFooter() {
   return (
     <PublicOnly>
       <footer className="mt-12 border-t border-line-subtle bg-shell">
-        <div className="flex flex-col gap-4 px-4 py-6 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:px-8">
+        <div className="nx-wrap flex flex-col gap-4 px-4 py-6 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:px-8">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <Logo height={22} />
             <span className="text-meta text-fg-3">{t("Турниры и лобби по CS2 на серверах клуба F16 Arena")} · © {new Date().getFullYear()}</span>

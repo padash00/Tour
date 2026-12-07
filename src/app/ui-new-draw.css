@@ -1,0 +1,814 @@
+/* Новая версия: матчи афишами, сетка с финалом посередине, регламент, низ итогов турнира */
+
+/* ── афиши матчей ── */
+.nx-ties {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 520px), 1fr));
+  gap: 14px;
+}
+.nx-tie {
+  position: relative;
+  display: grid;
+  gap: 10px;
+  padding: 14px 20px 16px;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #16171a;
+  color: #fff;
+  isolation: isolate;
+}
+.nx-tie-photo {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.3;
+}
+.nx-tie::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid #ffffff24;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.nx-tie:hover::after {
+  border: 2px solid #ff6a13;
+}
+.nx-tie-live::after {
+  border: 2px solid #ff6a13;
+}
+.nx-tie-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: #d5d7dc;
+  font-size: 14.5px;
+}
+.nx-tie-top b {
+  color: #fff;
+  font-size: 16px;
+  font-weight: 800;
+}
+.nx-tie-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+.nx-tie-side {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  min-width: 0;
+  text-align: center;
+}
+.nx-tie .nx-tlogo {
+  width: 72px;
+  height: 72px;
+  font-size: 19px;
+}
+.nx-tie-side strong {
+  max-width: 100%;
+  overflow: hidden;
+  font-family: var(--font-names);
+  font-size: 19px;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nx-tie-out strong {
+  color: #c3c6cd;
+  font-weight: 600;
+}
+.nx-tie-out .nx-tlogo {
+  opacity: 0.7;
+}
+.nx-tie-score b {
+  display: block;
+  padding: 8px 30px;
+  background: #0b0c0ed9;
+  font-size: 42px;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+  clip-path: polygon(16px 0, 100% 0, calc(100% - 16px) 100%, 0 100%);
+}
+.nx-tie-score i {
+  color: #b4b8c0;
+  font-style: normal;
+}
+.nx-tie-score i.on {
+  color: #ff8a42;
+}
+.nx-tie-maps {
+  min-height: 1.4em;
+  color: #e3e5e9;
+  font-size: 15px;
+  text-align: center;
+}
+.nx-tie-maps em {
+  display: inline-block;
+  padding: 2px 16px;
+  margin-right: 8px;
+  background: #ff6a13;
+  color: #16171a;
+  font-style: normal;
+  font-weight: 700;
+  clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+}
+.nx-tie-lead {
+  grid-column: 1 / -1;
+  padding: 22px 28px 24px;
+}
+.nx-tie-lead .nx-tie-photo {
+  opacity: 0.42;
+}
+.nx-tie-lead .nx-tlogo {
+  width: 124px;
+  height: 124px;
+  font-size: 30px;
+}
+.nx-tie-lead strong {
+  font-size: clamp(24px, 2.4 * var(--u), 36px);
+}
+.nx-tie-lead .nx-tie-score b {
+  padding: 12px 46px;
+  font-size: clamp(56px, 6 * var(--u), 92px);
+  clip-path: polygon(26px 0, 100% 0, calc(100% - 26px) 100%, 0 100%);
+}
+.nx-tie-lead .nx-tie-top b {
+  font-size: 22px;
+}
+.nx-tie-lead .nx-tie-maps {
+  font-size: 18px;
+}
+.nx-tie-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 34px 0 14px;
+}
+.nx-tie-group:first-child {
+  margin-top: 0;
+}
+.nx-tie-group h2 {
+  font-size: 28px;
+  font-weight: 800;
+}
+
+/* ── сетка: половины сходятся к финалу ── */
+.nx-cupbr {
+  container-type: inline-size;
+}
+.nx-br-heads,
+.nx-br-body {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+}
+.nx-br-heads {
+  margin-bottom: 18px;
+  background: var(--color-pill);
+  clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
+}
+.nx-br-heads span {
+  padding: 11px 6px;
+  overflow: hidden;
+  font-family: var(--font-names);
+  font-weight: 700;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nx-br-heads .nx-now {
+  background: #ff6a13;
+  color: #16171a;
+  font-weight: 800;
+  clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
+}
+.nx-br-body {
+  align-items: center;
+}
+.nx-br-half {
+  grid-column: span calc((var(--cols) - 1) / 2);
+}
+/* ветка: слева откуда пришли, справа сам матч; ширина матча во всех столбцах одна */
+.nx-br {
+  display: flex;
+  align-items: center;
+}
+.nx-br-from {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.nx-br-node {
+  position: relative;
+  flex: none;
+  /* ширина столбца = ширина сетки / число столбцов */
+  width: calc(100cqw / var(--cols));
+  padding: 6px 12px;
+}
+/* линии: из середины каждого матча к вертикали и от неё — к следующему */
+.nx-br-node::before,
+.nx-br-node::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 12px;
+  height: 2px;
+  background: #ff6a13;
+}
+.nx-br-node::before {
+  left: 0;
+}
+.nx-br-node::after {
+  right: 0;
+}
+.nx-br:not(:has(.nx-br-from)) > .nx-br-node::before {
+  display: none;
+}
+.nx-br-two::after {
+  content: "";
+  position: absolute;
+  top: 25%;
+  right: -1px;
+  bottom: 25%;
+  width: 2px;
+  background: #ff6a13;
+}
+.nx-br-right {
+  direction: rtl;
+}
+.nx-br-right .nx-bn {
+  direction: ltr;
+}
+.nx-br-right .nx-br-two::after {
+  right: auto;
+  left: -1px;
+}
+.nx-br-right .nx-br-node::before {
+  right: 0;
+  left: auto;
+}
+.nx-br-right .nx-br-node::after {
+  right: auto;
+  left: 0;
+}
+.nx-bn {
+  position: relative;
+  display: grid;
+  gap: 2px;
+}
+.nx-bn > em {
+  justify-self: start;
+  padding: 1px 12px;
+  background: #ff6a13;
+  color: #16171a;
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 700;
+}
+.nx-bn-team {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding-left: 6px;
+  overflow: hidden;
+  background: var(--color-surface-2);
+  color: var(--color-fg);
+}
+.nx-bn-team:first-of-type {
+  border-radius: 9px 9px 0 0;
+}
+.nx-bn-team:last-of-type {
+  border-radius: 0 0 9px 9px;
+}
+.nx-bn .nx-tlogo {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  font-size: 10px;
+}
+.nx-bn-team > i {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border: 1px dashed var(--color-line-strong);
+  border-radius: 6px;
+}
+.nx-bn-team strong {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--font-names);
+  font-size: 15px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nx-bn-team b {
+  display: grid;
+  flex: none;
+  place-items: center;
+  align-self: stretch;
+  width: 42px;
+  padding-left: 6px;
+  background: var(--color-pill);
+  font-size: 17px;
+  font-weight: 800;
+  clip-path: polygon(10px 0, 100% 0, 100% 100%, 0 100%);
+}
+.nx-bn-out {
+  color: var(--color-fg-3);
+}
+.nx-bn-out .nx-tlogo {
+  opacity: 0.55;
+}
+.nx-bn-won strong {
+  font-weight: 800;
+}
+.nx-bn-won b {
+  background: #ff6a13;
+  color: #16171a;
+}
+.nx-bn:hover .nx-bn-team {
+  background: var(--color-pill);
+}
+.nx-br-mid {
+  position: relative;
+  display: grid;
+  gap: 16px;
+  padding: 0 10px;
+}
+.nx-br-champ {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 18px 10px 16px;
+  border-radius: 14px;
+  background: linear-gradient(160deg, #ff8a42, #ff6a13 70%);
+  color: #16171a;
+  text-align: center;
+}
+.nx-br-champ .nx-tlogo {
+  width: min(100%, 112px);
+  height: auto;
+  aspect-ratio: 1;
+  margin-bottom: 6px;
+}
+.nx-br-champ span:not(.nx-tlogo) {
+  font-weight: 600;
+}
+.nx-br-champ strong {
+  max-width: 100%;
+  overflow: hidden;
+  font-family: var(--font-names);
+  font-size: 25px;
+  font-weight: 800;
+  line-height: 1.1;
+  text-overflow: ellipsis;
+}
+.nx-br-mid > .nx-bn .nx-bn-team {
+  height: 50px;
+}
+.nx-br-mid > .nx-bn b {
+  font-size: 24px;
+}
+.nx-br-third h3,
+.nx-br-before h3 {
+  margin-bottom: 8px;
+  font-size: 16px;
+  font-weight: 700;
+}
+.nx-br-third {
+  margin-top: 8px;
+}
+.nx-br-before {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 26px;
+}
+.nx-br-before h3 {
+  margin: 0 8px 0 0;
+  font-size: 22px;
+  font-weight: 800;
+}
+.nx-br-before .nx-bn {
+  width: 260px;
+}
+/* узкий экран: две половины не помещаются, показываем сетку в одну сторону */
+.nx-cupbr-line {
+  display: none;
+}
+@media (max-width: 1179px) {
+  .nx-cupbr-wide {
+    display: none;
+  }
+  .nx-cupbr-line {
+    display: block;
+  }
+}
+
+/* ── регламент: оглавление слева, главы справа ── */
+.nx-rules {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  align-items: start;
+  gap: 24px;
+}
+.nx-rules > nav {
+  position: sticky;
+  top: 150px;
+  display: grid;
+  gap: 3px;
+}
+.nx-rules > nav a {
+  display: grid;
+  grid-template-columns: 46px 1fr;
+  align-items: center;
+  min-height: 44px;
+  background: var(--color-surface-2);
+  font-weight: 600;
+  line-height: 1.2;
+}
+.nx-rules > nav b {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  margin-right: 10px;
+  background: var(--color-pill);
+  font-weight: 800;
+}
+.nx-rules > nav a:hover {
+  background: var(--color-pill);
+}
+.nx-rules > nav a:hover b {
+  background: #ff6a13;
+  color: #16171a;
+}
+.nx-rules > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.nx-rules header {
+  padding: 24px 28px;
+  border-radius: 14px;
+  background: var(--nx-dark);
+  color: #fff;
+}
+.nx-rules header > p {
+  font-family: var(--font-names);
+  font-size: 20px;
+  font-weight: 700;
+}
+.nx-rules header > p:first-child {
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+.nx-rules dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 14px 28px;
+  margin-top: 18px;
+}
+.nx-rules dt {
+  color: #b9bcc4;
+  font-size: 14.5px;
+}
+.nx-rules .nx-rules-x,
+.nx-rules header dd {
+  font-family: var(--font-body, inherit) !important;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: 0 !important;
+}
+.nx-rules section {
+  padding: 22px 28px 26px;
+  border: 1px solid var(--color-line);
+  border-radius: 14px;
+  background: var(--nx-panel);
+  scroll-margin-top: 150px;
+}
+.nx-rules h2 {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 16px;
+  font-size: 25px;
+  font-weight: 800;
+  line-height: 1.15;
+}
+.nx-rules h2 b {
+  display: grid;
+  flex: none;
+  place-items: center;
+  min-width: 54px;
+  height: 40px;
+  padding: 0 14px;
+  background: #ff6a13;
+  color: #16171a;
+  clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+}
+.nx-rule {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 76ch);
+  font-size: 16.5px;
+  line-height: 1.6;
+}
+.nx-rule + .nx-rule,
+.nx-rule-sub + .nx-rule {
+  margin-top: 12px;
+}
+.nx-rule b {
+  color: var(--nx-text-accent);
+  font-weight: 800;
+}
+.nx-rule-sub {
+  position: relative;
+  max-width: calc(58px + 76ch);
+  margin-top: 6px;
+  padding-left: 58px;
+  font-size: 16.5px;
+  line-height: 1.6;
+}
+.nx-rule-li {
+  padding-left: 80px;
+}
+.nx-rule-li::before {
+  content: "";
+  position: absolute;
+  top: 0.6em;
+  left: 60px;
+  width: 9px;
+  height: 9px;
+  background: #ff6a13;
+  clip-path: polygon(35% 0, 100% 0, 65% 100%, 0 100%);
+}
+
+/* ── низ итогов ── */
+.nx-champ-wrap {
+  overflow: hidden;
+  border-radius: 14px;
+  background: #16171a;
+}
+.nx-champ-wrap .nx-champ {
+  border-radius: 0;
+}
+/* путь чемпиона — часть его блока: соперники по порядку */
+.nx-path {
+  display: grid;
+  grid-auto-columns: minmax(190px, 1fr);
+  grid-auto-flow: column;
+  overflow-x: auto;
+  color: #fff;
+}
+.nx-path a {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 12px;
+  height: 100%;
+  padding: 14px 18px;
+}
+.nx-path li + li {
+  border-left: 1px solid #33373f;
+}
+.nx-path a:hover {
+  background: #262930;
+}
+.nx-path .nx-tlogo {
+  width: 46px;
+  height: 46px;
+  font-size: 13px;
+}
+.nx-path small {
+  display: block;
+  color: #b9bcc4;
+  font-size: 13.5px;
+}
+.nx-path strong {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nx-path b {
+  color: #ff8a42;
+  font-size: 23px;
+  font-weight: 800;
+}
+/* номинации: лицо во всю высоту */
+.nx-heroes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr));
+  gap: 14px;
+}
+.nx-hero-nom {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+  min-height: 210px;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--nx-dark);
+  color: #fff;
+}
+.nx-hero-nom > :is(img, span) {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: #2b2e35;
+  font-size: 70px;
+  font-weight: 800;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 44px) 100%, 0 100%);
+}
+.nx-hero-nom > div {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 5px;
+  padding: 18px 22px 18px 8px;
+}
+.nx-hero-nom em {
+  padding: 4px 20px;
+  background: #ff6a13;
+  color: #16171a;
+  font-family: var(--font-names);
+  font-style: normal;
+  font-weight: 800;
+  clip-path: polygon(9px 0, 100% 0, calc(100% - 9px) 100%, 0 100%);
+}
+.nx-hero-nom strong {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 32px;
+  line-height: 1.15;
+  text-overflow: ellipsis;
+}
+.nx-hero-nom p {
+  color: #d5d7dc;
+  line-height: 1.4;
+}
+.nx-hero-nom p + p {
+  color: #fff;
+  font-weight: 600;
+}
+/* места с 4-го: плитки в ряд */
+.nx-others {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 10px;
+}
+.nx-others a {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 100%;
+  padding: 14px 16px;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  background: var(--nx-panel);
+}
+.nx-others a:hover {
+  border-color: #ff6a13;
+}
+.nx-others b {
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 1;
+}
+.nx-others .nx-tlogo {
+  width: 48px;
+  height: 48px;
+  font-size: 14px;
+}
+.nx-others div {
+  min-width: 0;
+}
+.nx-others strong {
+  display: block;
+  overflow: hidden;
+  font-size: 17px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nx-others small {
+  display: block;
+  color: var(--color-fg-3);
+  font-size: 13.5px;
+  line-height: 1.3;
+}
+/* цифры турнира одной полосой */
+.nx-totals {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 16px 34px;
+  padding: 22px 30px;
+  border-radius: 14px;
+  background: linear-gradient(112deg, transparent 0 90%, #ff6a13 90%), var(--nx-dark);
+  color: #fff;
+}
+.nx-totals div {
+  display: flex;
+  flex-direction: column-reverse;
+}
+.nx-totals div:last-child {
+  margin-right: 11%;
+}
+.nx-totals dd {
+  font-size: clamp(34px, 3.4 * var(--u), 52px);
+  font-weight: 800;
+  line-height: 1;
+}
+.nx-totals dt {
+  margin-top: 4px;
+  color: #c3c6cd;
+}
+
+@media (max-width: 900px) {
+  .nx-rules {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .nx-rules > nav {
+    position: static;
+  }
+  .nx-rules section,
+  .nx-rules header {
+    padding: 18px 16px;
+  }
+  .nx-rule {
+    grid-template-columns: 48px minmax(0, 1fr);
+  }
+  .nx-rule-sub {
+    padding-left: 48px;
+  }
+  .nx-rule-li {
+    padding-left: 66px;
+  }
+  .nx-rule-li::before {
+    left: 48px;
+  }
+}
+@media (max-width: 640px) {
+  .nx-tie,
+  .nx-tie-lead {
+    padding: 12px 12px 14px;
+  }
+  .nx-tie .nx-tlogo,
+  .nx-tie-lead .nx-tlogo {
+    width: 56px;
+    height: 56px;
+    font-size: 15px;
+  }
+  .nx-tie-side strong,
+  .nx-tie-lead strong {
+    font-size: 16px;
+  }
+  .nx-tie-score b,
+  .nx-tie-lead .nx-tie-score b {
+    padding: 7px 20px;
+    font-size: 32px;
+    clip-path: polygon(11px 0, 100% 0, calc(100% - 11px) 100%, 0 100%);
+  }
+  .nx-tie-lead .nx-tie-maps {
+    font-size: 15px;
+  }
+  .nx-hero-nom {
+    grid-template-columns: 124px minmax(0, 1fr);
+    min-height: 150px;
+  }
+  .nx-hero-nom strong {
+    font-size: 23px;
+  }
+  .nx-totals {
+    padding: 18px;
+  }
+  .nx-totals div:last-child {
+    margin-right: 0;
+  }
+}
+
+@media (max-width: 760px) {
+  .nx-path {
+    grid-auto-flow: row;
+    grid-auto-columns: auto;
+  }
+  .nx-path li + li {
+    border-top: 1px solid #33373f;
+    border-left: 0;
+  }
+}

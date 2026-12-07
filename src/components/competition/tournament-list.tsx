@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { bracketLabel, formatDateTime, formatMoney } from "@/lib/format";
 import { modeOf } from "@/lib/modes";
 import type { TournamentStatus } from "@/lib/types";
-import { Button, EmptyState, Status, cn, tournamentStatus } from "@/components/ds";
+import { Button, EmptyState, Status, buttonClass, cn, tournamentStatus } from "@/components/ds";
 import { useT } from "@/lib/i18n/client";
 import { tr, type T } from "@/lib/i18n/core";
 
@@ -57,7 +57,7 @@ function cta(t: TournamentItem, tx: T) {
   return tx("Открыть");
 }
 
-export function TournamentList({ items, featuredId }: { items: TournamentItem[]; featuredId: string | null }) {
+export function TournamentList({ items, featuredId, isNew = false }: { items: TournamentItem[]; featuredId: string | null; /** новая версия: турниры афишами */ isNew?: boolean }) {
   const tx = useT();
   const [filter, setFilter] = useState("all");
   useEffect(() => {
@@ -83,7 +83,7 @@ export function TournamentList({ items, featuredId }: { items: TournamentItem[];
 
   return (
     <div>
-      <div role="group" aria-label={tx("Фильтр турниров")} className="flex gap-1.5 overflow-x-auto p-0.5 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div role="group" aria-label={tx("Фильтр турниров")} className="ds-pills flex gap-1.5 overflow-x-auto p-0.5 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {FILTERS.map((f) => {
           const n = count(f);
           return (
@@ -106,8 +106,15 @@ export function TournamentList({ items, featuredId }: { items: TournamentItem[];
       </div>
 
       <div className="mt-6 space-y-8">
-        {featured && <Featured t={featured} />}
-        {rest.length > 0 && (
+        {isNew && shown.length > 0 && (
+          <div className="nx-cups">
+            {shown.map((t) => (
+              <Poster key={t.id} t={t} />
+            ))}
+          </div>
+        )}
+        {!isNew && featured && <Featured t={featured} />}
+        {!isNew && rest.length > 0 && (
           <div className="row-list flex flex-col gap-1.5">
             {rest.map((t) => (
               <Row key={t.id} t={t} />
@@ -134,6 +141,47 @@ export function TournamentList({ items, featuredId }: { items: TournamentItem[];
         )}
       </div>
     </div>
+  );
+}
+
+/** Турнир афишей (новая версия): обложка во всю карточку, внизу — когда, где, сколько команд и что сделать */
+function Poster({ t }: { t: TournamentItem }) {
+  const tx = useT();
+  return (
+    <Link href={`/tournaments/${t.slug}`} className="nx-cup-card">
+      {t.cover_url && (
+        // eslint-disable-next-line @next/next/no-img-element -- обложка турнира
+        <img src={t.cover_url} alt="" />
+      )}
+      <Status info={tournamentStatus[t.status]} size="sm" />
+      <div>
+        <div>
+          <h2>{t.name}</h2>
+          <p>{[...facts(t, tx), t.private && tx("Закрытый")].filter(Boolean).join(" · ")}</p>
+          <dl>
+            {t.starts_at && (
+              <div>
+                <dt>{tx("Начало")}</dt>
+                <dd>{formatDateTime(t.starts_at, tx.lang)}</dd>
+              </div>
+            )}
+            <div>
+              <dt>{tx("Команды")}</dt>
+              <dd>
+                {t.approved}/{t.max_teams}
+              </dd>
+            </div>
+            {realPrize(t.prize_pool) && (
+              <div>
+                <dt>{tx("Призы")}</dt>
+                <dd>{formatMoney(t.prize_pool)}</dd>
+              </div>
+            )}
+          </dl>
+        </div>
+        <span className={buttonClass("primary", "md")}>{cta(t, tx)}</span>
+      </div>
+    </Link>
   );
 }
 

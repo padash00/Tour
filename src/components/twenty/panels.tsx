@@ -117,7 +117,7 @@ export function Podium({ eyebrow, title, meta, note, places, prizes, emptyText, 
 
 // ───────────────────────── номинации
 
-function nominationNote(n: Nomination, t: T) {
+export function nominationNote(n: Nomination, t: T) {
   const d = n.detail;
   if (d.kind === "total") return t("за вечер");
   if (d.kind === "perMap") return t("в среднем за карту · всего {n}", { n: d.n ?? 0 });

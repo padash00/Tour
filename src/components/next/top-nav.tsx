@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LangSwitch } from "@/components/lang-switch";
 import { isActive, type NavItem } from "@/components/shell/nav";
 import { useNavSection } from "@/components/shell/section";
 import { useT } from "@/lib/i18n/client";
@@ -25,7 +24,6 @@ export function TopNav() {
   const section = useNavSection() ?? pathname;
   const t = useT();
   return (
-    <>
       <nav className="nx-nav" aria-label={t("Основное меню")}>
         {ITEMS.map((item) => {
           const active = item.href === "/" ? section === "/" : isActive(section, item);
@@ -36,7 +34,5 @@ export function TopNav() {
           );
         })}
       </nav>
-      <LangSwitch className="nx-lang" />
-    </>
   );
 }

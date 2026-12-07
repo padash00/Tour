@@ -1,0 +1,509 @@
+/* Новая версия: шапки разделов, рейтинг команд, турниры, чат */
+
+/* ── шапка раздела ── */
+.nx-head {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px clamp(24px, 4 * var(--u), 70px);
+  min-height: 132px;
+  padding: 20px clamp(18px, 2 * var(--u), 32px);
+  border-radius: 14px;
+  background: var(--nx-dark);
+  color: #fff;
+}
+.nx-head > img {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 40%;
+  height: 100%;
+  border-radius: 0 14px 14px 0;
+  object-fit: cover;
+  opacity: 0.34;
+  clip-path: polygon(11% 0, 100% 0, 100% 100%, 0 100%);
+}
+.nx-head::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 40%;
+  background: #ff6a13;
+  clip-path: polygon(11% 0, 13.2% 0, 2.2% 100%, 0 100%);
+  pointer-events: none;
+}
+.nx-head > :not(img) {
+  position: relative;
+  z-index: 1;
+}
+.nx-head h1 {
+  font-size: clamp(38px, 4.4 * var(--u), 68px);
+  font-weight: 800;
+  line-height: 1;
+}
+.nx-head dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px clamp(20px, 2.4 * var(--u), 38px);
+}
+.nx-head dd {
+  font-size: clamp(22px, 2 * var(--u), 32px);
+  font-weight: 800;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.nx-head dt {
+  color: #c3c6cd;
+  font-size: 15px;
+}
+.nx-head-act {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-left: auto;
+}
+.nx-head-act select.field {
+  border-color: #ffffff47;
+  background-color: #16171a;
+  color: #fff;
+  font-weight: 700;
+}
+[data-ui="new"]:where(:has(.nx-wrap)) body:has(.nx-wrap) .nx-head-act .ds-secondary {
+  border-color: #cf4b00;
+  background: var(--nx-orange);
+  color: #16171a;
+}
+[data-ui="new"]:where(:has(.nx-wrap)) body:has(.nx-wrap) .nx-head-act .ds-secondary.nx-calm {
+  border-color: #ffffff47;
+  background: #16171acc;
+  color: #fff;
+}
+.nx-head-act .text-micro {
+  color: #d5d7dc;
+}
+
+/* ── рейтинг команд ── */
+.nx-tlogo {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  border-radius: 10px;
+  background: #23262c;
+  color: #fff;
+  font-family: var(--font-names);
+  font-weight: 800;
+  object-fit: contain;
+}
+.nx-trank {
+  display: grid;
+  gap: 18px;
+}
+.nx-tpodium {
+  display: grid;
+  grid-template-columns: 1.16fr 1fr 1fr;
+  gap: 16px;
+}
+.nx-tpodium > li {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 14px;
+  background: linear-gradient(112deg, transparent 0 70%, #ffffff14 70%), var(--nx-dark);
+  color: #fff;
+}
+.nx-tpodium > .nx-first {
+  background: linear-gradient(112deg, transparent 0 70%, #fff 70% 71.6%, #16171a 71.6%), linear-gradient(160deg, #ff8a42, #ff6a13 70%);
+  color: #16171a;
+}
+.nx-tpodium > li > a {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 22px;
+}
+.nx-tpodium > li > a > span:first-child {
+  position: absolute;
+  top: 12px;
+  right: 22px;
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: 92px;
+  font-weight: 800;
+  line-height: 1;
+}
+.nx-tpodium .nx-tlogo {
+  width: 104px;
+  height: 104px;
+  margin-bottom: 8px;
+  font-size: 24px;
+}
+.nx-tpodium h2 {
+  overflow-wrap: anywhere;
+  font-family: var(--font-names) !important;
+  font-size: clamp(26px, 2.4 * var(--u), 38px) !important;
+  font-weight: 800;
+}
+.nx-tpodium > li > a > b {
+  font-size: 40px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+.nx-tpodium small {
+  font-size: 17px;
+}
+.nx-lineup {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+.nx-lineup a {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+}
+.nx-lineup .nx-cut {
+  width: 48px;
+}
+.nx-lineup strong {
+  width: 100%;
+  overflow: hidden;
+  font-family: var(--font-names);
+  font-size: 13.5px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nx-lineup b {
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1;
+}
+.nx-lineup a:hover strong {
+  text-decoration: underline;
+}
+.nx-tpodium .nx-lineup {
+  margin-top: auto;
+  padding: 14px;
+  background: #16171a;
+  color: #fff;
+}
+.nx-trows {
+  display: grid;
+  gap: 8px;
+}
+.nx-trows > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) 190px;
+  align-items: center;
+  gap: 24px;
+  padding: 12px 22px 12px 0;
+  border: 1px solid var(--color-line);
+  background: var(--nx-panel);
+}
+.nx-trow-team {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+.nx-trow-team > span:first-child {
+  display: grid;
+  flex: none;
+  align-content: center;
+  justify-items: center;
+  width: 74px;
+  height: 68px;
+  margin: -12px 0;
+  padding-right: 10px;
+  background: var(--color-pill);
+  font-family: var(--font-display);
+  font-size: 27px;
+  font-weight: 800;
+  line-height: 1;
+  align-self: stretch;
+  height: auto;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 18px) 100%, 0 100%);
+}
+.nx-trow-team small {
+  color: var(--color-ok);
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.nx-trow-team .nx-down {
+  color: var(--color-danger);
+}
+.nx-trow-team > div {
+  min-width: 0;
+}
+.nx-trow-team strong {
+  display: block;
+  overflow: hidden;
+  font-family: var(--font-names);
+  font-size: 22px;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nx-trow-team:hover strong {
+  text-decoration: underline;
+  text-decoration-color: #ff6a13;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+.nx-trow-team p {
+  color: var(--color-fg-3);
+  font-size: 14.5px;
+}
+.nx-trow-points {
+  display: grid;
+  gap: 7px;
+  text-align: right;
+}
+.nx-trow-points b {
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 1;
+}
+.nx-trow-points i {
+  height: 8px;
+  background: var(--color-pill);
+  transform: skewX(-20deg);
+}
+.nx-trow-points u {
+  display: block;
+  height: 100%;
+  background: #ff6a13;
+}
+
+/* ── турниры афишами ── */
+.nx-cups {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 600px), 1fr));
+  gap: 18px;
+}
+.nx-cup-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--nx-dark);
+  color: #fff;
+}
+.nx-cup-card > img {
+  width: 100%;
+  aspect-ratio: 16 / 8;
+  object-fit: cover;
+}
+.nx-cup-card > .ds-status {
+  position: absolute;
+  top: 18px;
+  left: 18px;
+  background: #ff6a13;
+  color: #16171a;
+}
+.nx-cup-card > div {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 24px 28px;
+  border-top: 6px solid #ff6a13;
+}
+.nx-cup-card > div > span {
+  align-self: flex-start;
+}
+.nx-cup-card:hover > div > span {
+  filter: brightness(1.08);
+}
+.nx-cup-card h2 {
+  font-size: clamp(30px, 3 * var(--u), 46px);
+  font-weight: 800;
+  line-height: 1.05;
+}
+.nx-cup-card p {
+  margin-top: 8px;
+  color: #c3c6cd;
+  font-size: 16px;
+}
+.nx-cup-card dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 34px;
+  margin-top: 20px;
+}
+.nx-cup-card dd {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 800;
+}
+.nx-cup-card dt {
+  color: #b9bcc4;
+  font-size: 15px;
+}
+/* один турнир в списке: обложка слева, сведения справа */
+@media (min-width: 1024px) {
+  .nx-cup-card:only-child {
+    grid-column: 1 / -1;
+    flex-direction: row;
+  }
+  .nx-cup-card:only-child > img {
+    width: 62%;
+    aspect-ratio: 16 / 9;
+  }
+  .nx-cup-card:only-child > div {
+    border-top: 0;
+    border-left: 8px solid #ff6a13;
+  }
+}
+
+/* ── чат ── */
+.nx-chat {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  align-items: start;
+  gap: 20px;
+}
+.nx-chat > div > div {
+  height: calc(100dvh - var(--shell-h) - 250px);
+  min-height: 460px;
+  border-radius: 14px;
+}
+.nx-chat [aria-live] {
+  padding: 20px 24px;
+}
+.nx-chat [aria-live] > div + div {
+  margin-top: 16px;
+}
+.nx-chat [aria-live] a img,
+.nx-chat [aria-live] a > span {
+  width: 44px !important;
+  height: 44px !important;
+  border-radius: 0 !important;
+  clip-path: polygon(16% 0, 100% 0, 100% 84%, 84% 100%, 0 100%, 0 16%);
+}
+.nx-chat [aria-live] .group > a {
+  height: 44px;
+  box-shadow: none;
+}
+.nx-chat [aria-live] .group .flex-wrap > a {
+  font-family: var(--font-names);
+  font-size: 17px;
+  font-weight: 800;
+}
+.nx-chat [aria-live] .group p {
+  margin-top: 3px;
+  color: var(--color-fg);
+  font-size: 16.5px;
+  line-height: 1.45;
+}
+.nx-chat [aria-live] > div > p {
+  width: fit-content;
+  margin: 18px auto;
+  padding: 4px 22px;
+  background: var(--color-pill);
+  font-size: 14px;
+  clip-path: polygon(9px 0, 100% 0, calc(100% - 9px) 100%, 0 100%);
+}
+.nx-chat aside {
+  display: grid;
+  gap: 10px;
+}
+.nx-chat aside a {
+  display: grid;
+  gap: 2px;
+  padding: 16px 20px;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  background: var(--nx-panel);
+}
+.nx-chat aside a:hover {
+  border-color: #ff6a13;
+}
+.nx-chat aside strong {
+  font-family: var(--font-names);
+  font-size: 19px;
+  font-weight: 800;
+}
+.nx-chat aside :is(span, p) {
+  color: var(--color-fg-3);
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+@media (max-width: 1100px) {
+  .nx-tpodium {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .nx-trows > li {
+    grid-template-columns: minmax(0, 1fr) 120px;
+    gap: 14px;
+  }
+  .nx-trows .nx-lineup {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    padding-left: 22px;
+  }
+  .nx-chat {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 760px) {
+  .nx-head {
+    min-height: 0;
+  }
+  .nx-head > img {
+    width: 100%;
+    border-radius: 14px;
+    clip-path: none;
+    opacity: 0.2;
+  }
+  .nx-head::after {
+    inset: auto 0 0;
+    width: 100%;
+    height: 5px;
+    border-radius: 0 0 14px 14px;
+    clip-path: none;
+  }
+  .nx-head-act {
+    justify-content: flex-start;
+    margin: 0;
+  }
+  .nx-trow-team {
+    gap: 10px;
+  }
+  .nx-trow-team > span:first-child {
+    width: 56px;
+    font-size: 21px;
+  }
+  .nx-trow-team .nx-tlogo {
+    width: 44px;
+    height: 44px;
+  }
+  .nx-trow-team strong {
+    font-size: 18px;
+  }
+  .nx-trow-points b {
+    font-size: 26px;
+  }
+  .nx-trows > li {
+    grid-template-columns: minmax(0, 1fr) 74px;
+    padding-right: 12px;
+  }
+  .nx-trows .nx-lineup {
+    padding-left: 12px;
+  }
+  .nx-lineup .nx-cut {
+    width: 42px;
+  }
+  .nx-lineup strong {
+    font-size: 12px;
+  }
+}

@@ -1,0 +1,509 @@
+/* Новая версия: игры карточками, турниры и оружие в профиле; комната — две команды друг напротив друга */
+
+/* ── сыгранные игры ── */
+.nx-plays {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 252px), 1fr));
+  gap: 14px;
+}
+.nx-plays > a {
+  display: grid;
+  align-content: start;
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  background: var(--nx-panel);
+}
+.nx-plays > a:hover {
+  border-color: #ff6a13;
+}
+.nx-play-top {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  height: 112px;
+  margin-bottom: 12px;
+  background: #16171a;
+  color: #fff;
+}
+.nx-play-top > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.5;
+}
+.nx-plays > a:not(.nx-play-won) .nx-play-top > img {
+  filter: saturate(0.2);
+  opacity: 0.32;
+}
+.nx-play-top > b {
+  position: relative;
+  padding: 0 0 8px 16px;
+  font-size: 50px;
+  font-weight: 800;
+  line-height: 1;
+}
+.nx-play-top > em {
+  position: relative;
+  padding: 5px 16px 5px 24px;
+  background: #2f333b;
+  font-family: var(--font-names);
+  font-style: normal;
+  font-weight: 800;
+  clip-path: polygon(12px 0, 100% 0, 100% 100%, 0 100%);
+}
+.nx-play-plain .nx-play-top > img {
+  filter: none !important;
+  opacity: 0.5 !important;
+}
+.nx-play-won .nx-play-top > em {
+  background: #ff6a13;
+  color: #16171a;
+}
+.nx-plays > a > :is(strong, small) {
+  overflow: hidden;
+  padding: 0 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nx-plays > a > strong {
+  font-family: var(--font-names);
+  font-size: 18px;
+  font-weight: 800;
+}
+.nx-plays > a > small {
+  color: var(--color-fg-3);
+  font-size: 14px;
+}
+.nx-play-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  padding: 10px 16px 14px;
+  color: var(--color-fg-3);
+  font-size: 14px;
+}
+.nx-play-stats b {
+  color: var(--color-fg);
+  font-size: 18px;
+  font-weight: 800;
+}
+
+/* ── турниры игрока ── */
+.nx-pcup {
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--nx-dark);
+  color: #fff;
+}
+.nx-pcup > h2 {
+  padding: 18px 26px 14px;
+  font-size: 26px;
+  font-weight: 800;
+}
+.nx-pcup-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 22px;
+  padding: 16px 26px;
+  border-top: 1px solid #ffffff1f;
+}
+.nx-pcup-item.nx-first {
+  background: linear-gradient(112deg, transparent 0 86%, #fff 86% 87%, #16171a 87%), #ff6a13;
+  color: #16171a;
+}
+.nx-pcup-item:hover strong {
+  text-decoration: underline;
+}
+.nx-pcup-item > b {
+  font-size: 74px;
+  font-weight: 800;
+  line-height: 0.9;
+}
+.nx-pcup-item strong {
+  display: block;
+  font-family: var(--font-names);
+  font-size: 27px;
+  font-weight: 800;
+  line-height: 1.15;
+}
+.nx-pcup-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.nx-pcup-tags em {
+  padding: 3px 18px;
+  background: #16171a;
+  color: #fff;
+  font-family: var(--font-names);
+  font-style: normal;
+  font-weight: 700;
+  clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+}
+.nx-pcup-nums {
+  display: flex;
+  gap: 20px;
+  margin-left: auto;
+}
+.nx-pcup-nums b {
+  font-size: 22px;
+}
+.nx-pcup dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 18px 20px;
+  padding: 22px 26px 24px;
+}
+.nx-pcup dd {
+  font-size: clamp(28px, 2.5 * var(--u), 38px);
+  font-weight: 800;
+  line-height: 1;
+}
+.nx-pcup dt {
+  margin-top: 5px;
+  color: #b9bcc4;
+  font-size: 14.5px;
+  line-height: 1.25;
+}
+
+/* ── карты ── */
+.nx-pmaps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 12px;
+}
+.nx-pmaps li {
+  position: relative;
+  display: grid;
+  align-content: end;
+  height: 176px;
+  padding: 14px 16px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #16171a;
+  color: #fff;
+}
+.nx-pmaps img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.55;
+}
+.nx-pmaps li::after {
+  content: "";
+  position: absolute;
+  inset: 30% 0 0;
+  background: linear-gradient(transparent, #0b0c0ee6);
+}
+.nx-pmaps :is(b, strong, small) {
+  position: relative;
+  z-index: 1;
+}
+.nx-pmaps b {
+  font-size: 42px;
+  font-weight: 800;
+  line-height: 1;
+}
+.nx-pmaps strong {
+  font-family: var(--font-names);
+  font-size: 19px;
+  font-weight: 800;
+}
+.nx-pmaps small {
+  color: #d5d7dc;
+  font-size: 14px;
+}
+
+/* ── оружие: первое крупно ── */
+.nx-pguns {
+  display: grid;
+  grid-template-columns: 1.7fr repeat(3, 1fr);
+  gap: 12px;
+}
+.nx-pguns li {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: end;
+  align-items: end;
+  min-height: 150px;
+  padding: 12px 16px;
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  background: var(--nx-panel);
+}
+.nx-pguns li:first-child {
+  grid-row: span 2;
+  padding: 20px 24px;
+  border: 0;
+  background: linear-gradient(112deg, transparent 0 62%, #ff6a13 62% 64%, #2b2e35 64%), #16171a;
+  color: #fff;
+}
+.nx-pguns img {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  width: 62%;
+  height: 76px;
+  object-fit: contain;
+  object-position: right top;
+}
+.nx-pguns li:first-child img {
+  top: 12%;
+  right: 5%;
+  width: 84%;
+  height: 52%;
+  object-position: center;
+}
+.nx-pguns strong {
+  font-family: var(--font-names);
+  font-size: 18px;
+  font-weight: 800;
+}
+.nx-pguns b {
+  grid-row: span 2;
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 1;
+}
+.nx-pguns small {
+  color: var(--color-fg-3);
+  font-size: 13.5px;
+}
+.nx-pguns li:first-child strong {
+  font-size: 32px;
+  line-height: 1.1;
+}
+.nx-pguns li:first-child b {
+  font-size: 76px;
+}
+.nx-pguns li:first-child small {
+  color: #d5d7dc;
+  font-size: 16px;
+}
+
+/* ── комната: команды с двух сторон, игроки строками ── */
+.nx-sides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 16px;
+}
+.nx-sides .nx-lane {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.nx-sides .nx-lane > header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 14px;
+  align-items: center;
+  min-height: 92px;
+  padding: 12px 20px 12px 44px;
+  background: linear-gradient(98deg, var(--team) 0 18px, #fff 18px 23px, transparent 23px), var(--nx-dark);
+}
+.nx-sides .nx-lane > header :is(h2, form) {
+  grid-column: 1;
+  grid-row: 1;
+  overflow: hidden;
+  font-size: 23px;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nx-sides .nx-lane > header b {
+  grid-row: 1 / 4;
+  grid-column: 2;
+  margin: 0;
+  font-size: 40px;
+}
+.nx-sides .nx-lane > header p {
+  grid-column: 1;
+}
+/* правая команда зеркальна */
+.nx-sides .nx-lane:last-child > header {
+  grid-template-columns: auto minmax(0, 1fr);
+  padding: 12px 44px 12px 20px;
+  background: linear-gradient(98deg, transparent 0 calc(100% - 23px), #fff calc(100% - 23px) calc(100% - 18px), var(--team) calc(100% - 18px)), var(--nx-dark);
+  text-align: right;
+}
+.nx-sides .nx-lane:last-child > header :is(h2, form, p) {
+  grid-column: 2;
+}
+.nx-sides .nx-lane:last-child > header b {
+  grid-column: 1;
+}
+.nx-sides .nx-lane-cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 0;
+}
+.nx-sides .nx-tile {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: flex-start;
+}
+.nx-sides .nx-tile > a {
+  flex: 1;
+  grid-template-columns: 88px minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) auto auto auto minmax(0, 1fr);
+  column-gap: 14px;
+  height: 88px;
+  padding: 0;
+}
+.nx-sides .nx-tile > a > :is(img, .nx-tile-letter) {
+  grid-row: 1 / -1;
+  grid-column: 1;
+  width: 88px;
+  height: 88px;
+  font-size: 36px;
+}
+.nx-sides .nx-tile > a > strong {
+  grid-row: 2;
+  grid-column: 2;
+  margin: 0;
+  padding: 0;
+  font-size: 19px;
+  line-height: 1.25;
+}
+.nx-sides .nx-tile > a > small {
+  grid-row: 3;
+  grid-column: 2;
+  padding: 0;
+}
+.nx-sides .nx-tile > a > em {
+  grid-row: 4;
+  grid-column: 2;
+  margin: 2px 0 0;
+  padding: 0 14px;
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+}
+.nx-sides .nx-tile > a > b {
+  position: static;
+  grid-row: 1 / -1;
+  grid-column: 3;
+  align-self: center;
+  padding: 6px 18px;
+  font-size: 22px;
+  clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+}
+/* справа — зеркально: лицо у внешнего края, рейтинги обеих команд смотрят друг на друга */
+@media (min-width: 761px) {
+  .nx-sides .nx-lane:last-child .nx-tile:not(.nx-tile-bot) {
+    flex-direction: row-reverse;
+  }
+  .nx-sides .nx-lane:last-child .nx-tile > a {
+    grid-template-columns: auto minmax(0, 1fr) 88px;
+  }
+  .nx-sides .nx-lane:last-child .nx-tile > a > :is(img, .nx-tile-letter) {
+    grid-column: 3;
+  }
+  .nx-sides .nx-lane:last-child .nx-tile > a > b {
+    grid-column: 1;
+    margin-left: 8px;
+  }
+  .nx-sides .nx-lane:last-child .nx-tile > a > :is(strong, small, em) {
+    justify-self: end;
+    max-width: 100%;
+  }
+}
+.nx-sides .nx-tile-corner {
+  position: static;
+  padding: 0 8px;
+}
+.nx-sides .nx-tile > :is(p, .rounded-chip) {
+  flex-basis: 100%;
+  padding: 5px 14px;
+  border-top: 1px solid var(--color-line);
+}
+.nx-sides .nx-tile-bot {
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  gap: 12px;
+  min-height: 90px;
+  padding: 0 16px;
+  text-align: left;
+}
+.nx-sides .nx-tile-bot > p {
+  flex: 1;
+  padding: 0;
+  border: 0;
+}
+.nx-sides .nx-tile-bot strong {
+  flex: none;
+  margin: 0;
+  padding: 0;
+}
+.nx-sides .nx-tile-bot button {
+  flex: none;
+  white-space: nowrap;
+}
+.nx-sides .nx-seat button {
+  white-space: nowrap;
+}
+.nx-sides .nx-seat {
+  grid-template-rows: auto;
+  grid-template-columns: minmax(0, 1fr) auto;
+  border: 2px dashed var(--color-line-strong);
+}
+.nx-sides .nx-tile-free {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 14px;
+  min-height: 86px;
+  padding: 0 30px;
+  border: 0;
+}
+.nx-sides .nx-seat > button:last-child:not(:first-child) {
+  padding: 0 20px;
+  border-left: 1px solid var(--color-line);
+}
+.nx-sides .nx-seat button:hover {
+  background: var(--color-pill);
+  color: var(--color-fg);
+}
+
+@media (max-width: 900px) {
+  .nx-pguns {
+    grid-template-columns: 1fr 1fr;
+  }
+  .nx-pguns li:first-child {
+    grid-row: auto;
+    grid-column: 1 / -1;
+    min-height: 210px;
+  }
+  .nx-sides .nx-tile > a {
+    grid-template-columns: 72px minmax(0, 1fr) auto;
+    height: 72px;
+  }
+  .nx-sides .nx-tile > a > :is(img, .nx-tile-letter) {
+    width: 72px;
+    height: 72px;
+  }
+}
+@media (max-width: 760px) {
+  .nx-sides {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .nx-sides .nx-lane-cards {
+    overflow: visible;
+  }
+}
+
+.nx-prof-parts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 32px;
+}

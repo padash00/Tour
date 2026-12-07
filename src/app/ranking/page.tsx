@@ -1,3 +1,5 @@
+import { PageHead, TeamRanking } from "@/components/next/page-head";
+import { newUi } from "@/lib/ui-version-server";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowDown, ArrowUp, Minus, Trophy } from "lucide-react";
@@ -24,15 +26,27 @@ export default async function RankingPage() {
   const t = await getT();
   const lang = await getLang();
   const { rows, updatedAt } = await getTeamRanking();
+  const isNew = await newUi();
 
   return (
     <Container className="pb-16 pt-8 sm:pt-10">
-      <header>
-        <PageTitle>{t("Рейтинг команд")}</PageTitle>
-        <p className="mt-1 max-w-read text-meta text-fg-3">
-          {t("Очки за места в турнирах и победы над сильными соперниками за последний год. Обновлено {date}.", { date: formatShortDateTime(updatedAt, lang) })}
-        </p>
-      </header>
+      {isNew ? (
+        <PageHead
+          title={t("Рейтинг команд")}
+          map="de_inferno"
+          stats={[
+            { value: rows.length, label: t.plural(rows.length, "команда", "команды", "команд") },
+            { value: rows[0]?.points ?? 0, label: t("очков у лидера") },
+          ]}
+        />
+      ) : (
+        <header>
+          <PageTitle>{t("Рейтинг команд")}</PageTitle>
+          <p className="mt-1 max-w-read text-meta text-fg-3">
+            {t("Очки за места в турнирах и победы над сильными соперниками за последний год. Обновлено {date}.", { date: formatShortDateTime(updatedAt, lang) })}
+          </p>
+        </header>
+      )}
       <div className="mt-6">
         <TeamsNav />
       </div>
@@ -40,6 +54,8 @@ export default async function RankingPage() {
       <div className="pt-8">
         {rows.length === 0 ? (
           <EmptyState icon={<Trophy />} title={t("Рейтинг появится после первых турниров")} text={t("Команды получают очки за места в турнирах 5×5 и победы в матчах.")} />
+        ) : isNew ? (
+          <TeamRanking rows={rows} t={t} />
         ) : (
           <ol className="space-y-3">
             {rows.map((r) => (

@@ -1,3 +1,5 @@
+import { PageHead } from "@/components/next/page-head";
+import { newUi } from "@/lib/ui-version-server";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getCurrentPlayer, isAdmin } from "@/lib/auth";
@@ -24,6 +26,7 @@ const ORDER: Record<string, number> = { live: 0, checkin: 1, registration: 2, re
 export default async function TournamentsPage() {
   const tx = await getT();
   const [open, featured, me] = await Promise.all([listPublicTournaments(), getFeaturedTournament(), getCurrentPlayer()]);
+  const isNew = await newUi();
   // закрытые турниры видит только администратор — с пометкой «Закрытый»
   const closed = isAdmin(me) ? await listPrivateTournaments() : [];
   const all = [...open, ...closed];
@@ -52,16 +55,29 @@ export default async function TournamentsPage() {
 
   return (
     <Container className="pt-8 sm:pt-10">
-      <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <PageTitle>{tx("Турниры")}</PageTitle>
-          <p className="mt-1 text-meta text-fg-3">{tx("Турниры по CS2 на серверах клуба F16 Arena.")}</p>
+      {isNew ? (
+        <div className="mb-6">
+          <PageHead
+            title={tx("Турниры")}
+            map="de_mirage"
+            stats={[
+              { value: items.filter((x) => x.status === "registration").length, label: tx("открыта запись") },
+              { value: items.filter((x) => x.status === "finished").length, label: tx("сыграно") },
+            ]}
+          />
         </div>
-        <Link href="/stats" className="text-meta font-medium text-accent hover:text-accent-strong">
-          {tx("Рейтинг и статистика →")}
-        </Link>
-      </header>
-      <TournamentList items={items} featuredId={current?.id ?? null} />
+      ) : (
+        <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <PageTitle>{tx("Турниры")}</PageTitle>
+            <p className="mt-1 text-meta text-fg-3">{tx("Турниры по CS2 на серверах клуба F16 Arena.")}</p>
+          </div>
+          <Link href="/stats" className="text-meta font-medium text-accent hover:text-accent-strong">
+            {tx("Рейтинг и статистика →")}
+          </Link>
+        </header>
+      )}
+      <TournamentList items={items} featuredId={current?.id ?? null} isNew={isNew} />
     </Container>
   );
 }

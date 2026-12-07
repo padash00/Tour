@@ -197,7 +197,7 @@ const statRowsCached = cache(async (tournamentId?: string, playerId?: string, ma
  * MatchZy присылает KAST и первые фраги нулями — считаем их сами по сохранённым событиям раундов
  * (match_rounds из HTTP-лога сервера). Только для карт, где MatchZy их не дал.
  */
-async function attachLogFacts(rows: MapStatRow[]) {
+async function attachLogFacts<R extends MapStatRow>(rows: R[]): Promise<R[]> {
   const empty = new Set<string>();
   const byMap = new Map<string, MapStatRow[]>();
   for (const r of rows) {
@@ -607,7 +607,7 @@ export async function getPlayerMapHistory(playerId: string) {
     .order("updated_at", { ascending: false })
     .limit(30)
     .overrideTypes<{ multi_kills: MapStatRow["multi_kills"] }[]>();
-  const rows = await attachSwing(data ?? []);
+  const rows = await attachLogFacts(await attachSwing(data ?? []));
   return rows.map((r) => {
     const agg = aggregatePlayers([r])[0];
     const map = r.match.maps.find((x) => x.map_number === r.map_number);

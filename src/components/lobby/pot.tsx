@@ -99,11 +99,18 @@ export function CreatePotButton({ loggedIn, className }: { loggedIn: boolean; cl
           </>
         }
       >
+        {/* итог сбора крупно: виден только в новой версии сайта (nx-only) */}
+        <aside className="nx-only nx-sum" aria-hidden>
+          <p>{t("Банк")}</p>
+          <b>{bank > 0 ? `${money(bank)} ₸` : "—"}</b>
+          <p>{bank > 0 ? t("взнос {sum}", { sum: `${money(feeNum)} ₸` }) : t("Без взноса")}</p>
+          <p>{t("{n} игроков", { n: count })}</p>
+        </aside>
         <SizePicker players={players} format={format} onPlayers={setPlayers} onFormat={setFormat} small="10" />
 
         <div className="mt-5 text-[14px] font-semibold text-fg">{t("Кто может играть")}</div>
         <p className="mt-1 text-meta text-fg-3">{t("Тир считается по FACEIT ELO. Игрок вне выбранных тиров в игру не попадёт — только наблюдателем.")}</p>
-        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
+        <div className="ds-tiers mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
           {TIERS.map((tier) => {
             const on = tiers.includes(tier);
             return (
@@ -117,7 +124,7 @@ export function CreatePotButton({ loggedIn, className }: { loggedIn: boolean; cl
                   on ? "border-accent/45 bg-accent-dim" : "border-line-subtle bg-surface opacity-60 hover:opacity-100",
                 )}
               >
-                <span className="num block text-[18px] font-bold leading-none" style={{ color: TIER_COLOR[tier] }}>
+                <span className="num block text-[18px] font-bold leading-none" style={{ color: TIER_COLOR[tier], "--tier": TIER_COLOR[tier] } as React.CSSProperties}>
                   {tier}
                 </span>
                 <span className="num mt-1.5 block text-micro text-fg-3">{tierRange(tier)}</span>
@@ -173,7 +180,7 @@ export function CreatePotButton({ loggedIn, className }: { loggedIn: boolean; cl
   );
 }
 
-const POT_DISCLAIMER = tr(
+export const POT_DISCLAIMER = tr(
   "Взносы игроки передают организатору сами. F16 Arena только даёт сервер и страницу игры: денег не принимает, не хранит и за расчёты между игроками не отвечает.",
 );
 

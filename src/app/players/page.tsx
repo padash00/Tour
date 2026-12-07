@@ -1,3 +1,6 @@
+import { PageHead } from "@/components/next/page-head";
+import { newUi } from "@/lib/ui-version-server";
+import { buttonClass } from "@/components/ds";
 import type { Metadata } from "next";
 import { AdminBadge } from "@/components/admin-badge";
 import { isPremium } from "@/lib/premium";
@@ -28,6 +31,7 @@ export default async function PlayersPage(props: PageProps<"/players">) {
   const sp = await props.searchParams;
   const onlyOnline = sp.online === "1";
   const [all, board] = await Promise.all([listPlayers(), getPlayerLeaderboard()]);
+  const isNew = await newUi();
   const now = serverNow();
   // кто сейчас на сайте — сверху
   const sorted = [...all].sort((a, b) => Number(isOnline(b.last_seen_at, now)) - Number(isOnline(a.last_seen_at, now)));
@@ -37,19 +41,34 @@ export default async function PlayersPage(props: PageProps<"/players">) {
 
   return (
     <Container width="wide" className="pb-16 pt-8 sm:pt-10">
-      <header>
-        <PageTitle>{t("Игроки")}</PageTitle>
-        <p className="mt-1 text-meta text-fg-3">{all.length ? t("{players} на платформе F16 Arena.", { players: `${all.length} ${t.plural(all.length, "игрок", "игрока", "игроков")}` }) : t("Игроки появятся после первого входа через Steam.")}</p>
-        <div className="mt-3 flex flex-wrap gap-2 text-[14px] font-semibold">
-          <Link href="/players" className={cn("rounded-full border px-3 py-1.5", !onlyOnline ? "border-accent bg-accent-dim text-fg" : "border-line text-fg-3 hover:text-fg")}>
-            {t("Все")}
+      {isNew ? (
+        <PageHead
+          title={t("Игроки")}
+          map="de_dust2"
+          stats={[
+            { value: all.length, label: t.plural(all.length, "игрок", "игрока", "игроков") },
+            { value: onlineCount, label: t("сейчас на сайте") },
+          ]}
+        >
+          <Link href={onlyOnline ? "/players" : "/players?online=1"} className={buttonClass("secondary", "md", "nx-calm")}>
+            {onlyOnline ? t("Показать всех") : t("Только в сети")}
           </Link>
-          <Link href="/players?online=1" className={cn("inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5", onlyOnline ? "border-accent bg-accent-dim text-fg" : "border-line text-fg-3 hover:text-fg")}>
-            <span className="size-2 rounded-full bg-ok" aria-hidden />
-            {t("Сейчас в сети · {n}", { n: onlineCount })}
-          </Link>
-        </div>
-      </header>
+        </PageHead>
+      ) : (
+        <header>
+          <PageTitle>{t("Игроки")}</PageTitle>
+          <p className="mt-1 text-meta text-fg-3">{all.length ? t("{players} на платформе F16 Arena.", { players: `${all.length} ${t.plural(all.length, "игрок", "игрока", "игроков")}` }) : t("Игроки появятся после первого входа через Steam.")}</p>
+          <div className="mt-3 flex flex-wrap gap-2 text-[14px] font-semibold">
+            <Link href="/players" className={cn("rounded-full border px-3 py-1.5", !onlyOnline ? "border-accent bg-accent-dim text-fg" : "border-line text-fg-3 hover:text-fg")}>
+              {t("Все")}
+            </Link>
+            <Link href="/players?online=1" className={cn("inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5", onlyOnline ? "border-accent bg-accent-dim text-fg" : "border-line text-fg-3 hover:text-fg")}>
+              <span className="size-2 rounded-full bg-ok" aria-hidden />
+              {t("Сейчас в сети · {n}", { n: onlineCount })}
+            </Link>
+          </div>
+        </header>
+      )}
 
       {players.length > 0 && <ClientFilter scope="players" placeholder={t("Ник или SteamID")} className="mt-8 mb-5 max-w-xl" />}
 

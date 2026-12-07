@@ -25,8 +25,9 @@ const TONE: Record<StatusTone, string> = {
 export function Status({ info, size = "md", className }: { info: StatusInfo; size?: "sm" | "md"; className?: string }) {
   return (
     <span
+      data-tone={info.tone}
       className={cn(
-        "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border font-bold",
+        "ds-status inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border font-bold",
         size === "sm" ? "h-7 px-2.5 text-[12.5px]" : "h-8 px-3 text-[14px]",
         TONE[info.tone],
         className,

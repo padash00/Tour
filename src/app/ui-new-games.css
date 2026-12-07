@@ -1,0 +1,260 @@
+/* Вкладка «Игры» в новой версии: вечера и афиши матчей */
+.nx-nights {
+  display: grid;
+  gap: 36px;
+}
+.nx-night {
+  display: grid;
+  gap: 12px;
+}
+.nx-night > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 24px;
+  margin-bottom: 4px;
+}
+.nx-night > header > div {
+  margin-right: auto;
+}
+.nx-night h3 {
+  font-size: clamp(26px, 2.4 * var(--u), 36px);
+  font-weight: 800;
+  line-height: 1.1;
+}
+.nx-night > header p {
+  color: var(--color-fg-3);
+}
+.nx-lead {
+  display: flex;
+  align-items: stretch;
+  overflow: hidden;
+  border-radius: 10px 0 0 10px;
+}
+.nx-lead > span:not(.nx-g-letter) {
+  display: grid;
+  align-content: center;
+  padding: 6px 34px 6px 14px;
+  background: var(--color-surface);
+  line-height: 1.3;
+}
+.nx-lead :is(img, .nx-g-letter) {
+  width: 56px;
+  height: 56px;
+}
+.nx-lead small {
+  color: var(--color-fg-3);
+  font-size: 13px;
+}
+/* плашка числа растёт вместе с ним: 87, 123 и 1204 стоят внутри целиком */
+.nx-lead > b {
+  display: grid;
+  place-items: center;
+  margin-left: -16px;
+  padding: 0 28px;
+  background: #ff6a13;
+  color: #16171a;
+  font-size: 26px;
+  font-weight: 800;
+  clip-path: polygon(16px 0, 100% 0, calc(100% - 16px) 100%, 0 100%);
+}
+
+/* ── афиша ── */
+.nx-game {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(220px, 19 * var(--u), 290px) minmax(0, 1fr);
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: 14px;
+  background: var(--nx-panel);
+  box-shadow: var(--nx-shadow);
+}
+.nx-g-side {
+  min-width: 0;
+  padding: 16px 18px 18px;
+}
+.nx-g-side h4 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+  color: var(--color-fg-3);
+  font-size: clamp(17px, 1.4 * var(--u), 22px);
+  font-weight: 700;
+}
+.nx-g-side:last-child h4 {
+  flex-direction: row-reverse;
+}
+.nx-g-side h4 span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nx-g-won h4 {
+  color: var(--color-fg);
+}
+.nx-g-side em {
+  flex: none;
+  padding: 3px 16px;
+  background: #ff6a13;
+  color: #16171a;
+  font-size: 14px;
+  font-style: normal;
+  clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+}
+.nx-g-side ul {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+.nx-g-side li a {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  text-align: center;
+}
+.nx-lead img {
+  object-fit: cover;
+}
+.nx-game :is(img, .nx-g-letter) {
+  object-fit: cover;
+  clip-path: polygon(16% 0, 100% 0, 100% 84%, 84% 100%, 0 100%, 0 16%);
+}
+.nx-g-side :is(img, .nx-g-letter) {
+  width: min(100%, 84px);
+  aspect-ratio: 1;
+  transition: transform 0.16s;
+}
+.nx-g-letter {
+  display: grid;
+  place-items: center;
+  background: #2b2e35;
+  color: #fff;
+  font-size: 28px;
+  font-weight: 800;
+}
+/* проигравшие чуть тише, чтобы победитель читался с одного взгляда */
+.nx-g-side:not(.nx-g-won) :is(img, .nx-g-letter) {
+  filter: saturate(0.45);
+  opacity: 0.8;
+}
+.nx-g-side a:hover :is(img, .nx-g-letter) {
+  filter: none;
+  opacity: 1;
+  transform: translateY(-3px);
+}
+.nx-g-side strong {
+  width: 100%;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nx-g-side b {
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1;
+}
+.nx-g-side b small {
+  color: var(--color-fg-3);
+  font-size: 0.75em;
+  font-weight: 600;
+}
+.nx-g-best b {
+  padding: 4px 10px;
+  margin-top: -4px;
+  background: #ff6a13;
+  color: #16171a;
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+}
+.nx-g-best b small {
+  color: #16171a;
+}
+
+/* ── середина: счёт на фото карты ── */
+.nx-g-mid {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 14px 34px;
+  background: #16171a;
+  color: #fff;
+  text-align: center;
+  clip-path: polygon(26px 0, 100% 0, calc(100% - 26px) 100%, 0 100%);
+}
+.nx-game .nx-g-mid > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.38;
+  clip-path: none;
+  transition: opacity 0.16s;
+}
+.nx-g-mid:hover > img {
+  opacity: 0.2;
+}
+.nx-g-mid > :not(img) {
+  position: relative;
+}
+.nx-g-mid > span {
+  color: #d5d7dc;
+  font-size: 14px;
+}
+.nx-g-mid > b {
+  font-size: clamp(46px, 4.4 * var(--u), 66px);
+  font-weight: 800;
+  line-height: 1;
+}
+.nx-g-mid i {
+  color: #b4b8c0;
+  font-style: normal;
+}
+.nx-g-mid i.on {
+  color: #ff8a42;
+}
+.nx-g-mid ul {
+  font-size: 15px;
+  line-height: 1.5;
+}
+.nx-g-mid .nx-g-more {
+  color: #fff;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: #ff6a13;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+@media (max-width: 1023px) {
+  .nx-game {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .nx-g-mid {
+    order: -1;
+    padding: 16px;
+    clip-path: none;
+  }
+  .nx-g-side {
+    padding: 14px 12px;
+  }
+  .nx-g-side:last-child {
+    border-top: 1px solid var(--color-line);
+  }
+  .nx-g-side:last-child h4 {
+    flex-direction: row;
+  }
+  .nx-g-side ul {
+    gap: 6px;
+  }
+  .nx-g-side strong {
+    font-size: 12.5px;
+  }
+  .nx-g-side b {
+    font-size: 16px;
+  }
+}

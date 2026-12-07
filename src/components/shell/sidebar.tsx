@@ -228,15 +228,16 @@ export function SiteSidebar() {
 }
 
 /** Нижняя панель на телефоне: пять разделов крупно, с подписями */
-export function MobileTabBar() {
+export function MobileTabBar({ isNew = false }: { /** новая версия сайта: Микс вместо матчей турниров */ isNew?: boolean }) {
   const pathname = usePathname();
   const { player } = useViewer();
   const t = useT();
   if (noChrome(pathname)) return null;
   const items = [
     { href: "/", label: tr("Главная"), Icon: Home, active: pathname === "/" },
+    ...(isNew ? [{ href: "/twenty", label: tr("Микс"), Icon: Crown, active: pathname.startsWith("/twenty") }] : []),
     { href: "/tournaments", label: tr("Турниры"), Icon: Trophy, active: pathname.startsWith("/tournaments") },
-    { href: "/matches", label: tr("Матчи"), Icon: Crosshair, active: pathname.startsWith("/matches") },
+    ...(isNew ? [] : [{ href: "/matches", label: tr("Матчи"), Icon: Crosshair, active: pathname.startsWith("/matches") }]),
     { href: "/lobbies", label: tr("Лобби"), Icon: Users, active: pathname.startsWith("/lobb") },
     player
       ? { href: "/me", label: tr("Профиль"), Icon: User, active: pathname === "/me" || pathname.startsWith("/team") }

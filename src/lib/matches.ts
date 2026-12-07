@@ -71,7 +71,7 @@ export async function getVisibleMatch(id: string): Promise<MatchFull | null> {
 export const getTeamMatches = cache(async (teamId: string): Promise<(MatchWithTeams & { tournament: Tournament })[]> => {
   const { data } = await db()
     .from("matches")
-    .select(`${MATCH_SELECT}, tournament:tournaments(*)`)
+    .select(`${MATCH_SELECT}, ${LIVE_MAPS}, tournament:tournaments(*)`)
     .or(`team1_id.eq.${teamId},team2_id.eq.${teamId}`)
     .neq("status", "cancelled")
     .order("number");

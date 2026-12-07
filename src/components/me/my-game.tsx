@@ -1,3 +1,8 @@
+import { CupPosters } from "@/components/next/cup";
+import { TournamentTeams } from "@/components/next/cup-info";
+import { eloAverage } from "@/lib/data";
+import { getMapImages } from "@/lib/settings";
+import { newUi } from "@/lib/ui-version-server";
 import Link from "next/link";
 import { ArrowRight, FileText, Gamepad2, Settings, Trophy, Users } from "lucide-react";
 import type { ReactNode } from "react";
@@ -199,6 +204,117 @@ export async function MyGame({ player }: { player: Player }) {
     };
   } else if (openTournament) {
     current = { tone: "neutral", eyebrow: t("Регистрация открыта"), title: openTournament.name, text: t("Заявку на турнир подаёт капитан команды."), cta: { href: `/tournaments/${openTournament.slug}`, label: t("Страница турнира") } };
+  }
+
+  if (await newUi()) {
+    const images = await getMapImages();
+    const rest = [...upcoming.filter((m) => m.id !== next?.id), ...recent].slice(0, 8);
+    const stage = (m: { id: string }) => teamMatches.find((x) => x.id === m.id)?.tournament.name ?? "";
+    return (
+      <div className="nx-prof-parts">
+        <LiveRefresh watch="matches" intervalMs={5000} />
+        {current && <CurrentActivity c={current} />}
+        {printable.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {printable.map((r) => (
+              <Button key={r.id} href={`/tournaments/${r.tournament.slug}/application`} size="sm" icon={<FileText />}>
+                {t("Скачать заявку")}
+                {printable.length > 1 ? ` · ${r.tournament.name}` : ""}
+              </Button>
+            ))}
+          </div>
+        )}
+        {next && (
+          <section>
+            <div className="nx-over-title">
+              <h2>{t("Ближайший матч")}</h2>
+            </div>
+            <CupPosters matches={[next]} stage={stage} images={images} lead t={t} />
+          </section>
+        )}
+        <div className="nx-todo">
+          {activeRegs.map((r) => (
+            <div key={r.id} className="nx-nolob">
+              <div>
+                <strong>
+                  <Link href={`/tournaments/${r.tournament.slug}`}>{r.tournament.name}</Link>
+                </strong>
+                <p>{t("Старт {when}", { when: formatDateTime(r.tournament.starts_at, t.lang) })}</p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Status info={registrationStatus[r.status]} size="sm" />
+                {r.tournament.status === "checkin" && r.status === "approved" && !r.checked_in_at && (isCaptain || solo) && (
+                  <Button href={`/tournaments/${r.tournament.slug}/checkin`} size="sm">
+                    {t("Check-in")}
+                  </Button>
+                )}
+              </div>
+            </div>
+          ))}
+          {!activeRegs.length && (
+            <div className="nx-nolob">
+              <div>
+                <strong>{t("Вы не заявлены на турнир")}</strong>
+                <p>{openTournament ? t("Открыта регистрация: {name}", { name: openTournament.name }) : t("Сейчас регистрация нигде не открыта.")}</p>
+              </div>
+              <Button href={openTournament ? `/tournaments/${openTournament.slug}` : "/tournaments"} variant="secondary">
+                {t("Турниры")}
+              </Button>
+            </div>
+          )}
+          {!membership && (
+            <div className="nx-nolob">
+              <div>
+                <strong>{t("Вы не в команде")}</strong>
+                <p>{t("Команда нужна только для турниров, в Миксе можно играть без неё.")}</p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button href="/team/create" variant="secondary">
+                  {t("Создать команду")}
+                </Button>
+                <Button href="/find" variant="secondary">
+                  {t("Найти команду")}
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+        {membership && (
+          <section>
+            <div className="nx-over-title">
+              <h2>{t("Моя команда")}</h2>
+            </div>
+            <TournamentTeams
+              t={t}
+              solo={false}
+              max={0}
+              teams={[
+                {
+                  id: membership.team.id,
+                  name: membership.team.name,
+                  tag: membership.team.tag,
+                  logo: membership.team.logo_url,
+                  region: isCaptain ? t("Вы капитан") : t("Вы игрок"),
+                  href: "/team",
+                  elo: eloAverage(members.filter((m) => m.role !== "substitute").map((m) => m.player.faceit_elo)),
+                  seed: null,
+                  checked: false,
+                  players: members.map((m) => ({ id: m.id, steam_id: m.player.steam_id, nickname: m.player.nickname, avatar: m.player.avatar_url, captain: m.player.id === membership.team.captain_id, sub: m.role === "substitute" })),
+                },
+              ]}
+            />
+          </section>
+        )}
+        {rest.length > 0 && (
+          <section>
+            <div className="nx-over-title">
+              <h2>{t("Матчи команды")}</h2>
+            </div>
+            <CupPosters matches={rest} stage={stage} images={images} t={t} />
+          </section>
+        )}
+      </div>
+    );
   }
 
   return (

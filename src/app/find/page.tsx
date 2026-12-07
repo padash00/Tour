@@ -1,3 +1,5 @@
+import { PageHead } from "@/components/next/page-head";
+import { newUi } from "@/lib/ui-version-server";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getCurrentPlayer } from "@/lib/auth";
@@ -31,6 +33,7 @@ export default async function FindPage(props: PageProps<"/find">) {
   const faceitMin = lvl(str(sp.min));
   const faceitMax = lvl(str(sp.max));
 
+  const isNew = await newUi();
   const player = await getCurrentPlayer();
   const membership = player ? await getActiveMembership(player.id) : null;
   const isCaptain = !!membership && membership.team.captain_id === player?.id;
@@ -53,19 +56,27 @@ export default async function FindPage(props: PageProps<"/find">) {
 
   return (
     <Container className="pb-16 pt-8 sm:pt-10">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <PageTitle>{tx("Поиск команды")}</PageTitle>
-          <p className="mt-1 max-w-read text-meta text-fg-3">
-            {tx("Игроки ищут команду, команды — игроков. Объявление живёт 14 дней, заявки и приглашения приходят уведомлением.")}
-          </p>
-        </div>
-        {!player && (
-          <Button href={`/login?next=${encodeURIComponent(base(tab))}`}>
-            {tx("Войти, чтобы разместить объявление")}
-          </Button>
-        )}
-      </header>
+      {isNew ? (
+        <PageHead title={tx("Поиск команды")} map="de_inferno" stats={[{ value: posts.length, label: tx.plural(posts.length, "объявление", "объявления", "объявлений") }]}>
+          {!player && (
+            <Button href={`/login?next=${encodeURIComponent(base(tab))}`}>{tx("Войти, чтобы разместить объявление")}</Button>
+          )}
+        </PageHead>
+      ) : (
+        <header className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <PageTitle>{tx("Поиск команды")}</PageTitle>
+            <p className="mt-1 max-w-read text-meta text-fg-3">
+              {tx("Игроки ищут команду, команды — игроков. Объявление живёт 14 дней, заявки и приглашения приходят уведомлением.")}
+            </p>
+          </div>
+          {!player && (
+            <Button href={`/login?next=${encodeURIComponent(base(tab))}`}>
+              {tx("Войти, чтобы разместить объявление")}
+            </Button>
+          )}
+        </header>
+      )}
 
       <div className="mt-6">
         <TeamsNav />

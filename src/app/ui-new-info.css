@@ -1,0 +1,387 @@
+/* Новая версия: вкладки турнира «Обзор», «Команды», «Статистика» */
+.nx-over {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 34px;
+}
+.nx-over-side {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  align-items: start;
+  gap: 16px;
+}
+.nx-over-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 20px;
+  margin-bottom: 14px;
+}
+.nx-over-title h2 {
+  font-size: 28px;
+  font-weight: 800;
+}
+.nx-over-title b {
+  color: var(--nx-text-accent);
+  font-size: 24px;
+  font-weight: 800;
+}
+/* призы: три плиты, первая шире и оранжевая */
+.nx-prizes {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr 1fr;
+  gap: 14px;
+}
+.nx-prizes li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 26px;
+  min-height: 200px;
+  padding: 20px 24px;
+  overflow: hidden;
+  border-radius: 14px;
+  background: linear-gradient(112deg, transparent 0 76%, #ffffff12 76%), var(--nx-dark);
+  color: #fff;
+}
+.nx-prizes li:first-child {
+  background: linear-gradient(112deg, transparent 0 76%, #fff 76% 77.6%, #16171a 77.6%), linear-gradient(160deg, #ff8a42, #ff6a13 70%);
+  color: #16171a;
+}
+.nx-prizes b {
+  font-size: 84px;
+  font-weight: 800;
+  line-height: 0.9;
+}
+.nx-prizes strong {
+  max-width: 70%;
+  font-family: var(--font-names);
+  font-size: clamp(20px, 1.8 * var(--u), 27px);
+  font-weight: 800;
+  line-height: 1.15;
+}
+.nx-prizes-rest {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+.nx-prizes-rest li {
+  display: grid;
+  gap: 2px;
+  padding: 12px 18px;
+  border-left: 5px solid #ff6a13;
+  background: var(--color-surface-2);
+}
+.nx-prizes-rest span {
+  color: var(--color-fg-3);
+  font-size: 14.5px;
+}
+/* формат: одна тёмная полоса со всеми условиями */
+.nx-format {
+  padding: 24px 28px 28px;
+  border-radius: 14px;
+  background: var(--nx-dark);
+  color: #fff;
+}
+.nx-format h2 {
+  font-size: clamp(24px, 2.4 * var(--u), 36px);
+  font-weight: 800;
+  line-height: 1.15;
+}
+.nx-format dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
+  gap: 18px 24px;
+  margin-top: 20px;
+}
+.nx-format dt {
+  color: #b9bcc4;
+  font-size: 14.5px;
+}
+.nx-format dd {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+/* карты встык, со скосом */
+.nx-pool {
+  display: flex;
+}
+.nx-pool li {
+  position: relative;
+  flex: 1;
+  height: 190px;
+  margin-left: -20px;
+  overflow: hidden;
+  background: #23262c;
+  clip-path: polygon(26px 0, 100% 0, calc(100% - 26px) 100%, 0 100%);
+}
+.nx-pool li:first-child {
+  margin-left: 0;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 26px) 100%, 0 100%);
+}
+.nx-pool li:last-child {
+  clip-path: polygon(26px 0, 100% 0, 100% 100%, 0 100%);
+}
+.nx-pool img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.nx-pool li::after {
+  content: "";
+  position: absolute;
+  inset: 45% 0 0;
+  background: linear-gradient(transparent, #0b0c0ee6);
+}
+.nx-pool strong {
+  position: absolute;
+  z-index: 1;
+  right: 30px;
+  bottom: 14px;
+  left: 10px;
+  color: #fff;
+  font-family: var(--font-names);
+  font-size: 19px;
+  font-weight: 800;
+  text-align: center;
+}
+
+/* ── команды: групповое фото ── */
+.nx-crewlist {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 540px), 1fr));
+  gap: 18px;
+}
+.nx-crewlist-solo {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+}
+.nx-crewlist article {
+  overflow: hidden;
+  border-radius: 14px;
+  background: #16171a;
+  color: #fff;
+}
+.nx-crew-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 18px 12px 12px;
+}
+.nx-crew-head > span:not(.nx-tlogo) {
+  flex: 1;
+  min-width: 0;
+}
+.nx-crew-head strong {
+  display: block;
+  overflow: hidden;
+  font-family: var(--font-names);
+  font-size: 23px;
+  font-weight: 800;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nx-crew-head > span > small {
+  color: #b9bcc4;
+  font-size: 14px;
+}
+a.nx-crew-head:hover strong {
+  color: #ff8a42;
+}
+.nx-crew-head > b {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  font-size: 28px;
+  font-weight: 800;
+}
+.nx-crew-head > b small {
+  color: #b9bcc4;
+  font-size: 13px;
+}
+.nx-crewlist ul {
+  display: flex;
+}
+.nx-crewlist li {
+  flex: 1;
+  min-width: 0;
+}
+.nx-crewlist li + li {
+  margin-left: 2px;
+}
+.nx-crewlist li a {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  background: #2b2e35;
+}
+.nx-crewlist li :is(img, span) {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1 / 1.12;
+  object-fit: cover;
+  color: #8f939d;
+  font-size: 44px;
+  font-weight: 800;
+}
+.nx-crewlist li a::after {
+  content: "";
+  position: absolute;
+  inset: 50% 0 0;
+  background: linear-gradient(transparent, #0b0c0ef0 80%);
+}
+.nx-crewlist li strong {
+  position: absolute;
+  z-index: 1;
+  right: 6px;
+  bottom: 8px;
+  left: 6px;
+  overflow: hidden;
+  font-family: var(--font-names);
+  font-size: 14.5px;
+  font-weight: 700;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nx-crewlist li a:hover strong {
+  color: #ff8a42;
+}
+.nx-crew-captain a {
+  box-shadow: inset 0 -5px #ff6a13;
+}
+.nx-crew-captain a strong {
+  bottom: 10px;
+}
+.nx-crew-captain a::before {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 5px;
+  background: #ff6a13;
+}
+.nx-crewlist article > p {
+  padding: 9px 16px 11px;
+  overflow: hidden;
+  color: #b9bcc4;
+  font-size: 14.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nx-crewlist p a {
+  color: #fff;
+  font-weight: 600;
+}
+.nx-crewlist p a:hover {
+  text-decoration: underline;
+}
+
+/* ── статистика: пятёрка лучших и лидеры ── */
+.nx-cuplead {
+  display: grid;
+  gap: 14px;
+}
+.nx-cuplead-cards {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px;
+}
+.nx-cuplead > ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 10px;
+}
+.nx-cuplead > ul a {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  background: var(--nx-panel);
+}
+.nx-cuplead > ul a:hover {
+  border-color: #ff6a13;
+}
+.nx-cuplead > ul .nx-cut {
+  width: 56px;
+}
+.nx-cuplead > ul span:not(.nx-cut) {
+  flex: 1;
+  min-width: 0;
+}
+.nx-cuplead > ul small {
+  display: block;
+  color: var(--color-fg-3);
+  font-size: 13.5px;
+  line-height: 1.25;
+}
+.nx-cuplead > ul strong {
+  display: block;
+  overflow: hidden;
+  font-family: var(--font-names);
+  font-size: 18px;
+  font-weight: 800;
+  text-overflow: ellipsis;
+}
+.nx-cuplead > ul b {
+  font-size: 29px;
+  font-weight: 800;
+}
+
+@media (max-width: 900px) {
+  .nx-prizes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .nx-prizes li {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    min-height: 0;
+  }
+  .nx-prizes b {
+    font-size: 58px;
+  }
+  .nx-pool {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .nx-pool li {
+    height: 110px;
+    margin: 0;
+    clip-path: none !important;
+  }
+  .nx-cuplead-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .nx-cuplead-cards > :first-child {
+    grid-column: 1 / -1;
+  }
+  .nx-crewlist li strong {
+    font-size: 12px;
+  }
+}
+
+.nx-veto li:not(.nx-taken) img {
+  filter: grayscale(1);
+  opacity: 0.4;
+}
+.nx-veto small {
+  display: block;
+  color: #d5d7dc;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 500;
+}
+.nx-veto .nx-taken small {
+  color: #ff8a42;
+}

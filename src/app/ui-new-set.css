@@ -1,0 +1,962 @@
+/* Новая версия: настройки, скины, список лобби, меню игрока, список мест в большом сборе */
+
+/* ── настройки ── */
+.nx-set {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+.nx-set > header {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  padding: 18px 26px 18px 18px;
+  border-radius: 14px;
+  background: linear-gradient(112deg, transparent 0 82%, #ff6a13 82% 83.2%, #ffffff12 83.2%), var(--nx-dark);
+  color: #fff;
+}
+.nx-set > header .nx-cut {
+  width: 92px;
+  font-size: 40px;
+}
+.nx-set > header > div {
+  flex: 1;
+  min-width: 0;
+}
+.nx-set > header p {
+  color: #b9bcc4;
+}
+.nx-set > header strong {
+  display: block;
+  overflow: hidden;
+  font-family: var(--font-names);
+  font-size: clamp(26px, 3 * var(--u), 44px);
+  font-weight: 800;
+  line-height: 1.1;
+  text-overflow: ellipsis;
+}
+.nx-set > header > a {
+  padding: 10px 26px;
+  background: #fff;
+  color: #16171a;
+  font-weight: 700;
+  clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+}
+.nx-set > header > a:hover {
+  background: #ff6a13;
+}
+/* название раздела уже стоит на вкладке */
+.nx-set-body > .ds-h1 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.nx-set-body header .ds-h1 {
+  font-size: 30px;
+}
+.nx-set-body > .max-w-read {
+  max-width: none;
+}
+.nx-me-card {
+  display: grid;
+  grid-template-columns: minmax(0, 400px) minmax(0, 1fr);
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: 14px;
+  background: var(--nx-panel);
+}
+.nx-me-card > :is(img, span) {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  background: #2b2e35;
+  color: #fff;
+  font-size: 150px;
+  font-weight: 800;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 52px) 100%, 0 100%);
+}
+.nx-me-card > div {
+  align-self: center;
+  max-width: 760px;
+  padding: 26px 30px;
+}
+.nx-me-card h2 {
+  margin-bottom: 10px;
+  font-size: 22px;
+  font-weight: 800;
+}
+.nx-me-card form + p ~ h2 {
+  margin-top: 28px;
+}
+.nx-me-card p {
+  margin-top: 8px;
+  color: var(--color-fg-3);
+}
+.nx-set input[type="file"] {
+  height: 46px;
+  padding: 5px;
+  line-height: 34px;
+}
+.nx-set input[type="file"]::file-selector-button {
+  height: 34px;
+  margin-right: 14px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--color-pill);
+  color: var(--color-fg);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+/* привязки */
+.nx-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr));
+  gap: 14px;
+}
+.nx-links section {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 8px;
+  min-height: 210px;
+  padding: 20px 24px 22px;
+  border: 1px solid var(--color-line);
+  border-radius: 14px;
+  background: var(--nx-panel);
+}
+.nx-links header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+.nx-links h2 {
+  font-size: 30px;
+  font-weight: 800;
+}
+.nx-links em {
+  padding: 4px 20px;
+  background: var(--color-pill);
+  font-family: var(--font-names);
+  font-style: normal;
+  font-weight: 700;
+  clip-path: polygon(9px 0, 100% 0, calc(100% - 9px) 100%, 0 100%);
+}
+.nx-links .nx-on em {
+  background: #ff6a13;
+  color: #16171a;
+}
+.nx-links section > strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 18px;
+  font-weight: 700;
+}
+.nx-links section > p {
+  color: var(--color-fg-3);
+}
+.nx-links section > div {
+  margin-top: 6px;
+}
+/* подписка */
+.nx-plus {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.nx-plus-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 28px 30px;
+  border-radius: 14px;
+  background: linear-gradient(112deg, transparent 0 62%, var(--lvl) 62% 63.2%, #ffffff0f 63.2%), var(--nx-dark);
+  color: #fff;
+}
+.nx-plus-top > div {
+  max-width: 58%;
+}
+.nx-plus-top > div + div {
+  max-width: 34%;
+  text-align: right;
+}
+.nx-plus-top p {
+  color: #c9ccd3;
+}
+.nx-plus-top h2 {
+  margin: 4px 0 8px;
+  font-size: clamp(28px, 3.2 * var(--u), 46px);
+  font-weight: 800;
+  line-height: 1.08;
+}
+.nx-plus-top strong {
+  display: block;
+  color: var(--lvl);
+  font-family: var(--font-names);
+  font-size: clamp(28px, 3 * var(--u), 42px);
+  font-weight: 800;
+  line-height: 1.15;
+}
+.nx-plus-top ol {
+  display: grid;
+  gap: 8px;
+}
+.nx-plus-top li {
+  display: flex;
+  gap: 12px;
+}
+.nx-plus-top li b {
+  color: #ff8a42;
+  font-size: 20px;
+  line-height: 1.2;
+}
+.nx-levels {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+.nx-levels li {
+  display: grid;
+  gap: 2px;
+  padding: 14px 16px;
+  background: var(--color-surface-2);
+}
+.nx-levels strong {
+  font-family: var(--font-names);
+  font-size: 20px;
+  font-weight: 800;
+}
+.nx-levels .nx-got strong {
+  color: var(--c);
+}
+[data-theme="light"] .nx-levels .nx-got strong {
+  color: color-mix(in srgb, var(--c) 55%, #000);
+}
+.nx-levels span {
+  color: var(--color-fg-3);
+  font-size: 14px;
+}
+.nx-levels i {
+  height: 6px;
+  margin-top: 8px;
+  background: var(--color-pill);
+}
+.nx-levels u {
+  display: block;
+  height: 100%;
+  background: var(--c);
+}
+.nx-perks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  border-top: 1px solid var(--color-line);
+}
+.nx-perks li {
+  display: flex;
+  gap: 18px;
+  padding: 18px 20px 18px 4px;
+  border-bottom: 1px solid var(--color-line);
+}
+.nx-perks li > span {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 58px;
+  height: 46px;
+  background: #ff6a13;
+  color: #16171a;
+  clip-path: polygon(11px 0, 100% 0, calc(100% - 11px) 100%, 0 100%);
+}
+.nx-perks strong {
+  font-family: var(--font-names);
+  font-size: 19px;
+  font-weight: 800;
+}
+.nx-perks p {
+  color: var(--color-fg-2);
+  line-height: 1.5;
+}
+.nx-gift {
+  padding: 22px 26px 26px;
+}
+.nx-gift h2 {
+  font-size: 24px;
+  font-weight: 800;
+}
+.nx-gift > p {
+  margin: 2px 0 16px;
+  color: var(--color-fg-3);
+}
+/* анкета: два столбца вместо длинной ленты */
+@media (min-width: 1180px) {
+  .nx-set-body form.space-y-8 {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    gap: 28px 48px;
+  }
+  .nx-set-body form.space-y-8 > * {
+    margin: 0;
+  }
+  .nx-set-body form.space-y-8 > :not(fieldset) {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ── скины: витрина ── */
+[data-ui="new"]:where(:has(.nx-wrap)) body:has(.nx-wrap) .ds-skin {
+  position: relative;
+  min-height: 214px;
+  overflow: hidden;
+  padding: 14px 16px;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  background: linear-gradient(112deg, transparent 0 66%, #ffffff0d 66%), var(--nx-panel);
+}
+[data-ui="new"]:where(:has(.nx-wrap)) body:has(.nx-wrap) .ds-skin:hover {
+  border-color: #ff6a13;
+}
+[data-ui="new"]:where(:has(.nx-wrap)) body:has(.nx-wrap) .ds-skin > div:first-child {
+  height: 122px;
+}
+[data-ui="new"]:where(:has(.nx-wrap)) body:has(.nx-wrap) .ds-skin > div:last-child {
+  display: grid;
+}
+[data-ui="new"]:where(:has(.nx-wrap)) body:has(.nx-wrap) .ds-skin > div:last-child > * {
+  font-size: 14.5px;
+}
+[data-ui="new"]:where(:has(.nx-wrap)) body:has(.nx-wrap) .ds-skin > div:last-child > .num {
+  order: 3;
+  color: var(--color-fg-3);
+  font-size: 13px;
+}
+[data-ui="new"]:where(:has(.nx-wrap)) body:has(.nx-wrap) .ds-skin .font-semibold:not(.num) {
+  font-family: var(--font-names);
+  font-size: 18px;
+  font-weight: 800;
+}
+
+/* ── список лобби ── */
+.nx-lobs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr));
+  gap: 16px;
+}
+.nx-lobs > a {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 18px 20px;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #16171a;
+  color: #fff;
+  isolation: isolate;
+}
+.nx-lobs > a:hover {
+  box-shadow: 0 0 0 2px #ff6a13;
+}
+.nx-lobs-photo {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.34;
+}
+.nx-lobs-top,
+.nx-lobs-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.nx-lobs-top {
+  margin-bottom: 16px;
+}
+.nx-lobs em {
+  padding: 4px 20px;
+  background: #ff6a13;
+  color: #16171a;
+  font-family: var(--font-names);
+  font-style: normal;
+  font-weight: 800;
+  clip-path: polygon(9px 0, 100% 0, calc(100% - 9px) 100%, 0 100%);
+}
+.nx-lobs em.nx-busy {
+  background: #fff;
+}
+.nx-lobs > a > strong {
+  overflow: hidden;
+  font-family: var(--font-names);
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.15;
+  text-overflow: ellipsis;
+}
+.nx-lobs small {
+  color: #e3e5e9;
+  font-size: 15px;
+}
+.nx-lobs-faces {
+  display: flex;
+  gap: 4px;
+  min-height: 38px;
+  margin: 14px 0;
+}
+.nx-lobs-faces > * {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  object-fit: cover;
+  background: #2b2e35;
+  font-weight: 800;
+}
+.nx-lobs-foot {
+  margin-top: auto;
+}
+.nx-lobs-foot b {
+  font-size: 46px;
+  font-weight: 800;
+  line-height: 1;
+}
+.nx-nolob {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 22px 26px;
+  border-left: 6px solid #ff6a13;
+  background: var(--color-surface-2);
+}
+.nx-todo {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr));
+  gap: 14px;
+}
+.nx-lobs > a > * {
+  flex-shrink: 0;
+}
+.nx-nolob strong {
+  font-family: var(--font-names);
+  font-size: 22px;
+  font-weight: 800;
+}
+.nx-nolob p {
+  color: var(--color-fg-2);
+}
+
+/* ── меню игрока ── */
+[role="menu"]:has(.nx-um) {
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 14px;
+  background: #16171a;
+  box-shadow: 0 24px 60px -16px #000;
+}
+.nx-um {
+  width: 316px;
+  color: #fff;
+}
+.nx-um button {
+  cursor: pointer;
+  outline: none;
+}
+.nx-um-me {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  background: linear-gradient(165deg, #2b2e35, #16171a 80%);
+  text-align: left;
+}
+.nx-um-me > :is(img, span:first-child) {
+  display: grid;
+  place-items: center;
+  width: 104px;
+  height: 96px;
+  object-fit: cover;
+  background: #2b2e35;
+  font-size: 40px;
+  font-weight: 800;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 18px) 100%, 0 100%);
+}
+.nx-um-me strong {
+  display: block;
+  overflow: hidden;
+  padding-right: 14px;
+  font-family: var(--font-names);
+  font-size: 21px;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nx-um-me small {
+  color: #c3c6cd;
+  font-size: 14px;
+}
+.nx-um-me:is(:hover, :focus-visible) small {
+  color: #ff8a42;
+  text-decoration: underline;
+}
+.nx-um-tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  padding-block: 2px;
+  background: #0b0c0e;
+}
+.nx-um-tiles button {
+  position: relative;
+  display: grid;
+  align-content: space-between;
+  justify-items: start;
+  height: 84px;
+  padding: 13px 15px;
+  background: #23262c;
+  font-size: 15.5px;
+  font-weight: 700;
+}
+.nx-um-tiles svg {
+  color: #ff8a42;
+}
+.nx-um-tiles button:is(:hover, :focus-visible) {
+  background: #363b44;
+}
+.nx-um-tiles b {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  padding: 1px 12px;
+  background: #ff6a13;
+  color: #16171a;
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+}
+.nx-um-admin {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 50px;
+  padding: 0 16px;
+  background: #ff6a13;
+  color: #16171a;
+  font-family: var(--font-names);
+  font-size: 16px;
+  font-weight: 800;
+}
+.nx-um-admin:is(:hover, :focus-visible) {
+  background: #ff8a42;
+}
+.nx-um-out {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 44px;
+  padding: 0 18px;
+  color: #c3c6cd;
+  font-weight: 600;
+}
+.nx-um-out:is(:hover, :focus-visible) {
+  background: #23262c;
+  color: #fff;
+}
+
+/* ── большой сбор: все места одним списком ── */
+.nx-roster {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 244px), 1fr));
+  gap: 8px;
+}
+.nx-roster .nx-tile {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  min-height: 66px;
+}
+.nx-roster .nx-tile > a {
+  flex: 1;
+  grid-template-columns: 64px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto auto minmax(0, 1fr);
+  column-gap: 11px;
+  height: 64px;
+  padding: 0;
+}
+.nx-roster .nx-tile > a > :is(img, .nx-tile-letter) {
+  grid-row: 1 / -1;
+  grid-column: 1;
+  width: 64px;
+  height: 64px;
+  font-size: 28px;
+}
+.nx-roster .nx-tile > a > strong {
+  grid-row: 2;
+  grid-column: 2;
+  margin: 0;
+  padding: 0;
+  font-size: 16px;
+}
+.nx-roster .nx-tile > a > small {
+  grid-row: 3;
+  grid-column: 2;
+  padding: 0;
+  font-size: 13.5px;
+}
+.nx-roster .nx-tile > a > :is(b, em) {
+  display: none;
+}
+.nx-roster .nx-tile-corner {
+  position: static;
+  padding-right: 6px;
+}
+.nx-roster .nx-tile .rounded-chip {
+  flex-basis: 100%;
+  height: 28px;
+}
+.nx-free {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 66px;
+  padding: 0 16px;
+  border: 1px dashed var(--color-line-strong);
+  color: var(--color-fg-3);
+  font-weight: 600;
+  cursor: pointer;
+}
+.nx-free:hover {
+  border-color: #ff6a13;
+  border-style: solid;
+  color: var(--color-fg);
+}
+
+@media (max-width: 900px) {
+  .nx-me-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .nx-me-card > :is(img, span) {
+    max-height: 260px;
+    clip-path: none;
+  }
+  .nx-me-card > div {
+    padding: 20px 16px;
+  }
+  .nx-set > header {
+    gap: 14px;
+    padding: 14px;
+  }
+  .nx-set > header .nx-cut {
+    width: 64px;
+    font-size: 28px;
+  }
+  .nx-set > header > a {
+    padding: 9px 18px;
+  }
+  .nx-plus-top > div,
+  .nx-plus-top > div + div {
+    max-width: none;
+    text-align: left;
+  }
+  .nx-plus-top {
+    background: var(--nx-dark);
+  }
+  .nx-levels {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 560px) {
+  .nx-roster {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .nx-free:nth-of-type(n + 4) {
+    min-height: 44px;
+  }
+}
+
+/* ── сравнение игроков ── */
+.nx-vs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+.nx-vs > header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: stretch;
+  border-radius: 14px;
+  background: var(--nx-dark);
+  color: #fff;
+}
+.nx-vs > header > div:not(.nx-vs-mid) {
+  display: flex;
+  align-items: center;
+  gap: 26px;
+  min-width: 0;
+}
+.nx-vs > header > div:last-child {
+  flex-direction: row-reverse;
+  text-align: right;
+}
+.nx-vs > header > div > :is(img, span) {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: clamp(150px, 19 * var(--u), 290px);
+  aspect-ratio: 1;
+  object-fit: cover;
+  background: #2b2e35;
+  border-radius: 14px 0 0 14px;
+  font-size: 100px;
+  font-weight: 800;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 40px) 100%, 0 100%);
+}
+.nx-vs > header > div:last-child > :is(img, span) {
+  border-radius: 0 14px 14px 0;
+  clip-path: polygon(40px 0, 100% 0, 100% 100%, 0 100%);
+}
+.nx-vs > header > div > div {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+  min-width: 0;
+}
+.nx-vs > header > div:last-child > div {
+  justify-items: end;
+}
+.nx-vs > header > div > div > a:first-child {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-family: var(--font-names);
+  font-size: clamp(24px, 2.7 * var(--u), 42px);
+  font-weight: 800;
+  line-height: 1.08;
+}
+.nx-vs > header a:hover {
+  text-decoration: underline;
+}
+.nx-vs-mid {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  min-width: 190px;
+  text-align: center;
+}
+.nx-vs-mid b {
+  font-size: clamp(52px, 6 * var(--u), 92px);
+  font-weight: 800;
+  line-height: 1;
+}
+.nx-vs-mid p {
+  color: #b9bcc4;
+}
+.nx-vs-empty {
+  padding: 16px 22px;
+  border-left: 6px solid #ff6a13;
+  background: var(--color-surface-2);
+  font-size: 17px;
+}
+.nx-vs-rows {
+  padding: 18px 26px 14px;
+  border: 1px solid var(--color-line);
+  border-radius: 14px;
+  background: var(--nx-panel);
+}
+.nx-vs-rows h2 {
+  margin-bottom: 6px;
+  font-size: 22px;
+  font-weight: 800;
+  text-align: center;
+}
+.nx-vs-rows li {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr) 170px minmax(0, 1fr) 92px;
+  align-items: center;
+  gap: 12px;
+  min-height: 54px;
+}
+.nx-vs-rows li + li {
+  border-top: 1px solid var(--color-line);
+}
+.nx-vs-rows span {
+  color: var(--color-fg-2);
+  text-align: center;
+}
+.nx-vs-rows b {
+  color: var(--color-fg-3);
+  font-size: 23px;
+  font-weight: 800;
+}
+.nx-vs-rows b:first-child {
+  text-align: right;
+}
+.nx-vs-rows b.on {
+  color: var(--color-fg);
+  font-size: 29px;
+}
+.nx-vs-rows i {
+  height: 14px;
+  background: var(--color-pill);
+  clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%);
+}
+.nx-vs-rows u {
+  display: block;
+  height: 100%;
+  background: var(--color-fg);
+}
+.nx-vs-rows b:first-child + i u {
+  margin-left: auto;
+  background: #ff6a13;
+}
+.nx-vs-two {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr));
+  align-items: start;
+  gap: 18px;
+}
+.nx-vs-two li {
+  grid-template-columns: 56px minmax(0, 1fr) 116px minmax(0, 1fr) 56px;
+}
+.nx-vs-two :is(b, b.on) {
+  font-size: 20px;
+}
+@media (max-width: 760px) {
+  .nx-vs > header {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .nx-vs > header > div:not(.nx-vs-mid) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding-bottom: 14px;
+    text-align: center;
+  }
+  .nx-vs > header > div > :is(img, span) {
+    width: 100%;
+  }
+  .nx-vs > header > div > div,
+  .nx-vs > header > div:last-child > div {
+    justify-items: center;
+  }
+  .nx-vs-mid {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    padding: 0 0 16px;
+  }
+  .nx-vs-rows {
+    padding: 14px 12px;
+  }
+  .nx-vs-rows li {
+    grid-template-columns: 54px minmax(0, 1fr) 96px minmax(0, 1fr) 54px;
+    gap: 6px;
+  }
+  .nx-vs-rows :is(b, b.on) {
+    font-size: 17px;
+  }
+  .nx-vs-rows span {
+    font-size: 14px;
+  }
+}
+
+/* ── сезон: кому осталось доиграть до зачёта ── */
+.nx-chase {
+  display: grid;
+  gap: 11px;
+  margin-top: 4px;
+}
+.nx-chase a {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 11px;
+}
+.nx-chase :is(img, span) {
+  grid-row: span 2;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  object-fit: cover;
+  background: #2b2e35;
+}
+.nx-chase strong {
+  overflow: hidden;
+  color: #fff;
+  font-family: var(--font-names);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nx-chase a:hover strong {
+  color: #ff8a42;
+}
+.nx-chase i {
+  grid-column: 2 / -1;
+  height: 6px;
+  background: #3a3e47;
+}
+.nx-chase u {
+  display: block;
+  height: 100%;
+  background: #ff6a13;
+}
+
+/* ── окно скина: слева выбор, справа сам скин ── */
+@media (min-width: 900px) {
+  [data-ui="new"]:where(:has(.nx-wrap)) .ds-pick {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 400px;
+    grid-template-rows: auto auto 1fr;
+    align-items: start;
+    gap: 14px 24px;
+  }
+  [data-ui="new"]:where(:has(.nx-wrap)) .ds-pick > * {
+    grid-column: 1;
+    margin-top: 0;
+  }
+  [data-ui="new"]:where(:has(.nx-wrap)) .ds-pick-now {
+    grid-row: 1 / 5;
+    grid-column: 2;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  [data-ui="new"]:where(:has(.nx-wrap)) .ds-pick-now > div:first-child {
+    min-height: 296px;
+  }
+  [data-ui="new"]:where(:has(.nx-wrap)) .ds-pick-grid {
+    max-height: min(540px, 100dvh - 400px);
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  }
+}
+[data-ui="new"]:where(:has(.nx-wrap)) .ds-pick-now > div:first-child {
+  border: 0;
+  background: linear-gradient(112deg, transparent 0 70%, #ff6a13 70% 71.6%, #ffffff12 71.6%), #16171a;
+  --color-fg: #f3f3ef;
+  --color-fg-2: #d5d7dc;
+}
+[data-ui="new"]:where(:has(.nx-wrap)) .ds-pick-grid button {
+  border-radius: 8px;
+}
+[data-ui="new"]:where(:has(.nx-wrap)) .ds-pick-grid button > div:last-child {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+[data-ui="new"]:where(:has(.nx-wrap)) .ds-pick-now > div:first-child a {
+  border-color: #ffffff4d;
+  background: #2b2e35;
+  color: #fff;
+}

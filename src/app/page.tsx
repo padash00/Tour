@@ -74,7 +74,7 @@ export default async function HomePage() {
       )}
       {live.length > 0 && <LiveRefresh watch="matches" intervalMs={8000} />}
       {isNew ? (
-        <NextHome live={live} />
+        <NextHome live={live} featured={featured} approved={featured ? (counts[featured.id] ?? 0) : 0} />
       ) : (
       <HomeView
         featured={featured}

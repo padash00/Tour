@@ -33,7 +33,7 @@ export function EmptyState({
   className?: string;
 }) {
   return (
-    <div className={cn("relative flex flex-col items-start overflow-hidden rounded-feature border border-line bg-surface shadow-[0_1px_0_0_#ffffff08_inset]", compact ? "gap-2 p-5" : "gap-3 p-8 sm:p-10", className)}>
+    <div className={cn("ds-empty relative flex flex-col items-start overflow-hidden rounded-feature border border-line bg-surface shadow-[0_1px_0_0_#ffffff08_inset]", compact ? "gap-2 p-5" : "gap-3 p-8 sm:p-10", className)}>
       <span aria-hidden className="pointer-events-none absolute -right-16 -top-20 size-56 rounded-full bg-accent/[0.045] blur-3xl" />
       {icon && <span className="relative mb-1 grid size-11 place-items-center rounded-control border border-accent/15 bg-accent-dim text-accent [&>svg]:size-5">{icon}</span>}
       <h3 className="relative text-title text-fg">{title}</h3>

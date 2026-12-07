@@ -10,7 +10,7 @@ import { mapLabel } from "@/lib/maps";
 import { useToast } from "../toast";
 import { VoiceCard } from "../voice";
 import { AdvancedSettings, MapThumb, QuickSettings, type MapOption, type Template } from "./settings";
-import { Button, Status, Steps, lobbyStatus, buttonClass as btnClass, cn } from "@/components/ds";
+import { Button, Sheet, Status, Steps, lobbyStatus, buttonClass as btnClass, cn } from "@/components/ds";
 import { Icon } from "./ui";
 import { MobileStickyCta } from "@/components/public/callout";
 import { CenterColumn, StageBanner } from "./center";
@@ -26,6 +26,9 @@ import { CupBoard, CupBracket, CupResult, CupTeams, MyMatchBanner } from "./cup"
 import { playersNeeded, potBank } from "@/lib/lobby-settings";
 import { phaseOf, useLobbyView, type Run } from "./use-lobby-view";
 import { useT } from "@/lib/i18n/client";
+import { RoomBracket, RoomChampion } from "@/components/next/room-cup";
+import { RoomHead, RoomLane, RoomPool, RoomSeats, RoomTeams } from "@/components/next/room";
+import { POT_DISCLAIMER } from "./pot";
 import { useSetNavSection } from "@/components/shell/section";
 import { tr } from "@/lib/i18n/core";
 
@@ -93,6 +96,7 @@ export function LobbyRoom({
   invite,
   origin,
   voice,
+  isNew = false,
 }: {
   code: string;
   initial: LobbyView;
@@ -103,6 +107,8 @@ export function LobbyRoom({
   origin: string;
   /** адрес сервера TeamSpeak клуба; null — блок голосовой связи скрыт */
   voice?: string | null;
+  /** новая версия сайта: другое расположение комнаты */
+  isNew?: boolean;
 }) {
   const t = useT();
   const router = useRouter();
@@ -111,6 +117,7 @@ export function LobbyRoom({
   const [busy, start] = useTransition();
   const [tab, setTab] = useState<"chat" | "settings">(() => (initial.me?.isHost || initial.me?.isAdmin ? "settings" : "chat"));
   const [advanced, setAdvanced] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [matchTab, setMatchTab] = useState<"match" | "stats">("match");
   const [templates, setTemplates] = useState(initialTemplates);
   const settingsQueue = useRef<Promise<void>>(Promise.resolve());
@@ -259,6 +266,190 @@ export function LobbyRoom({
                 </div>
               </Panel>
   ) : null;
+
+  const settingsPanel = (
+    <div className="space-y-3">
+      {!editable && (
+        <div className="rounded-control border border-line-subtle bg-shell px-4 py-3 text-meta text-fg-3">
+          {lobby.status !== "waiting" ? t("Идёт игра — настройки меняются между матчами.") : t("Менять настройки может только хост лобби.")}
+        </div>
+      )}
+      <QuickSettings s={s} editable={editable} patch={patch} maps={maps} images={view.mapImages} onAdvanced={() => setAdvanced(true)} />
+      {editable && <VisibilityRow view={view} run={run} code={code} />}
+      <Button block onClick={() => setAdvanced(true)}>
+        {Icon.gear("size-5")} {t("Расширенные настройки")}
+      </Button>
+      {isHost && lobby.status !== "closed" && (
+        <Button variant="danger" size="sm" block onClick={() => run(() => A.closeLobbyAction(code))}>
+          {t("Закрыть лобби")}
+        </Button>
+      )}
+    </div>
+  );
+  const historyPanel = view.history.length > 0 && (
+    <Panel title={t("Сыгранные матчи")} count={view.history.length}>
+      <div className="divide-y divide-line-subtle">
+        {view.history.map((h) => (
+          <Link key={h.id} href={`/lobbies/games/${h.id}`} className="flex min-h-14 items-center gap-3 py-2.5 text-[14px] hover:text-accent">
+            <span className={cn("min-w-0 flex-1 truncate text-right", h.winner === 1 && "font-semibold")}>{h.team1}</span>
+            <span className="num shrink-0 rounded-control bg-ink/[0.05] px-2 py-0.5 font-semibold">
+              {h.team1_score}:{h.team2_score}
+            </span>
+            <span className={cn("min-w-0 flex-1 truncate", h.winner === 2 && "font-semibold")}>{h.team2}</span>
+            <span className="hidden shrink-0 text-meta text-fg-3 sm:inline">{h.maps.map(mapLabel).join(", ")}</span>
+          </Link>
+        ))}
+      </div>
+    </Panel>
+  );
+  const dialogs = (
+    <>
+      <AdvancedSettings
+        open={advanced}
+        onClose={() => setAdvanced(false)}
+        s={s}
+        editable={editable}
+        patch={patch}
+        maps={maps}
+        images={view.mapImages}
+        templates={templates}
+        onTemplatesChange={() => A.myTemplates().then(setTemplates)}
+      />
+
+      {needsReady && (
+        <MobileStickyCta
+          note={
+            <>
+              {t("Проверка готовности")} · <Countdown deadline={lobby.ready_check_until} /> {t("с")}
+            </>
+          }
+        >
+          <Button block size="lg" loading={busy} onClick={() => run(() => A.toggleReady(code))}>
+            {t("Я готов")}
+          </Button>
+        </MobileStickyCta>
+      )}
+    </>
+  );
+
+  if (isNew) {
+    const ctx = { view, isHost, busy, run, code };
+    const actions = <CenterColumn part="actions" view={view} isHost={isHost} busy={busy} run={run} code={code} onInvite={null} />;
+    const liveNote = liveMap && game ? [mapLabel(liveMap.map), t("Раунд {n}", { n: liveMap.team1_score + liveMap.team2_score + 1 }), game.best_of > 1 && `${t("серия")} ${game.team1_score}:${game.team2_score}`].filter(Boolean).join(" · ") : null;
+    return (
+      <LobbyClock value={offset}>
+        <div className="nx-part nx-room">
+          <nav className="nx-room-tools" aria-label={t("Лобби")}>
+            <Link href={home.href}>{home.label}</Link>
+            {copyInvite && lobby.status !== "closed" && (
+              <button type="button" onClick={copyInvite}>
+                {Icon.link("size-[18px]")} {t("Пригласить")}
+              </button>
+            )}
+            {isHost && (
+              <button type="button" onClick={() => setSettingsOpen(true)}>
+                {Icon.gear("size-[18px]")} {t("Настройки")}
+              </button>
+            )}
+            {liveMap && game?.server_address && <CopyConnect address={game.server_address} size="md" />}
+            {liveMap && game?.gotv_address && <CopyConnect address={game.gotv_address} size="md" label={t("Скопировать {label}", { label: "GOTV" })} />}
+            {liveMap && me?.isAdmin && (
+              <button type="button" className="nx-leave" disabled={busy} onClick={() => run(() => A.cancelCurrentGame(code))}>
+                {t("Остановить матч")}
+              </button>
+            )}
+            {lobby.status === "closed" || view.watch || liveMap || (me?.inGame && game && game.status !== "finished" && game.status !== "cancelled") ? null : isMember ? (
+              <button
+                type="button"
+                className="nx-leave"
+                disabled={busy}
+                onClick={() =>
+                  run(async () => {
+                    const r = await A.leaveLobby(code);
+                    if (!r?.error) router.push(home.href);
+                    return r;
+                  })
+                }
+              >
+                {t("Покинуть лобби")}
+              </button>
+            ) : (
+              <Button onClick={() => (me ? join() : clickEmpty("wait"))}>{t("Войти в лобби")}</Button>
+            )}
+          </nav>
+          <RoomHead
+            view={view}
+            facts={[many ? `${view.teams.length} ${t.plural(view.teams.length, "команда", "команды", "команд")}` : null, many ? (s.cup_format === "round" ? t("круговая") : t("сетка")) : null, `BO${s.best_of}`, s.maps.length === 1 ? mapLabel(s.maps[0]) : t("карт на выбор: {n}", { n: s.maps.length }), s.network === "lan" ? t("LAN · клуб") : t("Интернет"), lobby.visibility === "public" ? t("открытое") : lobby.visibility === "closed" ? t("по паролю") : t("приватное"), t("хост {name}", { name: lobby.host_name })].filter(Boolean).join(" · ")}
+            now={playersNow}
+            need={needPlayers}
+            photo={view.mapImages[headMap] ?? null}
+            score={head && game ? { a: head.a, b: head.b, team1: game.team1.name, team2: game.team2.name, note: head.won ? t("Победа {name}", { name: head.won }) : liveNote } : null}
+            action={phase === "waiting" || (many && lobby.status === "playing") ? actions : null}
+          />
+
+          <div className="nx-room-grid">
+            <div className="nx-room-main">
+              {view.cup?.myRoom && <MyMatchBanner room={view.cup.myRoom} />}
+              {/* чей ход в выборе игроков — над самими игроками, отдельной плашки нет */}
+              {phase !== "draft" && phase !== "closed" && <StageBanner view={view} isHost={isHost} busy={busy} run={run} code={code} />}
+
+              {many && view.cup && <RoomChampion cup={view.cup} bank={s.pot ? potBank(s) : 0} closed={lobby.status === "closed"} ctx={ctx} />}
+              {many && view.cup && <RoomBracket cup={view.cup} ctx={ctx} />}
+              {/* пока идёт набор, команд ещё нет: показываем места. Команды появляются вместе с капитанами */}
+              {board && !draft && !view.teams.some((x) => members.some((m) => m.slot === x.slot)) ? (
+                <RoomSeats ctx={ctx} need={needPlayers} onJoin={() => clickEmpty("wait")} />
+              ) : (
+                many && (
+                  <>
+                    {board && <RoomPool ctx={ctx} onJoin={() => clickEmpty("wait")} />}
+                    <RoomTeams ctx={ctx} />
+                  </>
+                )
+              )}
+
+              {liveTabs && (
+                <div className="nx-seg w-fit">
+                  <button type="button" aria-pressed={matchTab === "match"} onClick={() => setMatchTab("match")}>
+                    {t("Матч")}
+                  </button>
+                  <button type="button" aria-pressed={matchTab === "stats"} onClick={() => setMatchTab("stats")}>
+                    {t("Статистика")}
+                  </button>
+                </div>
+              )}
+              {liveTabs && game?.live_rounds && game.live_rounds.length > 0 && <RoundStrip rounds={game.live_rounds} team1={game.team1.name} team2={game.team2.name} />}
+              {liveTabs && matchTab === "match" && game?.live_stats && <TeamCompare rows={game.live_stats} />}
+              {liveTabs && matchTab === "stats" && game && <LiveStats rows={game.live_stats ?? []} team1={game.team1.name} team2={game.team2.name} duels={game.live_duels} avatars={new Map(members.map((m) => [m.steam_id, m.avatar_url]))} />}
+
+              {!many && !(liveTabs && matchTab === "stats") && (
+                <>
+                  <div className="nx-sides">
+                    <RoomLane ctx={ctx} index={0} onEmpty={() => clickEmpty("team1")} />
+                    <RoomLane ctx={ctx} index={1} onEmpty={() => clickEmpty("team2")} />
+                  </div>
+                  {view.balance && !liveMap && <BalanceStrip balance={view.balance} team1={lobby.team1_name} team2={lobby.team2_name} />}
+                  {(waiting.length > 0 || draft || (lobby.status === "waiting" && isMember && me?.slot !== "wait")) && <RoomPool ctx={ctx} onJoin={me?.slot === "wait" ? null : () => clickEmpty("wait")} />}
+                </>
+              )}
+
+              {spectatorsPanel}
+              {historyPanel}
+              {s.pot && s.pot_fee > 0 && <p className="nx-note">{t(POT_DISCLAIMER)}</p>}
+            </div>
+            <aside className="nx-room-side">
+              <h2>{t("Чат")}</h2>
+              <Chat view={view} code={code} onSent={load} canWrite={isMember || !!me?.isAdmin} />
+              {voice && <VoiceCard address={voice} linked={me ? !!view.members.find((m) => m.id === me.id)?.voice : undefined} />}
+            </aside>
+          </div>
+        </div>
+        <Sheet open={settingsOpen && !advanced} onClose={() => setSettingsOpen(false)} title={t("Настройки")} width={460}>
+          {settingsPanel}
+        </Sheet>
+        {dialogs}
+      </LobbyClock>
+    );
+  }
 
   return (
     <LobbyClock value={offset}>
@@ -540,22 +731,7 @@ export function LobbyRoom({
               {!many && spectatorsPanel}
             </div>}
 
-            {view.history.length > 0 && (
-              <Panel title={t("Сыгранные матчи")} count={view.history.length}>
-                <div className="divide-y divide-line-subtle">
-                  {view.history.map((h) => (
-                    <Link key={h.id} href={`/lobbies/games/${h.id}`} className="flex min-h-14 items-center gap-3 py-2.5 text-[14px] hover:text-accent">
-                      <span className={cn("min-w-0 flex-1 truncate text-right", h.winner === 1 && "font-semibold")}>{h.team1}</span>
-                      <span className="num shrink-0 rounded-control bg-ink/[0.05] px-2 py-0.5 font-semibold">
-                        {h.team1_score}:{h.team2_score}
-                      </span>
-                      <span className={cn("min-w-0 flex-1 truncate", h.winner === 2 && "font-semibold")}>{h.team2}</span>
-                      <span className="hidden shrink-0 text-meta text-fg-3 sm:inline">{h.maps.map(mapLabel).join(", ")}</span>
-                    </Link>
-                  ))}
-                </div>
-              </Panel>
-            )}
+            {historyPanel}
           </main>
 
           <aside className="min-w-0 xl:sticky xl:top-[calc(var(--shell-h)+24px)] xl:self-start">
@@ -579,54 +755,14 @@ export function LobbyRoom({
             {tab === "chat" || !isHost ? (
               <Chat view={view} code={code} onSent={load} canWrite={isMember || !!me?.isAdmin} />
             ) : (
-              <div className="space-y-3">
-                {!editable && (
-                  <div className="rounded-control border border-line-subtle bg-shell px-4 py-3 text-meta text-fg-3">
-                    {lobby.status !== "waiting" ? t("Идёт игра — настройки меняются между матчами.") : t("Менять настройки может только хост лобби.")}
-                  </div>
-                )}
-                <QuickSettings s={s} editable={editable} patch={patch} maps={maps} images={view.mapImages} onAdvanced={() => setAdvanced(true)} />
-                {editable && <VisibilityRow view={view} run={run} code={code} />}
-                <Button block onClick={() => setAdvanced(true)}>
-                  {Icon.gear("size-5")} {t("Расширенные настройки")}
-                </Button>
-                {isHost && lobby.status !== "closed" && (
-                  <Button variant="danger" size="sm" block onClick={() => run(() => A.closeLobbyAction(code))}>
-                    {t("Закрыть лобби")}
-                  </Button>
-                )}
-              </div>
+              settingsPanel
             )}
             {voice && <VoiceCard address={voice} className="mt-5" linked={me ? !!view.members.find((m) => m.id === me.id)?.voice : undefined} />}
           </aside>
         </div>
       </div>
 
-      <AdvancedSettings
-        open={advanced}
-        onClose={() => setAdvanced(false)}
-        s={s}
-        editable={editable}
-        patch={patch}
-        maps={maps}
-        images={view.mapImages}
-        templates={templates}
-        onTemplatesChange={() => A.myTemplates().then(setTemplates)}
-      />
-
-      {needsReady && (
-        <MobileStickyCta
-          note={
-            <>
-              {t("Проверка готовности")} · <Countdown deadline={lobby.ready_check_until} /> {t("с")}
-            </>
-          }
-        >
-          <Button block size="lg" loading={busy} onClick={() => run(() => A.toggleReady(code))}>
-            {t("Я готов")}
-          </Button>
-        </MobileStickyCta>
-      )}
+      {dialogs}
     </LobbyClock>
   );
 }

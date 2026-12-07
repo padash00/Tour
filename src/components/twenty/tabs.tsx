@@ -30,7 +30,7 @@ const pct = (a: number, b: number) => (b ? Math.round((100 * a) / b) : 0);
 
 export const SORTS = ["rating", "maps", "wins", "kills", "diff", "kd", "adr", "hs", "mvp", "swing", "r3"] as const;
 export type SortKey = (typeof SORTS)[number];
-const SORT_VALUE: Record<SortKey, (r: TwentyRow) => number> = {
+export const SORT_VALUE: Record<SortKey, (r: TwentyRow) => number> = {
   rating: (r) => r.rating,
   maps: (r) => r.maps,
   wins: (r) => r.wins,

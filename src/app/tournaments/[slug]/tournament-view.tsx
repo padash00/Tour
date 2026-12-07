@@ -1,3 +1,8 @@
+import type { ReactNode } from "react";
+import { CupBracket, CupPosters, CupRules, centeredDraw } from "@/components/next/cup";
+import { CupLeaders, CupOverview, TournamentTeams } from "@/components/next/cup-info";
+import { TournamentHero, TournamentResults } from "@/components/next/tournament";
+import { newUi } from "@/lib/ui-version-server";
 import Link from "next/link";
 import Image from "next/image";
 import { ArrowLeft, Crown, ExternalLink, Gamepad2, Swords, Users } from "lucide-react";
@@ -97,6 +102,7 @@ export async function TournamentView({ t: raw }: { t: Tournament }) {
   const tx = await getT();
   // по-казахски — регламент, требования и призы из блока «Қазақша» пульта
   const t = tournamentForLang(raw, tx.lang);
+  const isNew = await newUi();
   const finished = t.status === "finished";
   // у завершённого турнира по умолчанию открываются итоги
   const defaultTab = finished ? "recap" : "overview";
@@ -146,49 +152,70 @@ export async function TournamentView({ t: raw }: { t: Tournament }) {
             {tx("Страницу видят только администраторы. Откройте регистрацию, чтобы опубликовать турнир.")}
           </Callout>
         )}
-        {/* подложка под фото всегда тёмная: цвет ink в тёмной теме белый и засвечивал бы обложку */}
-        <section className="relative isolate mt-3 overflow-hidden rounded-feature bg-[#121417] text-white">
-          <Image src={t.cover_url ?? "/home/tournament.jpg"} alt="" fill priority sizes="(min-width: 1024px) 1100px, 100vw" className="-z-20 object-cover object-[60%_30%]" unoptimized={!!t.cover_url} />
-          <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#121417]/95 via-[#121417]/75 to-[#121417]/25" aria-hidden />
-          <div className="flex min-h-[260px] flex-col justify-end gap-5 p-5 sm:p-8 lg:flex-row lg:items-end lg:justify-between">
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <StatusWord status={t.status} />
-                {[t.game ? `${t.game} · ${modeLabel(t.format, tx)}` : modeLabel(t.format, tx), tx(bracketLabel[t.bracket_type] ?? t.bracket_type), t.is_lan ? (t.location ? `LAN · ${t.location}` : "LAN") : (t.location ?? tx("Онлайн"))]
-                  .filter(Boolean)
-                  .map((x) => (
-                    <span key={x} className="rounded-full bg-white/15 px-3 py-1 text-[13.5px] font-semibold backdrop-blur-sm">
-                      {x}
-                    </span>
-                  ))}
-              </div>
-              <h1 className="mt-3 break-words text-[30px] font-extrabold leading-[1.08] tracking-[-0.02em] sm:text-[44px]">{t.name}</h1>
-              <dl className="mt-4 flex flex-wrap gap-2.5">
-                {[
-                  { k: tx("Старт"), v: t.starts_at ? formatDateTime(t.starts_at, tx.lang) : tx("дата уточняется") },
-                  { k: solo ? tx("Участники") : tx("Команды"), v: tx("{a} из {b}", { a: approved.length, b: t.max_teams }) },
-                  ...(real(t.prize_pool) ? [{ k: tx("Призовой фонд"), v: formatMoney(t.prize_pool) }] : places[0] ? [{ k: tx("Главный приз"), v: places[0].prize }] : []),
-                ].map((f) => (
-                  <div key={f.k} className="rounded-control bg-white/12 px-3.5 py-2 backdrop-blur-sm">
-                    <dt className="text-[12px] font-semibold text-white/70">{f.k}</dt>
-                    <dd className="text-[15.5px] font-bold">{f.v}</dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
-            <div className="flex shrink-0 flex-col items-start gap-2 lg:items-end">
-              {!t.is_private && (
-                <div className="hidden sm:block">
-                  <HeroCta t={lite} approvedCount={approved.length} />
-                </div>
-              )}
-              <p className="max-w-sm text-[14.5px] text-white/80 lg:text-right">{nextStepText(t, tx)}</p>
-            </div>
+        {isNew ? (
+          <div className="mb-5 mt-3">
+            <TournamentHero
+              t={t}
+              tx={tx}
+              facts={[t.game ? `${t.game} · ${modeLabel(t.format, tx)}` : modeLabel(t.format, tx), tx(bracketLabel[t.bracket_type] ?? t.bracket_type), t.is_lan ? (t.location ? `LAN · ${t.location}` : "LAN") : (t.location ?? tx("Онлайн"))].join(" · ")}
+              info={[
+                { k: tx("Старт"), v: t.starts_at ? formatDateTime(t.starts_at, tx.lang) : tx("дата уточняется") },
+                { k: solo ? tx("Участники") : tx("Команды"), v: `${approved.length}/${t.max_teams}` },
+                ...(real(t.prize_pool) ? [{ k: tx("Призовой фонд"), v: formatMoney(t.prize_pool) }] : places[0] ? [{ k: tx("Главный приз"), v: places[0].prize }] : []),
+              ]}
+              note={nextStepText(t, tx)}
+            >
+              {!t.is_private && !finished && <HeroCta t={lite} approvedCount={approved.length} />}
+              <ShareButton title={t.name} />
+            </TournamentHero>
           </div>
-        </section>
-        <div className="mt-3 mb-2">
-          <TournamentLifecycle t={t} approvedCount={approved.length} played={progress.played} total={progress.total} />
-        </div>
+        ) : (
+          <>
+            {/* подложка под фото всегда тёмная: цвет ink в тёмной теме белый и засвечивал бы обложку */}
+            <section className="relative isolate mt-3 overflow-hidden rounded-feature bg-[#121417] text-white">
+              <Image src={t.cover_url ?? "/home/tournament.jpg"} alt="" fill priority sizes="(min-width: 1024px) 1100px, 100vw" className="-z-20 object-cover object-[60%_30%]" unoptimized={!!t.cover_url} />
+              <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#121417]/95 via-[#121417]/75 to-[#121417]/25" aria-hidden />
+              <div className="flex min-h-[260px] flex-col justify-end gap-5 p-5 sm:p-8 lg:flex-row lg:items-end lg:justify-between">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <StatusWord status={t.status} />
+                    {[t.game ? `${t.game} · ${modeLabel(t.format, tx)}` : modeLabel(t.format, tx), tx(bracketLabel[t.bracket_type] ?? t.bracket_type), t.is_lan ? (t.location ? `LAN · ${t.location}` : "LAN") : (t.location ?? tx("Онлайн"))]
+                      .filter(Boolean)
+                      .map((x) => (
+                        <span key={x} className="rounded-full bg-white/15 px-3 py-1 text-[13.5px] font-semibold backdrop-blur-sm">
+                          {x}
+                        </span>
+                      ))}
+                  </div>
+                  <h1 className="mt-3 break-words text-[30px] font-extrabold leading-[1.08] tracking-[-0.02em] sm:text-[44px]">{t.name}</h1>
+                  <dl className="mt-4 flex flex-wrap gap-2.5">
+                    {[
+                      { k: tx("Старт"), v: t.starts_at ? formatDateTime(t.starts_at, tx.lang) : tx("дата уточняется") },
+                      { k: solo ? tx("Участники") : tx("Команды"), v: tx("{a} из {b}", { a: approved.length, b: t.max_teams }) },
+                      ...(real(t.prize_pool) ? [{ k: tx("Призовой фонд"), v: formatMoney(t.prize_pool) }] : places[0] ? [{ k: tx("Главный приз"), v: places[0].prize }] : []),
+                    ].map((f) => (
+                      <div key={f.k} className="rounded-control bg-white/12 px-3.5 py-2 backdrop-blur-sm">
+                        <dt className="text-[12px] font-semibold text-white/70">{f.k}</dt>
+                        <dd className="text-[15.5px] font-bold">{f.v}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </div>
+                <div className="flex shrink-0 flex-col items-start gap-2 lg:items-end">
+                  {!t.is_private && (
+                    <div className="hidden sm:block">
+                      <HeroCta t={lite} approvedCount={approved.length} />
+                    </div>
+                  )}
+                  <p className="max-w-sm text-[14.5px] text-white/80 lg:text-right">{nextStepText(t, tx)}</p>
+                </div>
+              </div>
+            </section>
+            <div className="mt-3 mb-2">
+              <TournamentLifecycle t={t} approvedCount={approved.length} played={progress.played} total={progress.total} />
+            </div>
+          </>
+        )}
         {/* телефон: приглашение и check-in закрытого турнира — сразу под шапкой, не в конце обзора */}
         {t.is_private && (
           <div className="mb-2 lg:hidden">
@@ -214,120 +241,172 @@ export async function TournamentView({ t: raw }: { t: Tournament }) {
           ]}
         />
 
-        <div className="pt-10" data-tabs-scope="tournament">
+        <div className={isNew ? "pt-7" : "pt-10"} data-tabs-scope="tournament">
           {finished && recap && (
             <TabPanel tab="recap" defaultKey={defaultTab}>
-              <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
-                <p className="text-[14px] text-fg-3">{tx("Отдельная страница итогов — её удобно отправить в чат или соцсети.")}</p>
-                <Button href={`${base}/recap`} variant="secondary" iconRight={<ExternalLink />}>
-                  {tx("Страница итогов")}
-                </Button>
-              </div>
-              <RecapView recap={recap} solo={solo} imageBase={`${base}/recap/image`} />
+              {isNew ? (
+                <TournamentResults recap={recap} matches={matches} images={await getMapImages()} imageBase={`${base}/recap/image`} tx={tx} />
+              ) : (
+                <>
+                  <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
+                    <p className="text-[14px] text-fg-3">{tx("Отдельная страница итогов — её удобно отправить в чат или соцсети.")}</p>
+                    <Button href={`${base}/recap`} variant="secondary" iconRight={<ExternalLink />}>
+                      {tx("Страница итогов")}
+                    </Button>
+                  </div>
+                  <RecapView recap={recap} solo={solo} imageBase={`${base}/recap/image`} />
+                </>
+              )}
             </TabPanel>
           )}
 
           <TabPanel tab="overview" defaultKey={defaultTab}>
-            <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-6">
-              <div className="flex min-w-0 flex-col gap-5">
-                {["live", "finished"].includes(t.status) && <MvpBlock tournamentId={t.id} finished={finished} />}
-                <Overview t={t} lite={lite} mapImages={mapImages} />
-              </div>
-              <aside className="space-y-5 lg:sticky lg:top-[calc(var(--shell-h)+72px)]">
-                {/* закрытый турнир: приглашение, личный check-in и пары вместо заявки команды */}
-                {t.is_private ? (
-                  <div className="hidden lg:block">
-                    <PrivatePanel t={t} />
-                  </div>
-                ) : (
-                  <ParticipationPanel t={lite} approvedCount={approved.length} />
-                )}
-                <div className="rounded-surface border border-line-subtle bg-surface p-5">
-                  <SubsectionTitle>{tx("Даты")}</SubsectionTitle>
-                  <dl className="divide-y divide-line-subtle text-[14px]">
-                    {[
-                      [tx("Регистрация"), t.registration_opens_at || t.registration_closes_at ? `${formatDate(t.registration_opens_at, tx.lang)} — ${formatDate(t.registration_closes_at, tx.lang)}` : tx("уточняется")],
-                      ["Check-in", t.checkin_opens_at ? formatDateTime(t.checkin_opens_at, tx.lang) : tx("перед стартом")],
-                      [tx("Старт"), t.starts_at ? formatDateTime(t.starts_at, tx.lang) : tx("уточняется")],
-                    ].map(([k, v]) => (
-                      <div key={k} className="flex justify-between gap-4 py-2.5">
-                        <dt className="text-fg-3">{k}</dt>
-                        <dd className="text-right text-fg">{v}</dd>
-                      </div>
-                    ))}
-                  </dl>
+            {isNew ? (
+              <Overview
+                t={t}
+                lite={lite}
+                mapImages={mapImages}
+                side={
+                  finished || t.status === "cancelled" ? null : (
+                    <>
+                      {t.is_private ? (
+                        <div className="hidden lg:block">
+                          <PrivatePanel t={t} />
+                        </div>
+                      ) : (
+                        <ParticipationPanel t={lite} approvedCount={approved.length} />
+                      )}
+                      {progress.total > 0 && t.status !== "finished" && (
+                        <div className="rounded-surface border border-line-subtle bg-surface p-5">
+                          <SubsectionTitle>{tx("Ход турнира")}</SubsectionTitle>
+                          <div className="h-2.5 overflow-hidden rounded-full bg-ink/[0.07]" role="progressbar" aria-valuemin={0} aria-valuemax={progress.total} aria-valuenow={progress.played} aria-label={tx("Сыграно матчей")}>
+                            <div className="h-full rounded-full bg-accent" style={{ width: `${Math.round((100 * progress.played) / progress.total)}%` }} />
+                          </div>
+                          <dl className="mt-3 divide-y divide-line-subtle text-[15px]">
+                            <div className="flex justify-between gap-4 py-2.5">
+                              <dt className="text-fg-3">{tx("Сыграно")}</dt>
+                              <dd className="font-bold text-fg">
+                                {tx("{a} из {b} матчей", { a: progress.played, b: progress.total })}
+                              </dd>
+                            </div>
+                            {progress.now > 0 && (
+                              <div className="flex justify-between gap-4 py-2.5">
+                                <dt className="text-fg-3">{tx("Идут сейчас")}</dt>
+                                <dd className="font-bold text-live">{progress.now}</dd>
+                              </div>
+                            )}
+                          </dl>
+                          <Button href={`${base}?tab=bracket`} variant="secondary" block className="mt-2">
+                            {tx("Смотреть сетку")}
+                          </Button>
+                        </div>
+                      )}
+                    </>
+                  )
+                }
+              />
+            ) : (
+              <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-6">
+                <div className="flex min-w-0 flex-col gap-5">
+                  {["live", "finished"].includes(t.status) && <MvpBlock tournamentId={t.id} finished={finished} />}
+                  <Overview t={t} lite={lite} mapImages={mapImages} />
                 </div>
-                {progress.total > 0 && t.status !== "finished" && (
-                  <div className="rounded-surface border border-line-subtle bg-surface p-5">
-                    <SubsectionTitle>{tx("Ход турнира")}</SubsectionTitle>
-                    <div className="h-2.5 overflow-hidden rounded-full bg-ink/[0.07]" role="progressbar" aria-valuemin={0} aria-valuemax={progress.total} aria-valuenow={progress.played} aria-label={tx("Сыграно матчей")}>
-                      <div className="h-full rounded-full bg-accent" style={{ width: `${Math.round((100 * progress.played) / progress.total)}%` }} />
+                <aside className="space-y-5 lg:sticky lg:top-[calc(var(--shell-h)+72px)]">
+                  {/* закрытый турнир: приглашение, личный check-in и пары вместо заявки команды */}
+                  {t.is_private ? (
+                    <div className="hidden lg:block">
+                      <PrivatePanel t={t} />
                     </div>
-                    <dl className="mt-3 divide-y divide-line-subtle text-[15px]">
-                      <div className="flex justify-between gap-4 py-2.5">
-                        <dt className="text-fg-3">{tx("Сыграно")}</dt>
-                        <dd className="font-bold text-fg">
-                          {tx("{a} из {b} матчей", { a: progress.played, b: progress.total })}
-                        </dd>
-                      </div>
-                      {progress.now > 0 && (
-                        <div className="flex justify-between gap-4 py-2.5">
-                          <dt className="text-fg-3">{tx("Идут сейчас")}</dt>
-                          <dd className="font-bold text-live">{progress.now}</dd>
-                        </div>
-                      )}
-                    </dl>
-                    <Button href={`${base}?tab=bracket`} variant="secondary" block className="mt-2">
-                      {tx("Смотреть сетку")}
-                    </Button>
-                  </div>
-                )}
-                {hasPrize && (
+                  ) : (
+                    <ParticipationPanel t={lite} approvedCount={approved.length} />
+                  )}
                   <div className="rounded-surface border border-line-subtle bg-surface p-5">
-                    <SubsectionTitle>{tx("Призы")}</SubsectionTitle>
-                    {real(t.prize_pool) && <div className="mb-2 text-heading text-fg">{formatMoney(t.prize_pool)}</div>}
-                    {places.length > 0 && (
-                      <ul className="space-y-2.5">
-                        {places.map((p, i) => (
-                          <li key={p.place} className="flex items-center gap-3">
-                            <Medal n={i + 1} />
-                            <span className="min-w-0">
-                              <span className="block text-[15.5px] font-bold text-fg">{p.prize}</span>
-                              <span className="block text-meta text-fg-3">{p.place}</span>
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                )}
-                {(t.entry_fee || t.discord_url || t.contact) && (
-                  <div className="rounded-surface border border-line-subtle bg-surface p-5">
-                    <SubsectionTitle>{tx("Организатор")}</SubsectionTitle>
+                    <SubsectionTitle>{tx("Даты")}</SubsectionTitle>
                     <dl className="divide-y divide-line-subtle text-[14px]">
-                      {t.entry_fee && (
-                        <div className="flex justify-between gap-4 py-2.5">
-                          <dt className="text-fg-3">{tx("Взнос")}</dt>
-                          <dd className="text-fg">{formatMoney(t.entry_fee)}</dd>
+                      {[
+                        [tx("Регистрация"), t.registration_opens_at || t.registration_closes_at ? `${formatDate(t.registration_opens_at, tx.lang)} — ${formatDate(t.registration_closes_at, tx.lang)}` : tx("уточняется")],
+                        ["Check-in", t.checkin_opens_at ? formatDateTime(t.checkin_opens_at, tx.lang) : tx("перед стартом")],
+                        [tx("Старт"), t.starts_at ? formatDateTime(t.starts_at, tx.lang) : tx("уточняется")],
+                      ].map(([k, v]) => (
+                        <div key={k} className="flex justify-between gap-4 py-2.5">
+                          <dt className="text-fg-3">{k}</dt>
+                          <dd className="text-right text-fg">{v}</dd>
                         </div>
-                      )}
-                      {t.contact && (
-                        <div className="flex justify-between gap-4 py-2.5">
-                          <dt className="text-fg-3">{tx("Контакт")}</dt>
-                          <dd className="text-right text-fg">{t.contact}</dd>
-                        </div>
-                      )}
+                      ))}
                     </dl>
-                    {t.discord_url && (
-                      <Button href={t.discord_url} external variant="secondary" block className="mt-3" iconRight={<ExternalLink />}>
-                        {tx("Discord турнира")}
-                      </Button>
-                    )}
                   </div>
-                )}
-                <ShareButton title={t.name} />
-              </aside>
-            </div>
+                  {progress.total > 0 && t.status !== "finished" && (
+                    <div className="rounded-surface border border-line-subtle bg-surface p-5">
+                      <SubsectionTitle>{tx("Ход турнира")}</SubsectionTitle>
+                      <div className="h-2.5 overflow-hidden rounded-full bg-ink/[0.07]" role="progressbar" aria-valuemin={0} aria-valuemax={progress.total} aria-valuenow={progress.played} aria-label={tx("Сыграно матчей")}>
+                        <div className="h-full rounded-full bg-accent" style={{ width: `${Math.round((100 * progress.played) / progress.total)}%` }} />
+                      </div>
+                      <dl className="mt-3 divide-y divide-line-subtle text-[15px]">
+                        <div className="flex justify-between gap-4 py-2.5">
+                          <dt className="text-fg-3">{tx("Сыграно")}</dt>
+                          <dd className="font-bold text-fg">
+                            {tx("{a} из {b} матчей", { a: progress.played, b: progress.total })}
+                          </dd>
+                        </div>
+                        {progress.now > 0 && (
+                          <div className="flex justify-between gap-4 py-2.5">
+                            <dt className="text-fg-3">{tx("Идут сейчас")}</dt>
+                            <dd className="font-bold text-live">{progress.now}</dd>
+                          </div>
+                        )}
+                      </dl>
+                      <Button href={`${base}?tab=bracket`} variant="secondary" block className="mt-2">
+                        {tx("Смотреть сетку")}
+                      </Button>
+                    </div>
+                  )}
+                  {hasPrize && (
+                    <div className="rounded-surface border border-line-subtle bg-surface p-5">
+                      <SubsectionTitle>{tx("Призы")}</SubsectionTitle>
+                      {real(t.prize_pool) && <div className="mb-2 text-heading text-fg">{formatMoney(t.prize_pool)}</div>}
+                      {places.length > 0 && (
+                        <ul className="space-y-2.5">
+                          {places.map((p, i) => (
+                            <li key={p.place} className="flex items-center gap-3">
+                              <Medal n={i + 1} />
+                              <span className="min-w-0">
+                                <span className="block text-[15.5px] font-bold text-fg">{p.prize}</span>
+                                <span className="block text-meta text-fg-3">{p.place}</span>
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  )}
+                  {(t.entry_fee || t.discord_url || t.contact) && (
+                    <div className="rounded-surface border border-line-subtle bg-surface p-5">
+                      <SubsectionTitle>{tx("Организатор")}</SubsectionTitle>
+                      <dl className="divide-y divide-line-subtle text-[14px]">
+                        {t.entry_fee && (
+                          <div className="flex justify-between gap-4 py-2.5">
+                            <dt className="text-fg-3">{tx("Взнос")}</dt>
+                            <dd className="text-fg">{formatMoney(t.entry_fee)}</dd>
+                          </div>
+                        )}
+                        {t.contact && (
+                          <div className="flex justify-between gap-4 py-2.5">
+                            <dt className="text-fg-3">{tx("Контакт")}</dt>
+                            <dd className="text-right text-fg">{t.contact}</dd>
+                          </div>
+                        )}
+                      </dl>
+                      {t.discord_url && (
+                        <Button href={t.discord_url} external variant="secondary" block className="mt-3" iconRight={<ExternalLink />}>
+                          {tx("Discord турнира")}
+                        </Button>
+                      )}
+                    </div>
+                  )}
+                  <ShareButton title={t.name} />
+                </aside>
+              </div>
+            )}
           </TabPanel>
 
           <TabPanel tab="teams" defaultKey={defaultTab}>
@@ -357,9 +436,13 @@ export async function TournamentView({ t: raw }: { t: Tournament }) {
             <StatsTab tournamentId={t.id} slug={t.slug} solo={solo} finished={finished} />
           </TabPanel>
           <TabPanel tab="rules" defaultKey={defaultTab}>
-            <div className="max-w-read">
+            <div className={isNew && t.rules ? undefined : "max-w-read"}>
               {t.rules ? (
-                <div className="prose-f16">{t.rules}</div>
+                isNew ? (
+                  <CupRules text={t.rules} t={tx} />
+                ) : (
+                  <div className="prose-f16">{t.rules}</div>
+                )
               ) : (
                 <EmptyState
                   title={tx("Регламент турнира ещё не опубликован")}
@@ -381,10 +464,95 @@ export async function TournamentView({ t: raw }: { t: Tournament }) {
   );
 }
 
-async function Overview({ t, lite, mapImages }: { t: Tournament; lite: TournamentLite; mapImages: Record<string, string> }) {
+async function Overview({ t, lite, mapImages, side }: { t: Tournament; lite: TournamentLite; mapImages: Record<string, string>; /** новая версия: заявка и ход турнира */ side?: ReactNode }) {
   const tx = await getT();
   const mode = modeOf(t.format);
   const bo = t.default_best_of === t.final_best_of ? `BO${t.default_best_of}` : tx("BO{a} → BO{b} в финале", { a: t.default_best_of, b: t.final_best_of });
+  if (await newUi()) {
+    return (
+      <CupOverview
+        t={tx}
+        fund={real(t.prize_pool) ? formatMoney(t.prize_pool) : null}
+        prizes={t.prize_distribution.filter((p) => real(p.prize))}
+        format={[tx(mode.label), tx(bracketLabel[t.bracket_type] ?? t.bracket_type), bo]}
+        dates={[
+          { label: tx("Регистрация"), value: t.registration_opens_at || t.registration_closes_at ? `${formatDate(t.registration_opens_at, tx.lang)} — ${formatDate(t.registration_closes_at, tx.lang)}` : tx("уточняется") },
+          { label: "Check-in", value: t.checkin_opens_at ? formatDateTime(t.checkin_opens_at, tx.lang) : tx("перед стартом") },
+          { label: tx("Старт"), value: t.starts_at ? formatDateTime(t.starts_at, tx.lang) : tx("уточняется") },
+          ...(t.entry_fee ? [{ label: tx("Взнос"), value: formatMoney(t.entry_fee) }] : []),
+          ...(t.contact ? [{ label: tx("Контакт"), value: t.contact }] : []),
+          ...(t.discord_url ? [{ label: "Discord", value: <a href={t.discord_url} target="_blank" rel="noreferrer" className="underline">{tx("Discord турнира")}</a> }] : []),
+          ...(t.stream_url ? [{ label: tx("Трансляция"), value: <a href={t.stream_url} target="_blank" rel="noreferrer" className="underline">{tx("Смотреть трансляцию ↗")}</a> }] : []),
+        ]}
+        facts={[
+            { label: tx("Стороны"), value: t.side_choice ? tx("По пикам, решающая карта — нож") : t.knife_round ? tx("Ножевой раунд") : tx("Фиксированные") },
+            { label: tx("Овертайм"), value: t.overtime ? tx("MR3 при {score}", { score: mode.size === 2 ? "8:8" : "12:12" }) : tx("Нет") },
+            { label: tx("Тактические паузы"), value: <span className="num">{tx("{n} × {s} с", { n: t.timeouts_per_team, s: t.timeout_seconds })}</span> },
+            { label: tx("Технические паузы"), value: <span className="num">{tx("{n} × {m} мин", { n: t.tech_pauses, m: Math.round(t.tech_pause_seconds / 60) })}</span> },
+            ...(t.map_pool.some((map) => /^de_/i.test(map.split("@")[0]))
+              ? [{ label: tx("Голос на смене сторон"), value: tx("Обе команды на de-картах") }]
+              : []),
+            ...(t.match_format ? [{ label: tx("Матчи"), value: t.match_format }] : []),
+          ]}
+        maps={t.map_pool}
+        images={mapImages}
+        side={side}
+      >
+        {t.stream_url && t.status === "live" && <StreamEmbed url={t.stream_url} />}
+        {t.description && (
+          <Section card title={tx("О турнире")}>
+            <div className="prose-f16 max-w-read">{t.description}</div>
+          </Section>
+        )}
+        {t.status !== "finished" && (
+          <Section card title={tx("Требования")}>
+            {t.requirements ? (
+              <div className="prose-f16 max-w-read">{t.requirements}</div>
+            ) : (
+              <ul className="max-w-read space-y-2.5">
+                {[
+                  tx("Вход на платформу через Steam у каждого игрока"),
+                  mode.subs
+                    ? tx("{mode}: в основе {players}, до {n} запасных", { mode: tx(mode.title), players: mainPlayersLabel(mode.size, tx), n: mode.subs })
+                    : tx("{mode}: в основе {players}", { mode: tx(mode.title), players: mainPlayersLabel(mode.size, tx) }),
+                  tx("Один игрок — одна команда в рамках турнира"),
+                  tx("Check-in капитаном в отведённое время"),
+                ].map((x) => (
+                  <li key={x} className="flex items-start gap-2.5 text-[14px] text-fg-2">
+                    <Check className="mt-0.5 size-4 shrink-0 text-fg-3" aria-hidden />
+                    {x}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {!t.is_private && <MyRequirements t={lite} />}
+          </Section>
+        )}
+        {t.sponsors?.length > 0 && (
+          <Section card title={tx("Организаторы и партнёры")}>
+            <dl className="grid gap-x-10 gap-y-5 sm:grid-cols-2">
+              {groupSponsors(t.sponsors).map((g) => (
+                <div key={g.role}>
+                  <dt className="text-[13px] font-semibold uppercase tracking-wide text-fg-3">{tx(g.label)}</dt>
+                  <dd className="mt-1 flex flex-wrap gap-x-6 gap-y-1 text-title text-fg">
+                    {g.items.map((sp) =>
+                      sp.url ? (
+                        <a key={sp.name} href={sp.url} target="_blank" rel="noreferrer" className="hover:text-accent">
+                          {sp.name}
+                        </a>
+                      ) : (
+                        <span key={sp.name}>{sp.name}</span>
+                      ),
+                    )}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </Section>
+        )}
+      </CupOverview>
+    );
+  }
   return (
     <Stack className="gap-5 lg:gap-5">
       {t.stream_url && (
@@ -504,6 +672,30 @@ async function TeamsTab({ approved, pendingCount, solo, maxTeams }: { approved: 
       />
     );
   }
+  if (await newUi()) {
+    return (
+      <TournamentTeams
+        t={tx}
+        max={maxTeams}
+        solo={solo}
+        teams={approved.map((r) => ({
+          id: r.id,
+          name: r.team.name,
+          tag: r.team.tag,
+          logo: solo ? (r.roster[0]?.player.avatar_url ?? r.team.logo_url) : r.team.logo_url,
+          region: r.team.region,
+          // у пары закрытого турнира своей страницы нет; одиночный участник ведёт в профиль
+          href: r.team.private_tournament_id ? null : solo && r.roster[0] ? `/players/${r.roster[0].player.steam_id}` : `/teams/${encodeURIComponent(r.team.tag)}`,
+          elo: eloAverage(r.roster.filter((x) => x.role === "main").map((x) => x.player.faceit_elo)),
+          seed: r.seed,
+          checked: !!r.checked_in_at,
+          players: [...r.roster]
+            .sort((a, b) => Number(b.role === "main") - Number(a.role === "main") || Number(b.player.id === r.team.captain_id) - Number(a.player.id === r.team.captain_id))
+            .map((x) => ({ id: x.id, steam_id: x.player.steam_id, nickname: x.player.nickname, avatar: x.player.avatar_url, captain: x.player.id === r.team.captain_id, sub: x.role !== "main" })),
+        }))}
+      />
+    );
+  }
   const filled = Math.min(approved.length, maxTeams);
   const pct = maxTeams ? Math.round((filled / maxTeams) * 100) : 0;
   const avgElo = (r: (typeof approved)[number]) => {
@@ -615,6 +807,23 @@ async function MatchesTab({ matches }: { matches: Awaited<ReturnType<typeof getT
     ...[...byDay].map(([day, items]) => ({ title: day, items })),
     { title: tx("Сыгранные"), items: list.filter((m) => m.status === "finished").reverse() },
   ];
+  if (await newUi()) {
+    const images = await getMapImages();
+    return (
+      <div>
+        {groups
+          .filter((g) => g.items.length)
+          .map((g) => (
+            <section key={g.title}>
+              <div className="nx-tie-group">
+                <h2>{g.title}</h2>
+              </div>
+              <CupPosters matches={g.items} stage={(m) => matchStage(m, matches, tx)} images={images} lead={g.items.length % 2 === 1 || g.items[0].status === "finished"} t={tx} />
+            </section>
+          ))}
+      </div>
+    );
+  }
   return (
     <Stack className="max-w-[1100px]">
       {groups
@@ -636,10 +845,12 @@ async function StatsTab({ tournamentId, slug, solo, finished }: { tournamentId: 
   const tx = await getT();
   // getPlayerLeaderboard кэширован на запрос — getTeamStats и MvpBlock берут ту же таблицу, а не считают заново
   const [rows, teams, nominations, days] = await Promise.all([getPlayerLeaderboard(tournamentId), getTeamStats(tournamentId), getTournamentNominations(tournamentId, tx), getTournamentDays(tournamentId)]);
+  const isNew = await newUi();
   return (
-    <div className="space-y-10">
-      {rows.length > 0 && <TopDownloads slug={slug} days={days} gate />}
-      {rows.length > 0 && <TournamentAwards nominations={nominations} rows={rows} finished={finished} />}
+    <div className={isNew ? "space-y-7" : "space-y-10"}>
+      {rows.length > 0 && !isNew && <TopDownloads slug={slug} days={days} gate />}
+      {isNew && <CupLeaders rows={rows} t={tx} />}
+      {rows.length > 0 && !(isNew && finished) && <TournamentAwards nominations={nominations} rows={rows} finished={finished} />}
       {rows.length ? (
         <div className="space-y-6">
           <ClientTabs
@@ -656,7 +867,7 @@ async function StatsTab({ tournamentId, slug, solo, finished }: { tournamentId: 
               <p className="max-w-read text-[15px] text-fg-2">
                 {tx.rich("<b>Рейтинг</b> показывает, насколько игрок помог команде: больше — лучше, средний игрок — около 1.00.", { b: (c) => <b className="text-fg">{c}</b> })}
               </p>
-              <StatLeaders rows={rows} />
+              {!isNew && <StatLeaders rows={rows} />}
               <PlayerStatsTable rows={rows} solo={solo} showTeam={!solo} plain />
             </TabPanel>
             <TabPanel tab="teams" defaultKey="players">
@@ -672,6 +883,7 @@ async function StatsTab({ tournamentId, slug, solo, finished }: { tournamentId: 
         <EmptyState title={tx("Статистика появится после первого матча")} text={tx("Убийства, ADR, KAST и F16 Rating считаются с наших серверов автоматически.")} />
       )}
       <RatingExplainer />
+      {rows.length > 0 && isNew && <TopDownloads slug={slug} days={days} gate />}
     </div>
   );
 }
@@ -726,6 +938,7 @@ async function StagesTab({ t, matches }: { t: Tournament; matches: Awaited<Retur
   const playoff = matches.filter((m) => (m.stage ?? "playoff") === "playoff");
   const swiss = t.bracket_type === "swiss" || t.bracket_type === "swiss_playoff";
   const groups = hasStage ? await getStandings(t) : [];
+  const draw = (await newUi()) ? centeredDraw(playoff) : null;
   return (
     <div className="space-y-5">
       {hasStage && (
@@ -738,10 +951,17 @@ async function StagesTab({ t, matches }: { t: Tournament; matches: Awaited<Retur
         </div>
       )}
       {playoff.length > 0 ? (
-        <div className={cn(CARD_SECTION, "overflow-x-auto")}>
-          {hasStage && <SectionTitle>{tx("Плей-офф")}</SectionTitle>}
-          <BracketView matches={playoff} />
-        </div>
+        <>
+          {draw && (
+            <div className="nx-cupbr-wide">
+              <CupBracket draw={draw} t={tx} />
+            </div>
+          )}
+          <div className={cn(CARD_SECTION, "overflow-x-auto", draw && "nx-cupbr-line")}>
+            {hasStage && <SectionTitle>{tx("Плей-офф")}</SectionTitle>}
+            <BracketView matches={playoff} />
+          </div>
+        </>
       ) : (
         hasStage &&
         (t.bracket_type === "groups_playoff" || t.bracket_type === "swiss_playoff") && <EmptyState compact title={tx("Плей-офф")} text={tx("Сетка плей-офф появится автоматически после групповой стадии.")} />

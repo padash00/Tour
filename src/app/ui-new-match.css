@@ -1,0 +1,429 @@
+/* Страница сыгранной игры в новой версии */
+.nx-match {
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--nx-dark);
+  color: #fff;
+}
+.nx-m-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(14px, 3 * var(--u), 48px);
+  padding: clamp(20px, 2.4 * var(--u), 38px);
+}
+.nx-m-head > div:first-child {
+  text-align: right;
+}
+.nx-m-head h2 {
+  overflow-wrap: anywhere;
+  color: #a9adb6;
+  font-size: clamp(19px, 2.5 * var(--u), 40px);
+  font-weight: 800;
+  line-height: 1.1;
+}
+.nx-m-head .nx-m-won h2 {
+  color: #fff;
+}
+.nx-m-head p {
+  margin-top: 8px;
+  color: #b9bcc4;
+  font-size: 15px;
+}
+.nx-m-head em,
+.nx-m-squad em {
+  display: inline-block;
+  padding: 4px 20px;
+  background: #ff6a13;
+  color: #16171a;
+  font-family: var(--font-names);
+  font-size: 15px;
+  font-style: normal;
+  font-weight: 800;
+  clip-path: polygon(9px 0, 100% 0, calc(100% - 9px) 100%, 0 100%);
+}
+.nx-m-head em {
+  margin-top: 12px;
+}
+.nx-m-score {
+  text-align: center;
+}
+.nx-m-score b {
+  font-size: clamp(64px, 8.6 * var(--u), 134px);
+  font-weight: 800;
+  line-height: 0.95;
+  white-space: nowrap;
+}
+.nx-m-score i {
+  color: #8f939d;
+  font-style: normal;
+}
+.nx-m-score i.on {
+  color: #ff6a13;
+}
+
+/* карты серии: фото со скосом, выбранная — с оранжевой полосой снизу */
+.nx-m-maps {
+  display: flex;
+  gap: 0;
+  height: clamp(96px, 9 * var(--u), 140px);
+}
+.nx-m-maps a {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  margin-left: -22px;
+  overflow: hidden;
+  background: #23262c;
+  clip-path: polygon(26px 0, 100% 0, calc(100% - 26px) 100%, 0 100%);
+}
+.nx-m-maps a:first-child {
+  flex: 0.6;
+  margin-left: 0;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 26px) 100%, 0 100%);
+}
+.nx-m-maps a:last-child {
+  clip-path: polygon(26px 0, 100% 0, 100% 100%, 0 100%);
+}
+.nx-m-maps img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.4;
+  transition: opacity 0.16s;
+}
+.nx-m-maps a:hover img,
+.nx-m-maps a[aria-current] img {
+  opacity: 0.62;
+}
+.nx-m-maps :is(span, b) {
+  position: relative;
+  text-shadow: 0 1px 6px #000a;
+}
+.nx-m-maps span {
+  font-family: var(--font-names);
+  font-size: 17px;
+  font-weight: 700;
+}
+.nx-m-maps b {
+  font-size: clamp(24px, 2.4 * var(--u), 36px);
+  font-weight: 800;
+  line-height: 1.1;
+}
+.nx-m-maps a[aria-current]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 7px;
+  background: #ff6a13;
+}
+.nx-m-maps a:focus-visible span {
+  text-decoration: underline;
+}
+
+/* ── лучший игрок матча и лидеры ── */
+.nx-m-mvp {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 14px;
+}
+.nx-m-mvp > .nx-dark {
+  display: grid;
+  grid-template-columns: 178px minmax(0, 1fr);
+  align-items: center;
+  gap: 28px;
+}
+.nx-m-mvp .nx-dark p {
+  color: #ff8a42;
+  font-weight: 700;
+}
+.nx-m-mvp h3 {
+  overflow-wrap: anywhere;
+  font-family: var(--font-names) !important;
+  font-size: clamp(26px, 2.6 * var(--u), 42px);
+  font-weight: 800;
+  line-height: 1.1;
+}
+.nx-m-mvp dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 32px;
+  margin-top: 18px;
+}
+.nx-m-mvp dd {
+  font-size: clamp(20px, 1.7 * var(--u), 27px);
+  font-weight: 800;
+  line-height: 1.1;
+}
+.nx-m-mvp dt {
+  color: #b9bcc4;
+  font-size: 15px;
+}
+.nx-m-mvp > ul {
+  display: grid;
+  gap: 10px;
+}
+.nx-m-mvp > ul a {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  height: 100%;
+  padding-block: 8px;
+}
+.nx-m-mvp > ul a:hover {
+  border-color: var(--color-line-strong);
+}
+.nx-m-mvp > ul b {
+  font-size: 26px;
+  font-weight: 800;
+}
+
+/* ── составы ── */
+.nx-m-squads {
+  display: grid;
+  gap: 18px;
+}
+.nx-m-squad {
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: 14px;
+  background: var(--nx-panel);
+  box-shadow: var(--nx-shadow);
+}
+.nx-m-squad > header {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding-right: 18px;
+  background: #16171a;
+  color: #fff;
+}
+.nx-m-squad > header b {
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 58px;
+  padding-right: 12px;
+  background: #4a4e57;
+  font-size: 34px;
+  font-weight: 800;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 18px) 100%, 0 100%);
+}
+.nx-m-squad.nx-m-won > header b {
+  background: #ff6a13;
+  color: #16171a;
+}
+.nx-m-squad > header h3 {
+  overflow: hidden;
+  font-family: var(--font-names) !important;
+  font-size: clamp(19px, 1.6 * var(--u), 25px);
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nx-m-squad > header span {
+  color: #b9bcc4;
+}
+.nx-m-squad > header em {
+  margin-left: auto;
+}
+.nx-m-scroll {
+  overflow-x: auto;
+}
+.nx-m-squad table {
+  width: 100%;
+  min-width: 860px;
+  border-collapse: collapse;
+}
+.nx-m-squad thead th {
+  padding: 12px 10px 8px;
+  color: var(--color-fg-3);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: right;
+  white-space: nowrap;
+}
+.nx-m-squad thead th:first-child {
+  text-align: left;
+}
+.nx-m-squad :is(th, td):first-child {
+  padding-left: 18px;
+}
+.nx-m-squad :is(th, td):last-child {
+  padding-right: 20px;
+}
+.nx-m-squad tbody tr {
+  border-top: 1px solid var(--color-line-subtle);
+}
+.nx-m-squad tbody tr:hover {
+  background: var(--color-surface-2);
+}
+.nx-m-squad td {
+  padding: 10px;
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: right;
+  white-space: nowrap;
+}
+.nx-m-squad tbody th {
+  width: 30%;
+  padding-block: 10px;
+  font-weight: inherit;
+  text-align: left;
+}
+.nx-m-squad tbody th a {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.nx-m-squad .nx-face {
+  width: 48px;
+  height: 48px;
+}
+.nx-m-squad tbody th a > span:last-child {
+  display: grid;
+  line-height: 1.3;
+}
+.nx-m-squad strong {
+  font-family: var(--font-names);
+  font-size: 18px;
+  font-weight: 800;
+}
+.nx-m-squad a:hover strong {
+  text-decoration: underline;
+  text-decoration-color: var(--color-accent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+.nx-m-squad small {
+  color: var(--color-fg-3);
+  font-size: 14px;
+}
+.nx-m-squad mark {
+  margin-right: 4px;
+  background: none;
+  color: var(--nx-text-accent);
+  font-weight: 700;
+}
+.nx-m-rating {
+  display: inline-grid;
+  gap: 5px;
+  width: 92px;
+}
+.nx-m-rating b {
+  font-size: 23px;
+  font-weight: 800;
+  line-height: 1;
+}
+.nx-m-rating i {
+  height: 5px;
+  background: var(--color-pill);
+}
+.nx-m-rating u {
+  display: block;
+  height: 100%;
+  background: var(--color-fg-3);
+}
+.nx-hi b {
+  color: var(--color-ok);
+}
+.nx-hi u {
+  background: var(--color-ok);
+}
+.nx-lo b {
+  color: var(--color-danger);
+}
+.nx-lo u {
+  background: var(--color-danger);
+}
+.nx-m-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+}
+
+@media (max-width: 1023px) {
+  .nx-m-mvp {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 760px) {
+  .nx-m-head {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .nx-m-score {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+  .nx-m-head > div:first-child {
+    text-align: left;
+  }
+  .nx-m-head > div:last-child {
+    text-align: right;
+  }
+  .nx-m-head p {
+    font-size: 13px;
+  }
+  .nx-m-maps span {
+    font-size: 13.5px;
+  }
+  .nx-m-maps a {
+    margin-left: -14px;
+    clip-path: polygon(16px 0, 100% 0, calc(100% - 16px) 100%, 0 100%);
+  }
+  .nx-m-maps a:first-child {
+    flex: 0.9;
+  }
+  .nx-m-mvp > .nx-dark {
+    grid-template-columns: 118px minmax(0, 1fr);
+    gap: 16px;
+  }
+  .nx-m-mvp dl {
+    gap: 10px 20px;
+  }
+  .nx-m-mvp .nx-card {
+    width: 100%;
+  }
+  /* ник остаётся на месте, цифры листаются вбок */
+  .nx-m-squad :is(thead, tbody) tr > :first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    max-width: 168px;
+    padding-left: 12px;
+    background: var(--color-surface);
+  }
+  .nx-m-squad tbody th a {
+    gap: 9px;
+  }
+  .nx-m-squad .nx-face {
+    width: 36px;
+    height: 36px;
+  }
+  .nx-m-squad strong {
+    overflow: hidden;
+    font-size: 15px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .nx-m-squad tbody th a > span:last-child {
+    min-width: 0;
+  }
+  .nx-m-squad > header b {
+    width: 64px;
+    height: 50px;
+    font-size: 26px;
+  }
+}

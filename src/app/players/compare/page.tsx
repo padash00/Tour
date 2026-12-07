@@ -1,3 +1,5 @@
+import { CompareView, type DuelSide } from "@/components/next/compare";
+import { newUi } from "@/lib/ui-version-server";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getPlayerBySteamId } from "@/lib/data";
@@ -170,6 +172,31 @@ export default async function ComparePage(props: PageProps<"/players/compare">) 
     { matches: 0, wins: 0, maps: 0, mapWins: 0 },
   );
 
+  if (await newUi()) {
+    // у одного есть только турниры, у другого только Микс: общих цифр нет — говорим об этом словами, а не прочерками
+    const lack = [!A && a.player.nickname, !B && b.player.nickname].filter((x): x is string => !!x);
+    const side = (s: Side, picker: React.ReactNode): DuelSide => ({
+      steam_id: s.player.steam_id,
+      nickname: s.player.nickname,
+      avatar_url: s.player.avatar_url,
+      picker,
+      maps: fromMix ? (s.mix?.byMap ?? []).map((m) => ({ map: m.map, played: m.maps, wins: m.wins, rating: m.rating })) : s.maps,
+      weapons: fromMix ? Object.entries(s.mix?.weapons ?? {}).map(([weapon, kills]) => ({ weapon, kills })) : s.weapons,
+    });
+    return (
+      <div className={cn(WRAP, "pb-12 pt-8")}>
+        <CompareView
+          t={t}
+          a={side(a, <ComparePicker self={b.player.steam_id} other={b.player.steam_id} side="a" players={players} label={t("Другой")} />)}
+          b={side(b, <ComparePicker self={a.player.steam_id} players={players} label={t("Другой")} />)}
+          rows={lack.length === 2 ? [] : metrics}
+          source={fromMix ? t("Игры в Миксе") : t("Игры на турнирах")}
+          empty={lack.length === 2 ? t("Эти игроки ещё не играли на серверах клуба — сравнивать пока нечего.") : lack.length ? t("{name} пока не играет в Миксе, поэтому цифры есть только у одного игрока.", { name: lack[0] }) : null}
+          meet={meet.matches > 0 ? t("личные встречи {score}", { score: `${meet.wins}:${meet.matches - meet.wins}` }) : null}
+        />
+      </div>
+    );
+  }
   return (
     <div className={cn(WRAP, "pt-12 pb-10 space-y-10")}>
       <div>

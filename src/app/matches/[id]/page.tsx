@@ -1,3 +1,8 @@
+import { VetoStrip } from "@/components/next/cup";
+import Link from "next/link";
+import { DemoPanel } from "@/components/next/demos";
+import { MatchHero as NextHero, MatchMvp as NextMvp, MatchSquads, type Squad } from "@/components/next/match-page";
+import { newUi } from "@/lib/ui-version-server";
 import type { Metadata } from "next";
 import { Gamepad2 } from "lucide-react";
 import { notFound } from "next/navigation";
@@ -6,7 +11,7 @@ import { clipsOfGame } from "@/lib/allstar";
 import { ClipGrid } from "@/components/clips/clips";
 import { getMapImages } from "@/lib/settings";
 import { getT } from "@/lib/i18n/server";
-import { getMatchDemos } from "@/lib/demos";
+import { demoFileName, getMatchDemos } from "@/lib/demos";
 import { analysesOfMatch, analysisLockedById } from "@/lib/analysis";
 import { openDispute } from "@/app/actions/dispute";
 import { db } from "@/lib/supabase";
@@ -488,6 +493,177 @@ export default async function MatchPage(props: PageProps<"/matches/[id]">) {
   );
   const detailBlocks = m.status === "live" ? [mvpBlock, roundsBlock, scoreboard, seriesMaps] : [mvpBlock, seriesMaps, roundsBlock, scoreboard];
   const mainBlocks = [scoutBlock, ...detailBlocks, rostersBlock, disputeBlock].filter(Boolean);
+
+  if (await newUi()) {
+    const played = ["live", "finished"].includes(m.status);
+    const sp = await props.searchParams;
+    const asked = Number(sp.map);
+    const only = m.maps.some((x) => x.map_number === asked && x.status !== "pending") ? asked : 0;
+    const shown = only ? statRows.filter((r) => r.map_number === only) : statRows;
+    const people = aggregatePlayers(shown).sort((a, b) => b.rating - a.rating);
+    const best = people[0] ?? null;
+    const face = (id: string) => rosterPlayers.find((x) => x.steam_id === id) ?? null;
+    const swingOn = people.some((x) => x.swing != null);
+    const map = only ? m.maps.find((x) => x.map_number === only) : null;
+    // в BO1 счёт — раунды карты, в серии — карты
+    const single = m.best_of === 1 ? m.maps[0] : null;
+    const scoreOf = (side: 1 | 2) => (!played ? null : single ? (side === 1 ? single.team1_score : single.team2_score) : side === 1 ? m.team1_score : m.team2_score);
+    const heroTeam = (side: 1 | 2) => {
+      const team = side === 1 ? m.team1 : m.team2;
+      const list = people.filter((x) => x.team_id === team?.id);
+      return { name: team?.name ?? "TBD", logo: team?.logo_url ?? null, score: scoreOf(side), won: m.status === "finished" && !!team && m.winner_id === team.id, facts: list.length ? `${t("Рейтинг")} ${(list.reduce((n, x) => n + x.rating, 0) / list.length).toFixed(2)} · ADR ${(list.reduce((n, x) => n + x.adr, 0) / list.length).toFixed(1)}` : "" };
+    };
+    const squad = (side: 1 | 2): Squad => {
+      const team = side === 1 ? m.team1 : m.team2;
+      const s = map ?? single;
+      const [own, their] = s ? (side === 1 ? [s.team1_score, s.team2_score] : [s.team2_score, s.team1_score]) : side === 1 ? [m.team1_score, m.team2_score] : [m.team2_score, m.team1_score];
+      return {
+        name: team?.name ?? "TBD",
+        score: own,
+        won: (map ? map.status === "finished" : m.status === "finished") && own > their,
+        bots: null,
+        rows: people
+          .filter((x) => x.team_id === team?.id)
+          .map((x) => ({
+            steam_id: x.steam_id,
+            nick: face(x.steam_id)?.nickname ?? x.name,
+            avatar: face(x.steam_id)?.avatar_url ?? null,
+            elo: face(x.steam_id)?.faceit_elo ?? null,
+            marks: [x.steam_id === best?.steam_id && "MVP", face(x.steam_id)?.id === team?.captain_id && t("Капитан")].filter((y): y is string => !!y),
+            rating: x.rating,
+            cells: [`${x.kills}/${x.deaths}/${x.assists}`, x.kd.toFixed(2), x.adr.toFixed(1), `${Math.round(x.hsPct)}%`, x.kastRounds > 0 ? `${Math.round(x.kast)}%` : "—", ...(swingOn ? [x.swing == null ? "—" : `${x.swing > 0 ? "+" : ""}${x.swing.toFixed(1)}%`] : []), String(x.clutches)],
+          })),
+      };
+    };
+    const top = (f: (x: (typeof people)[number]) => number) => [...people].sort((a, b) => f(b) - f(a))[0];
+    const leader = (label: string, f: (x: (typeof people)[number]) => number, show: (v: number) => string = String) => {
+      const x = top(f);
+      return { label, value: show(f(x)), nick: face(x.steam_id)?.nickname ?? x.name, avatar: face(x.steam_id)?.avatar_url ?? null, steam_id: face(x.steam_id)?.steam_id ?? "" };
+    };
+    const over = ["finished", "cancelled"].includes(m.status);
+    const demos = demoInfo.demos.filter((d) => m.maps.some((x) => x.map_number === d.mapNumber && x.status === "finished"));
+    const mapOf = (n: number) => m.maps.find((x) => x.map_number === n)?.map_name ?? "map";
+    const stats = people.length > 0 && best && (
+      <>
+        <NextMvp
+          title={only ? t("Лучший игрок карты") : m.status === "live" ? t("Лучший игрок сейчас") : t("Лучший игрок матча")}
+          card={{ steam_id: best.steam_id, nickname: face(best.steam_id)?.nickname ?? best.name, avatar_url: face(best.steam_id)?.avatar_url?.replace(/_medium\.jpg$/, "_full.jpg") ?? null, rating: best.rating, maps: best.kills, adr: best.adr, role: teamOfId(best.team_id)?.name ?? null }}
+          labels={{ adr: "ADR", maps: t("убийств") }}
+          cells={[[`${best.kills}/${best.deaths}/${best.assists}`, t("У/С/А")], [`${Math.round(best.hsPct)}%`, t("ХШ")], [best.kastRounds > 0 ? `${Math.round(best.kast)}%` : "—", "KAST"], [String(best.clutches), t("Клатчи")]]}
+          leaders={[leader(t("Больше всех убийств"), (x) => x.kills), leader(t("Наибольший урон"), (x) => x.damage), leader("KAST", (x) => x.kast, (v) => `${Math.round(v)}%`), leader(t("Первые убийства"), (x) => x.firstKills)]}
+        />
+        <MatchSquads
+          t={t}
+          squads={[squad(1), squad(2)]}
+          columns={[{ label: t("У/С/А"), hint: t("Убийства, смерти, помощь") }, { label: t("У/С"), hint: t("Убийств на смерть") }, { label: "ADR", hint: t("Средний урон за раунд") }, { label: t("ХШ"), hint: t("Убийства в голову") }, { label: "KAST", hint: t("Доля раундов с убийством, помощью, выживанием или разменом") }, ...(swingOn ? [{ label: "Swing", hint: t("Средний вклад в шанс победы раунда, п.п. за раунд") }] : []), { label: t("Клатчи") }]}
+        />
+      </>
+    );
+    return (
+      <>
+        {!over && m.status !== "pending" && <LiveRefresh watch={`match:${m.id}`} intervalMs={m.status === "veto" ? 1000 : 2500} />}
+        <Container width="match" className="pb-12 pt-5">
+          <h1 className="sr-only">{`${m.team1?.name ?? "TBD"} — ${m.team2?.name ?? "TBD"}`}</h1>
+          <div className="nx-m-page">
+            <nav className="nx-part nx-room-tools" aria-label={t("Матч")}>
+              <Link href={`/tournaments/${m.tournament.slug}`}>{m.tournament.name}</Link>
+              {demos.length > 0 && <a href="#demo">{t("Скачать демо")}</a>}
+              <Link href={`/tournaments/${m.tournament.slug}?tab=bracket`}>{t("Сетка")}</Link>
+              {admin && <Link href={`/admin/matches/${m.id}`}>{t("Управление матчем")}</Link>}
+            </nav>
+            <NextHero
+              t={t}
+              teams={[heroTeam(1), heroTeam(2)]}
+              note={[stage, `BO${m.best_of}`, m.finished_at || m.scheduled_at ? formatDateTime((m.finished_at ?? m.scheduled_at)!, t.lang) : null].filter(Boolean).join(" · ")}
+              maps={played && m.maps.some((x) => x.status !== "pending") ? [{ key: "all", label: t("Весь матч"), score: null, image: null, href: `/matches/${m.id}`, active: !only }, ...[...m.maps].sort((a, b) => a.map_number - b.map_number).flatMap((x) => (x.status === "pending" ? [] : [{ key: String(x.map_number), label: mapName(x.map_name), score: `${x.team1_score}:${x.team2_score}`, image: mapImages[x.map_name] ?? null, href: `/matches/${m.id}?map=${x.map_number}`, active: only === x.map_number }]))] : []}
+            />
+            {over ? (
+              <>
+                {m.status === "cancelled" && <MatchExplain m={m} turnTeam={null} myTurn={false} choosingSide={false} participant={participant} next={nextStage} winsToMap={winsToMap} serverNow={serverNow} />}
+                {stats}
+                {roundsBlock}
+                <VetoStrip
+                  t={t}
+                  images={mapImages}
+                  steps={[...m.veto]
+                    .sort((a, b) => a.step - b.step)
+                    .map((s) => {
+                      const team = s.team_id === m.team1_id ? m.team1?.name : s.team_id === m.team2_id ? m.team2?.name : null;
+                      return { id: String(s.id), map: s.map_name, taken: s.action !== "ban", text: s.action === "decider" ? t("осталась последней") : s.action === "pick" ? t("взяли {team}", { team: team ?? "—" }) : t("убрали {team}", { team: team ?? "—" }) };
+                    })}
+                />
+                {analyses.length > 0 && (
+                  <Section title={t("Разбор карты")}>
+                    <div className="nx-m-links">
+                      {analyses.map((a) => (
+                        <Button key={a.id} href={`/analysis/${a.id}`} variant="secondary">
+                          {mapName(mapOf(a.map_number ?? 1))}
+                        </Button>
+                      ))}
+                    </div>
+                  </Section>
+                )}
+              </>
+            ) : (
+              <>
+                <MatchExplain m={m} turnTeam={turnTeam?.name ?? null} myTurn={myTurn} choosingSide={turn?.action === "side"} participant={participant} next={nextStage} winsToMap={winsToMap} serverNow={serverNow} />
+                <MatchProgress status={m.status} singleMap={m.tournament.map_pool.length <= 1} />
+                <div className="nx-m-active">
+                  <div>
+                    {currentState}
+                    {scoutBlock}
+                    {roundsBlock}
+                  </div>
+                  <aside aria-label={t("Сервер и карта")}>
+                    <MatchServerPanel m={m} participant={participant} serverNow={serverNow} />
+                    {m.status !== "veto" && <VetoSummary m={m} />}
+                    <VoiceBlock />
+                  </aside>
+                </div>
+                {stats}
+              </>
+            )}
+            {(played || demos.length > 0) && m.tournament.is_lan !== false && (
+              <DemoPanel
+                online={demoInfo.online}
+                items={demos.map((d) => ({
+                  key: d.file,
+                  label: `${mapName(mapOf(d.mapNumber))}${d.parts > 1 ? `, ${t("ч. {n}", { n: d.part })}` : ""}`,
+                  image: mapImages[mapOf(d.mapNumber)] ?? null,
+                  size: t("{n} МБ", { n: Math.max(1, Math.round(d.size / 1e6)) }),
+                  href: `/matches/${m.id}/demo?f=${encodeURIComponent(d.file)}`,
+                  file: demoFileName(m.number, d.mapNumber, mapOf(d.mapNumber), d.part, d.parts),
+                }))}
+              />
+            )}
+            {matchClips.length > 0 && (
+              <Section title={t("Хайлайты матча")}>
+                <ClipGrid clips={matchClips} where="matchResults" showPlayer />
+              </Section>
+            )}
+            {!people.length && rostersBlock}
+            {disputeBlock}
+            {m.status === "finished" && m.team1 && m.team2 && (
+              <SocialDownloads
+                base={`/matches/${m.id}/image`}
+                title={t("Картинка матча")}
+                text={t("Счёт, карты и MVP — для поста, сторис или превью ссылки.")}
+                maps={m.maps
+                  .filter((x) => x.status === "finished")
+                  .sort((a, b) => a.map_number - b.map_number)
+                  .map((x) => ({ n: x.map_number, label: mapName(x.map_name) }))}
+              />
+            )}
+          </div>
+        </Container>
+        {serverPhase && participant && m.server_address && m.status === "ready" && (
+          <MobileStickyCta note={t("Сервер готов")}>
+            <CopyConnect address={m.server_address} password={m.server_password} block />
+          </MobileStickyCta>
+        )}
+      </>
+    );
+  }
 
   return (
     <>

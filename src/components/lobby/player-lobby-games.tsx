@@ -1,3 +1,6 @@
+import { GameCards } from "@/components/next/profile-cup";
+import { getMapImages } from "@/lib/settings";
+import { newUi } from "@/lib/ui-version-server";
 import Link from "next/link";
 import { db } from "@/lib/supabase";
 import { mapLabel } from "@/lib/maps";
@@ -39,9 +42,44 @@ export async function PlayerLobbyGames({ playerId, empty = null }: { playerId: s
       g.rounds_played += r.rounds_played;
     }
   }
-  const list = [...games.values()].slice(0, 10);
+  const isNew = await newUi();
+  const list = [...games.values()].slice(0, isNew ? 20 : 10);
   if (!list.length) return empty;
   const wins = list.filter((r) => r.game?.winner === r.team).length;
+  if (isNew) {
+    const images = await getMapImages();
+    return (
+      <section>
+        <div className="nx-over-title">
+          <h2>{t("Игры в лобби")}</h2>
+          <b>{t("{wins}/{played} побед", { wins, played: list.length })}</b>
+        </div>
+        <GameCards
+          t={t}
+          games={list.map((r) => {
+            const g = r.game!;
+            const [my, their] = r.team === 1 ? [g.team1_score, g.team2_score] : [g.team2_score, g.team1_score];
+            return {
+              key: r.game_id,
+              href: `/lobbies/games/${g.id}`,
+              photo: g.maps.map((m) => images[m.map]).find(Boolean) ?? null,
+              won: g.winner ? g.winner === r.team : null,
+              score: `${my}:${their}`,
+              title: t("против {name}", { name: (r.team === 1 ? g.team2 : g.team1).name }),
+              sub: `${formatDate(g.finished_at, t.lang)} · ${g.maps
+                .slice(0, Math.max(1, my + their))
+                .map((m) => mapLabel(m.map))
+                .join(", ")}`,
+              stats: [
+                [`${r.kills}–${r.deaths}`, t("У/С")],
+                [String(Math.round(r.damage / Math.max(1, r.rounds_played))), "ADR"],
+              ],
+            };
+          })}
+        />
+      </section>
+    );
+  }
   return (
     <div>
       <Section

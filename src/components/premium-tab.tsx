@@ -1,3 +1,5 @@
+import { PlusView } from "@/components/next/settings";
+import { newUi } from "@/lib/ui-version-server";
 import { Clapperboard, Gem, Gift, Map as MapIcon, Palette, Sparkles } from "lucide-react";
 import { PremiumGift } from "@/components/premium-gift";
 import { Section } from "@/components/ds";
@@ -21,6 +23,22 @@ export async function PremiumTab({ until, days = 0, giftTo }: { until: string | 
     { icon: <Gift className="size-5" aria-hidden />, title: t("Подарок другу"), text: t("Дни своей подписки можно подарить другому игроку — от недели.") },
   ];
   const daysLeft = Math.floor((premiumHoursLeft(until) ?? 0) / 24);
+  if (await newUi()) {
+    return (
+      <PlusView
+        t={t}
+        on={on}
+        title={on ? t("Активна до {date}", { date: date(until!) }) : until ? t("Закончилась {date}", { date: date(until) }) : t("Не оформлена")}
+        how={on ? [t("Продлить подписку можно у администратора клуба — новый срок прибавится к текущему.")] : [t("Подойдите к администратору клуба F16 Arena или напишите ему."), t("Оплатите подписку и назовите свой ник на сайте."), t("Администратор включит подписку — она заработает сразу, обновите страницу.")]}
+        level={level}
+        next={next ?? null}
+        tenure={tenure}
+        done={done}
+        perks={perks}
+        gift={on ? <PremiumGift daysLeft={daysLeft} to={giftTo} /> : null}
+      />
+    );
+  }
   return (
     <div className="space-y-6">
       <div className="rounded-surface border border-premium/40 bg-gradient-to-r from-premium/[0.16] via-premium/[0.05] to-transparent p-6">

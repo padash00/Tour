@@ -62,7 +62,7 @@ export function ClientTabs({
   };
 
   return (
-    <div className={cn("border-b border-line-subtle", sticky && "sticky top-[var(--shell-h)] z-30 bg-bg/90 backdrop-blur-md")}>
+    <div className={cn("ds-tabs border-b border-line-subtle", sticky && "sticky top-[var(--shell-h)] z-30 bg-bg/90 backdrop-blur-md")}>
       <div className="flex items-end justify-between gap-4">
         <div role="tablist" className="-mb-px flex min-w-0 gap-1 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {items.map((t) => (

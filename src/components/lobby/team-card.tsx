@@ -259,13 +259,6 @@ export function PlayerLine({
   const host = view.lobby.host_id === m.id;
   const self = view.me?.id === m.id;
   const inTeam = m.slot.startsWith("team");
-  const moves: { slot: Slot; label: string }[] = (
-    [
-      ...view.teams.map((team) => ({ slot: team.slot, label: t("В {name}", { name: team.name }) })),
-      { slot: "wait", label: t("В ожидание") },
-      { slot: "spec", label: t("В наблюдатели") },
-    ] as { slot: Slot; label: string }[]
-  ).filter((x) => x.slot !== m.slot && (x.slot !== "spec" || view.lobby.settings.max_spectators > 0));
   // готовность видна, пока идёт проверка или в режиме «когда все готовы»
   // админ показан как админ, а не как подписчик — даже если подписка у него есть
   const plus = m.premium && !m.admin;
@@ -335,34 +328,48 @@ export function PlayerLine({
           <span className="size-7 shrink-0 animate-spin rounded-full border-[3px] border-warn/25 border-t-warn" title={t("Ждём подтверждения")} />
         ))}
       {children}
-      {isHost && !self && (
-        <Menu
-          label={t("Действия с игроком {name}", { name: m.nickname })}
-          trigger={
-            <button type="button" className="grid size-9 place-items-center rounded-control text-fg-3 hover:bg-ink/[0.06] hover:text-fg" aria-label={t("Действия с игроком {name}", { name: m.nickname })}>
-              {Icon.more("size-5")}
-            </button>
-          }
-        >
-          {!view.lobby.draft &&
-            moves.map((move) => (
-              <DsMenuItem key={move.slot} onSelect={() => run(() => A.movePlayer(code, m.id, move.slot))}>
-                {move.label}
-              </DsMenuItem>
-            ))}
-          <DsMenuItem onSelect={() => run(() => A.transferHost(code, m.id), t("{name} теперь хост", { name: m.nickname }))}>
-            {t("Сделать хостом")}
-          </DsMenuItem>
-          <MenuSeparator />
-          <DsMenuItem danger onSelect={() => run(() => A.kickPlayer(code, m.id, false))}>
-            {t("Выгнать")}
-          </DsMenuItem>
-          <DsMenuItem danger onSelect={() => run(() => A.kickPlayer(code, m.id, true))}>
-            {t("Забанить в лобби")}
-          </DsMenuItem>
-        </Menu>
-      )}
+      <PlayerMenu m={m} view={view} isHost={isHost} run={run} code={code} />
     </div>
+  );
+}
+
+/** Действия хоста с игроком: перевести, сделать хостом, выгнать. Не хосту и самому себе — ничего */
+export function PlayerMenu({ m, view, isHost, run, code }: { m: ViewMember; view: LobbyView; isHost: boolean; run: Run; code: string }) {
+  const t = useT();
+  if (!isHost || view.me?.id === m.id) return null;
+  const moves: { slot: Slot; label: string }[] = (
+    [
+      ...view.teams.map((team) => ({ slot: team.slot, label: t("В {name}", { name: team.name }) })),
+      { slot: "wait", label: t("В ожидание") },
+      { slot: "spec", label: t("В наблюдатели") },
+    ] as { slot: Slot; label: string }[]
+  ).filter((x) => x.slot !== m.slot && (x.slot !== "spec" || view.lobby.settings.max_spectators > 0));
+  return (
+    <Menu
+      label={t("Действия с игроком {name}", { name: m.nickname })}
+      trigger={
+        <button type="button" className="grid size-9 place-items-center rounded-control text-fg-3 hover:bg-ink/[0.06] hover:text-fg" aria-label={t("Действия с игроком {name}", { name: m.nickname })}>
+          {Icon.more("size-5")}
+        </button>
+      }
+    >
+      {!view.lobby.draft &&
+        moves.map((move) => (
+          <DsMenuItem key={move.slot} onSelect={() => run(() => A.movePlayer(code, m.id, move.slot))}>
+            {move.label}
+          </DsMenuItem>
+        ))}
+      <DsMenuItem onSelect={() => run(() => A.transferHost(code, m.id), t("{name} теперь хост", { name: m.nickname }))}>
+        {t("Сделать хостом")}
+      </DsMenuItem>
+      <MenuSeparator />
+      <DsMenuItem danger onSelect={() => run(() => A.kickPlayer(code, m.id, false))}>
+        {t("Выгнать")}
+      </DsMenuItem>
+      <DsMenuItem danger onSelect={() => run(() => A.kickPlayer(code, m.id, true))}>
+        {t("Забанить в лобби")}
+      </DsMenuItem>
+    </Menu>
   );
 }
 

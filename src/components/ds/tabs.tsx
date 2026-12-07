@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { cn } from "./cn";
 
 /*
@@ -18,9 +18,15 @@ export function ContextNav({ items, match = "path", sticky, className }: { items
   const params = useSearchParams();
   const tab = params.get("tab");
   const isActive = (it: NavItem, i: number) => (match === "tab" ? (tab ? tab === it.key : i === 0) : pathname === it.href.split("?")[0]);
+  // на телефоне вкладки листаются: открытую подвигаем в видимую часть
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = box.current?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (box.current && el) box.current.scrollLeft = el.offsetLeft - box.current.offsetLeft - (box.current.clientWidth - el.offsetWidth) / 2;
+  }, [pathname, tab]);
   return (
-    <nav className={cn("border-b border-line-subtle", sticky && "sticky top-[var(--shell-h)] z-30 bg-bg/90 backdrop-blur-md", className)}>
-      <div className="-mb-px flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <nav className={cn("ds-tabs border-b border-line-subtle", sticky && "sticky top-[var(--shell-h)] z-30 bg-bg/90 backdrop-blur-md", className)}>
+      <div ref={box} className="-mb-px flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {items.map((it, i) => {
           const active = isActive(it, i);
           return (

@@ -1,3 +1,4 @@
+import { PageHead } from "@/components/next/page-head";
 import { notFound } from "next/navigation";
 import { BarChart3 } from "lucide-react";
 import { listPublicTournaments } from "@/lib/data";
@@ -11,6 +12,8 @@ import { SelectNav } from "@/components/public/select-nav";
 import { ClientTabs, TabPanel } from "@/components/public/client-tabs";
 import { Container, EmptyState, PageTitle, Panel, cn } from "@/components/ds";
 import { getT } from "@/lib/i18n/server";
+import { newUi } from "@/lib/ui-version-server";
+import { PlayerCard } from "@/components/next/player-card";
 import { tr, type T } from "@/lib/i18n/core";
 
 const TABS = [
@@ -24,28 +27,45 @@ export async function StatsView({ slug }: { slug: string | null }) {
   const tournament = slug ? (tournaments.find((x) => x.slug === slug) ?? null) : null;
   if (slug && !tournament) notFound();
   const href = (s?: string | null) => (s ? `/stats/${s}` : "/stats");
+  const isNew = await newUi();
+  const board = isNew ? await getPlayerLeaderboard(tournament?.id) : [];
+
+  const picker = tournaments.length > 0 && (
+    <SelectNav
+      label={t("Турнир")}
+      value={tournament?.slug ?? ""}
+      options={[
+        { value: "", label: t("Все турниры"), href: href() },
+        ...tournaments.map((x) => ({ value: x.slug, label: x.name, href: href(x.slug) })),
+      ]}
+    />
+  );
 
   return (
     <Container width="wide" className="pb-16 pt-8 sm:pt-10">
-      <header className="flex flex-wrap items-end justify-between gap-5">
-        <div>
-          <PageTitle>{t("Статистика")}</PageTitle>
-          <p className="mt-1 max-w-read text-meta text-fg-3">
-            {t("Рейтинг игроков и статистика карт — только данные матчей с серверов F16 Arena.")}
-          </p>
-        </div>
+      {isNew ? (
+        <PageHead
+          title={t("Рейтинг игроков")}
+          map="de_nuke"
+          stats={[
+            { value: board.length, label: t.plural(board.length, "игрок", "игрока", "игроков") },
+            { value: board.reduce((n, r) => n + r.kills, 0).toLocaleString("ru-RU"), label: t("убийств") },
+          ]}
+        >
+          {picker}
+        </PageHead>
+      ) : (
+        <header className="flex flex-wrap items-end justify-between gap-5">
+          <div>
+            <PageTitle>{t("Статистика")}</PageTitle>
+            <p className="mt-1 max-w-read text-meta text-fg-3">
+              {t("Рейтинг игроков и статистика карт — только данные матчей с серверов F16 Arena.")}
+            </p>
+          </div>
 
-        {tournaments.length > 0 && (
-          <SelectNav
-            label={t("Турнир")}
-            value={tournament?.slug ?? ""}
-            options={[
-              { value: "", label: t("Все турниры"), href: href() },
-              ...tournaments.map((x) => ({ value: x.slug, label: x.name, href: href(x.slug) })),
-            ]}
-          />
-        )}
-      </header>
+          {picker}
+        </header>
+      )}
 
       <div className="mt-8">
         <ClientTabs
@@ -83,8 +103,16 @@ const emptyStats = (t: T) => (
 async function PlayersTab({ tournamentId }: { tournamentId?: string }) {
   const t = await getT();
   const rows = await getPlayerLeaderboard(tournamentId);
+  const isNew = await newUi();
   return rows.length ? (
     <div className="space-y-6">
+      {isNew && (
+        <div className="nx-part nx-cards">
+          {rows.slice(0, 5).map((r, i) => (
+            <PlayerCard key={r.steam_id} p={{ steam_id: r.steam_id, nickname: r.player?.nickname ?? r.name, avatar_url: r.player?.avatar_url ?? null, rating: r.rating, maps: r.maps, adr: r.adr, role: r.team?.name ?? null }} place={i} still={!r.player} labels={{ adr: "ADR", maps: t("карт") }} />
+          ))}
+        </div>
+      )}
       <StatLeaders rows={rows} />
       <Panel padded={false} className="overflow-hidden">
         <PlayerStatsTable rows={rows} sticky />

@@ -13,7 +13,7 @@ import { cn } from "./cn";
 
 export function PageTitle({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <h1 className={cn("text-page text-fg text-balance", className)}>
+    <h1 className={cn("ds-h1 text-page text-fg text-balance", className)}>
       {children}
     </h1>
   );
@@ -34,7 +34,7 @@ export function SectionTitle({
   className?: string;
 }) {
   return (
-    <div className={cn("mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-2", className)}>
+    <div className={cn("ds-head mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-2", className)}>
       <div className="min-w-0">
         <Tag className="text-heading text-fg">{children}</Tag>
         {description && <p className="mt-1.5 max-w-read text-meta text-fg-3">{description}</p>}

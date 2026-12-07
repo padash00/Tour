@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
-import { Inter_Tight, JetBrains_Mono, Manrope } from "next/font/google";
+import { Exo_2, Golos_Text, Inter_Tight, JetBrains_Mono } from "next/font/google";
+import localFont from "next/font/local";
 import { SiteFooter, SiteHeader } from "@/components/site-header";
 import { MobileTabBar, ShellFrame, SiteSidebar } from "@/components/shell/sidebar";
 import { ToastProvider } from "@/components/toast";
@@ -17,9 +18,24 @@ import { makeT } from "@/lib/i18n/core";
 import { cookies } from "next/headers";
 import { THEME_COOKIE, isTheme } from "@/lib/theme";
 import { newUi } from "@/lib/ui-version-server";
+import { PageMotion, SwitchReveal } from "@/components/next/page-motion";
 import { VersionBar } from "@/components/next/version-bar";
 import "./globals.css";
 import "./ui-new.css";
+import "./ui-new-shapes.css";
+import "./ui-new-room.css";
+import "./ui-new-games.css";
+import "./ui-new-match.css";
+import "./ui-new-cup.css";
+import "./ui-new-tabs.css";
+import "./ui-new-profile.css";
+import "./ui-new-pages.css";
+import "./ui-new-header.css";
+import "./ui-new-cups.css";
+import "./ui-new-draw.css";
+import "./ui-new-info.css";
+import "./ui-new-plays.css";
+import "./ui-new-set.css";
 
 // Inter Tight — чёткий гротеск с кириллицей: весь интерфейс
 const interTight = Inter_Tight({
@@ -35,9 +51,26 @@ const jetbrains = JetBrains_Mono({
   display: "swap",
 });
 
-// новая версия сайта (data-ui="new"); заранее не грузим: в прежнем виде шрифт не нужен
-const manrope = Manrope({
-  variable: "--font-manrope",
+// новая версия сайта (data-ui="new"): Exo 2 — заголовки, кнопки и ники, Golos — текст, Tektur — только цифры
+// (у его букв «д» похожа на «g», а «S» на «5», поэтому в файле оставлены одни цифры, точка и двоеточие; лицензия OFL).
+// заранее не грузим: в прежнем виде эти шрифты не нужны
+const exo = Exo_2({
+  variable: "--font-exo",
+  subsets: ["latin", "cyrillic", "cyrillic-ext"],
+  display: "swap",
+  preload: false,
+});
+const digits = localFont({
+  src: "./fonts/tektur-digits.woff2",
+  variable: "--font-digits",
+  weight: "400 900",
+  display: "swap",
+  preload: false,
+  adjustFontFallback: false,
+  declarations: [{ prop: "unicode-range", value: "U+0030-0039, U+002E, U+003A" }],
+});
+const golos = Golos_Text({
+  variable: "--font-golos",
   subsets: ["latin", "cyrillic", "cyrillic-ext"],
   display: "swap",
   preload: false,
@@ -92,7 +125,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   const theme = isTheme(themeCookie) ? themeCookie : "light";
   const isNew = await newUi();
   return (
-    <html lang={lang} data-theme={theme} data-ui={isNew ? "new" : undefined} translate="no" className={`notranslate ${interTight.variable} ${jetbrains.variable} ${manrope.variable} h-full`}>
+    <html lang={lang} data-theme={theme} data-ui={isNew ? "new" : undefined} translate="no" className={`notranslate ${interTight.variable} ${jetbrains.variable} ${exo.variable} ${digits.variable} ${golos.variable} h-full`}>
       <body className="min-h-full flex flex-col">
         {/* Очень старый браузер (iOS < 16.2): стили сайта ему не по силам — сразу говорим, что делать */}
         <script dangerouslySetInnerHTML={{ __html: OLD_BROWSER_NOTICE }} />
@@ -111,17 +144,19 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           {!isNew && <SiteSidebar />}
           <ShellFrame>
             <VersionBar isNew={isNew} />
+            <SwitchReveal />
+            {isNew && <PageMotion />}
             <SiteHeader />
             <ProfileNudge />
             <RulesAckModal />
             <TelegramChatGate />
             {/* anim-in — только при первой загрузке: main не пересоздаётся ни при переходах, ни при живом обновлении */}
             <main id="main-content" tabIndex={-1} className="flex-1 anim-in">
-              <RouteTransition>{children}</RouteTransition>
+              <RouteTransition off={isNew}>{children}</RouteTransition>
             </main>
             <SiteFooter />
           </ShellFrame>
-          <MobileTabBar />
+          <MobileTabBar isNew={isNew} />
         </ToastProvider>
         </LangProvider>
       </body>

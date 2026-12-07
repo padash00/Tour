@@ -1,3 +1,5 @@
+import { SettingsFrame } from "@/components/next/settings";
+import { newUi } from "@/lib/ui-version-server";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { Avatar, Container } from "@/components/ds";
@@ -9,6 +11,15 @@ import { getT } from "@/lib/i18n/server";
 export default async function SettingsLayout({ children }: { children: React.ReactNode }) {
   const t = await getT();
   const player = await getCurrentPlayer();
+  if (await newUi()) {
+    return (
+      <Container width="wide" className="pb-16 pt-6 sm:pt-8">
+        <SettingsFrame player={player} t={t}>
+          {children}
+        </SettingsFrame>
+      </Container>
+    );
+  }
   return (
     <Container width="wide" className="pb-16 pt-6 sm:pt-8">
       <Link href={player ? `/players/${player.steam_id}` : "/"} className="-ml-1 inline-flex min-h-11 items-center gap-1 text-meta text-fg-3 hover:text-fg sm:min-h-0">

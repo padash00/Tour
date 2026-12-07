@@ -141,7 +141,7 @@ export function Dialog({
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
         className={cn(
-          "relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-feature border border-line bg-elevated shadow-[var(--shadow-pop)] sm:rounded-feature",
+          "ds-dialog relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-feature border border-line bg-elevated shadow-[var(--shadow-pop)] sm:rounded-feature",
           "animate-[pop_var(--dur-modal)_cubic-bezier(.2,.8,.2,1)]",
           max,
         )}
@@ -206,7 +206,7 @@ export function Sheet({
         aria-describedby={description ? descriptionId : undefined}
         style={{ "--sheet-w": `${width}px` } as React.CSSProperties}
         className={cn(
-          "relative flex max-h-[94dvh] w-full flex-col overflow-hidden rounded-t-feature border border-line bg-elevated shadow-[var(--shadow-pop)]",
+          "ds-dialog relative flex max-h-[94dvh] w-full flex-col overflow-hidden rounded-t-feature border border-line bg-elevated shadow-[var(--shadow-pop)]",
           center
             ? "sm:max-h-[88dvh] sm:w-[var(--sheet-w)] sm:max-w-[calc(100vw-48px)] sm:rounded-feature animate-[pop_var(--dur-modal)_cubic-bezier(.2,.8,.2,1)]"
             : "sm:h-full sm:max-h-none sm:w-[var(--sheet-w)] sm:max-w-[calc(100vw-48px)] sm:rounded-none sm:rounded-l-feature sm:border-y-0 sm:border-r-0 animate-[sheet-in-y_var(--dur-modal)_cubic-bezier(.2,.8,.2,1)] sm:animate-[sheet-in-x_var(--dur-modal)_cubic-bezier(.2,.8,.2,1)]",

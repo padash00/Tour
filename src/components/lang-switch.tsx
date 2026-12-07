@@ -34,7 +34,7 @@ export function LangSwitch({ className }: { className?: string }) {
     });
   };
   return (
-    <div role="group" aria-label="Тіл / Язык" className={cn("inline-flex h-9 shrink-0 items-center rounded-full bg-pill p-0.5", pending && "opacity-60", className)}>
+    <div role="group" aria-label="Тіл / Язык" className={cn("ds-lang inline-flex h-9 shrink-0 items-center rounded-full bg-pill p-0.5", pending && "opacity-60", className)}>
       {OPTIONS.map((o) => (
         <button
           key={o.lang}

@@ -1,0 +1,158 @@
+/* Новая версия: верхняя строка и шапка. Чёрные в обеих темах — поэтому внутри свои значения цветов */
+[data-ui="new"]:where(:has(.nx-wrap)) .nx-bar {
+  position: relative;
+  min-height: 44px;
+  padding-block: 4px;
+  background: #0b0c0e;
+  font-size: 14.5px;
+}
+[data-ui="new"]:where(:has(.nx-wrap)) .nx-bar > button {
+  min-height: 32px;
+  border-radius: 0;
+  border: 0;
+  padding: 0 22px;
+  clip-path: polygon(9px 0, 100% 0, calc(100% - 9px) 100%, 0 100%);
+}
+.nx-bar-tools {
+  display: none;
+}
+[data-ui="new"]:where(:has(.nx-wrap)) header:has(> .nx-wrap),
+[data-ui="new"]:where(:has(.nx-wrap)) .nx-bar {
+  --color-fg: #f3f3ef;
+  --color-fg-2: #d5d7dc;
+  --color-fg-3: #a9adb6;
+  --color-fg-4: #8b909b;
+  --color-ink: #fff;
+  --color-pill: #2b2e35;
+  --color-surface: #17191d;
+  --color-surface-2: #1f2227;
+  --color-surface-3: #23262c;
+  --color-elevated: #23262c;
+  --color-line: #3a3e47;
+  --color-line-subtle: #2c3037;
+  --color-line-strong: #5b616d;
+  --color-shell: #16171a;
+  --color-accent-dim: #ff6a1329;
+  --nx-text-accent: #ff8a42;
+  --nx-tab: #f3f3ef;
+  --nx-tab-text: #16171a;
+  color: #f3f3ef;
+}
+[data-ui="new"]:where(:has(.nx-wrap)) header:has(> .nx-wrap) {
+  border: 0;
+  background: #16171a;
+  backdrop-filter: none;
+}
+[data-ui="new"]:where(:has(.nx-wrap)) header:has(> .nx-wrap) img[src*="f16-arena-light"] {
+  content: url("/brand/f16-arena-white.svg");
+}
+
+/* ── разделы скошенными плашками во всю высоту ── */
+.nx-nav {
+  display: none;
+  align-self: stretch;
+  margin-left: clamp(4px, 1 * var(--u), 18px);
+}
+.nx-nav a {
+  display: flex;
+  align-items: center;
+  margin-left: -9px;
+  padding: 0 clamp(14px, 1.55 * var(--u), 25px);
+  color: #c3c6cd;
+  font-size: 16px;
+  font-weight: 700;
+  white-space: nowrap;
+  clip-path: polygon(20px 0, 100% 0, calc(100% - 20px) 100%, 0 100%);
+}
+.nx-nav a:hover {
+  background: #2b2e35;
+  color: #fff;
+}
+.nx-nav a[aria-current] {
+  background: var(--nx-orange);
+  color: #16171a;
+}
+
+/* ── справа: значки без коробок, профиль плашкой ── */
+[data-ui="new"]:where(:has(.nx-wrap)) .nx-wrap .kbd {
+  display: none;
+}
+@media (min-width: 1024px) {
+  .nx-nav {
+    display: flex;
+  }
+  [data-ui="new"]:where(:has(.nx-wrap)) .nx-bar {
+    justify-content: flex-start;
+    padding-inline: max(32px, (100vw - var(--nx-w)) / 2 + 32px);
+  }
+  .nx-bar-tools {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    margin-left: auto;
+  }
+  .nx-bar-tools > a {
+    color: #a9adb6;
+    font-weight: 600;
+  }
+  .nx-bar-tools > a:hover {
+    color: #fff;
+  }
+  [data-ui="new"]:where(:has(.nx-wrap)) body .nx-bar-tools .ds-lang {
+    height: 34px;
+    padding: 3px 7px;
+  }
+  [data-ui="new"]:where(:has(.nx-wrap)) body .nx-bar-tools .ds-lang button {
+    height: 28px;
+  }
+  .nx-bar-tools > button {
+    width: 34px;
+    height: 34px;
+    background: none;
+  }
+  [data-ui="new"]:where(:has(.nx-wrap)) body:has(.nx-wrap) .nx-wrap :is(a, button).rounded-full:not(:has(.ds-avatar)) {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    justify-content: center;
+    border-radius: 0;
+    background: none;
+    clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  }
+  [data-ui="new"]:where(:has(.nx-wrap)) body:has(.nx-wrap) .nx-wrap :is(a, button).rounded-full:not(:has(.ds-avatar)):hover {
+    background: #2b2e35;
+  }
+  [data-ui="new"]:where(:has(.nx-wrap)) .nx-wrap button[aria-keyshortcuts] > span {
+    display: none;
+  }
+  [data-ui="new"]:where(:has(.nx-wrap)) body:has(.nx-wrap) .nx-wrap button:has(.ds-avatar) {
+    height: 48px;
+    padding: 0 22px 0 14px;
+    border-radius: 0;
+    background: #2b2e35;
+    font-family: var(--font-names);
+    clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
+  }
+  [data-ui="new"]:where(:has(.nx-wrap)) body:has(.nx-wrap) .nx-wrap button:has(.ds-avatar):is(:hover, [aria-expanded="true"]) {
+    background: #3a3e47;
+    box-shadow: none;
+  }
+}
+@media (min-width: 1024px) and (max-width: 1240px) {
+  .nx-nav a {
+    padding: 0 15px;
+    font-size: 14.5px;
+  }
+  .nx-nav a[href="/chat"] {
+    display: none;
+  }
+}
+
+/* шапка отделена от страницы: светлее фона и с чертой снизу, иначе в тёмной теме сливается */
+[data-ui="new"]:where(:has(.nx-wrap)) header:has(> .nx-wrap) {
+  border-bottom: 3px solid #ff6a13;
+  background: #1f2228;
+}
+[data-ui="new"]:where(:has(.nx-wrap)) header a[href^="/login"] {
+  color: #16171a;
+}

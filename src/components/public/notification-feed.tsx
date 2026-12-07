@@ -1,12 +1,11 @@
 import Link from "next/link";
-import { Bell, ChevronRight, CircleCheck, Clapperboard, LineChart, Server, ShieldCheck, Swords, Users } from "lucide-react";
-import type { ReactNode } from "react";
+import { ChevronRight } from "lucide-react";
 import type { Notification } from "@/lib/types";
 import { cn } from "@/components/ds";
 import { UnreadNotificationLink } from "@/components/notifications/actions";
+import { KIND, TONE_ICON, kindOf, linesOf, titleOf } from "@/components/notifications/kind";
 import { getT } from "@/lib/i18n/server";
 import { intlLocale, type T } from "@/lib/i18n/core";
-import { mapName } from "@/lib/format";
 
 /*
  * Уведомления — строками (не карточками). У строки: иконка, заголовок, контекст, время, действие, прочитано или нет.
@@ -25,51 +24,10 @@ function dayLabel(iso: string, now: Date, t: T) {
   return new Date(iso).toLocaleDateString(intlLocale(t.lang), { timeZone: tz, day: "numeric", month: "long" });
 }
 
-type Kind = "clip" | "analysis" | "server" | "veto" | "check" | "team" | "admin" | "other";
-
-/** Тип уведомления по тексту — для иконки и цвета */
-function kind(n: Notification): Kind {
-  // хайлайт и разбор узнаём по ссылке: в их тексте есть «команда» и «карта», по словам они путались с командными
-  if (n.link?.includes("clip=")) return "clip";
-  if (n.link?.startsWith("/analysis/")) return "analysis";
-  const t = `${n.title} ${n.body ?? ""}`.toLowerCase();
-  if (t.includes("сервер")) return "server";
-  if (t.includes("вето") || t.includes("карт")) return "veto";
-  if (t.includes("check-in")) return "check";
-  if (t.includes("команд") || t.includes("приглаш") || t.includes("капитан")) return "team";
-  if (t.includes("заявк") || t.includes("спор") || t.includes("решени")) return "admin";
-  return "other";
-}
-
-const TONE_ICON = {
-  ok: "bg-ok-dim text-ok border-ok/30",
-  accent: "bg-accent-dim text-accent border-accent/30",
-  warn: "bg-warn-dim text-warn border-warn/30",
-  neutral: "bg-ink/[0.05] text-fg-2 border-line",
-  premium: "bg-premium/[0.12] text-premium border-premium/30",
-};
-
-const KIND: Record<Kind, { icon: ReactNode; tone: keyof typeof TONE_ICON; urgent?: boolean; action?: string }> = {
-  clip: { icon: <Clapperboard />, tone: "premium", action: "Смотреть" },
-  analysis: { icon: <LineChart />, tone: "accent", action: "Открыть разбор" },
-  server: { icon: <Server />, tone: "ok", urgent: true },
-  veto: { icon: <Swords />, tone: "accent", urgent: true },
-  check: { icon: <CircleCheck />, tone: "warn" },
-  team: { icon: <Users />, tone: "neutral" },
-  admin: { icon: <ShieldCheck />, tone: "neutral" },
-  other: { icon: <Bell />, tone: "neutral" },
-};
-
-/** Строки текста: разбор игры приходит несколькими предложениями — показываем списком, а не сплошным абзацем */
-const lines = (body: string) => body.split("\n").map((x) => x.trim()).filter(Boolean);
-
-/** «…на mirage готов» → «…на Mirage готов»: в старых уведомлениях карта записана кодом */
-const title = (n: Notification) => n.title.replace(/ на ((?:de|cs|ar)_)?([a-z0-9_]+) готов$/, (_, p, m) => ` на ${mapName(`${p ?? "de_"}${m}`)} готов`);
-
 export async function NotificationItem({ n, compact }: { n: Notification; compact?: boolean }) {
   const t = await getT();
   const unread = !n.read_at;
-  const k = KIND[kind(n)];
+  const k = KIND[kindOf(n)];
   const inner = (
     <div className={cn("flex items-start gap-3", compact ? "py-3" : "px-4 py-3.5 sm:px-5")}>
       <span
@@ -83,11 +41,11 @@ export async function NotificationItem({ n, compact }: { n: Notification; compac
         {k.icon}
       </span>
       <div className="min-w-0 flex-1">
-        <div className={cn("text-[15px] leading-snug", unread ? "font-bold text-fg" : "font-semibold text-fg")}>{title(n)}</div>
-        {n.body && (compact || lines(n.body).length < 2) && <div className={cn("mt-0.5 text-meta leading-relaxed text-fg-2", compact && "line-clamp-2")}>{n.body}</div>}
-        {n.body && !compact && lines(n.body).length >= 2 && (
+        <div className={cn("text-[15px] leading-snug", unread ? "font-bold text-fg" : "font-semibold text-fg")}>{titleOf(n)}</div>
+        {n.body && (compact || linesOf(n.body).length < 2) && <div className={cn("mt-0.5 text-meta leading-relaxed text-fg-2", compact && "line-clamp-2")}>{n.body}</div>}
+        {n.body && !compact && linesOf(n.body).length >= 2 && (
           <ul className="mt-1.5 space-y-1">
-            {lines(n.body).map((line, i) => {
+            {linesOf(n.body).map((line, i) => {
               const cut = line.indexOf(": ");
               const label = cut > 0 && cut < 28 ? line.slice(0, cut) : null;
               return (

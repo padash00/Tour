@@ -17,7 +17,7 @@
   font-size: 15px;
   font-weight: 600;
 }
-.nx-bar button {
+.nx-bar > button {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -30,34 +30,34 @@
   font-weight: 800;
   cursor: pointer;
 }
-.nx-bar button:hover {
+.nx-bar > button:hover {
   filter: brightness(1.07);
 }
 
 /* ── светлая ── */
-:root[data-ui="new"] {
+:root[data-ui="new"]:where(:has(.nx-wrap)) {
   --sidebar-w: 0px;
   --header-h: 70px;
-  --color-bg: #e8e6df;
+  --color-bg: #d3d0c6;
   --color-bg-2: #ffffff;
   --color-shell: #fbfaf7;
   --color-section: #f3f2ed;
   --color-surface: #ffffff;
-  --color-surface-2: #f3f2ed;
+  --color-surface-2: #efede6;
   --color-surface-3: #ffffff;
   --color-elevated: #ffffff;
   --color-surface-4: #f3f2ed;
-  --color-pill: #e2e0d8;
+  --color-pill: #bcb8ab;
   --color-ink: #16171a;
-  --color-line-subtle: #dedbd2;
-  --color-line: #d0cdc2;
-  --color-line-strong: #908d82;
+  --color-line-subtle: #cfccc1;
+  --color-line: #b3afa2;
+  --color-line-strong: #77746a;
   --color-line-hover: #5f5d55;
   --color-fg: #16171a;
-  --color-fg-2: #3f4147;
-  --color-fg-3: #55575e;
-  --color-fg-4: #6f7178;
-  --color-eyebrow: #55575e;
+  --color-fg-2: #2f3136;
+  --color-fg-3: #3d3f45;
+  --color-fg-4: #505258;
+  --color-eyebrow: #43454c;
   --color-accent: #ff6a13;
   --color-accent-strong: #ff8438;
   --color-accent-pressed: #e85a06;
@@ -70,8 +70,9 @@
   --color-ok: #0d6f43;
   --color-ok-dim: #e0f3e9;
   --focus-ring: #ff6a13;
-  --font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-golos), ui-sans-serif, system-ui, sans-serif;
+  --font-names: var(--font-exo), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-digits), var(--font-exo), ui-sans-serif, system-ui, sans-serif;
   --radius-control: 9px;
   --radius-sm: 9px;
   --radius-popover: 12px;
@@ -79,17 +80,21 @@
   --radius-card: 14px;
   --radius-feature: 16px;
   --radius-section: 16px;
-  --container-product: 2400px;
-  --container-wide: 2400px;
+  /* ширина страницы: на больших экранах по бокам остаются поля, а не растянутые строки */
+  --nx-w: clamp(1280px, 896px + 30vw, 1560px);
+  --container-product: var(--nx-w);
+  --container-wide: var(--nx-w);
+  /* 1% ширины содержимого, а не экрана: от него растут шрифты и отступы */
+  --u: min(1vw, var(--nx-w) / 100);
   --nx-orange: linear-gradient(180deg, #ff8a42, #ff6a13 52%, #f25d06);
   --nx-dark: linear-gradient(165deg, #2b2e35, #16171a 62%);
   --nx-panel: linear-gradient(180deg, #ffffff, #fbfaf7);
-  --nx-shadow: 0 1px 2px #16171a12, 0 10px 24px -18px #16171a59;
-  --nx-text-accent: #b23f00;
+  --nx-shadow: 0 1px 2px #16171a12, 0 12px 22px -14px #16171a80;
+  --nx-text-accent: #a33900;
 }
 
 /* ── тёмная ── */
-:root[data-ui="new"][data-theme="dark"] {
+:root[data-ui="new"]:where(:has(.nx-wrap))[data-theme="dark"] {
   --color-bg: #0b0c0e;
   --color-bg-2: #17191d;
   --color-shell: #131519;
@@ -116,6 +121,8 @@
   --color-ok: #4fd293;
   --color-ok-dim: #12291e;
   --color-ok-ink: #0b0c0e;
+  --nx-tab: #f3f3ef;
+  --nx-tab-text: #16171a;
   --nx-dark: linear-gradient(165deg, #262a31, #15171b 62%);
   --nx-panel: linear-gradient(180deg, #1b1e22, #16181c);
   --nx-shadow: inset 0 1px 0 #ffffff0a, 0 12px 26px -18px #000;
@@ -123,82 +130,59 @@
 }
 
 /* оранжевый текст на светлом фоне не читается — для надписей темнее */
-[data-ui="new"] :is(.text-accent, .hover\:text-accent:hover) {
+[data-ui="new"]:where(:has(.nx-wrap)) :is(.text-accent, .hover\:text-accent:hover) {
   color: var(--nx-text-accent);
 }
-[data-ui="new"] .bg-accent.text-accent-ink {
+[data-ui="new"]:where(:has(.nx-wrap)) .bg-accent.text-accent-ink {
   background-image: var(--nx-orange);
 }
-[data-ui="new"] ::selection {
-  background: #ff6a1366;
+[data-ui="new"]:where(:has(.nx-wrap)) ::selection {
+  background: #ff6a13;
+  color: #16171a;
 }
-[data-ui="new"] :is(.ds-card, .card) {
+[data-ui="new"]:where(:has(.nx-wrap)) :is(.ds-card, .card) {
   background-image: var(--nx-panel);
   border-color: var(--color-line);
   box-shadow: var(--nx-shadow);
 }
-[data-ui="new"] :is(h1, h2, h3) {
+[data-ui="new"]:where(:has(.nx-wrap)) :is(h1, h2, h3) {
   letter-spacing: -0.035em;
 }
-:root[data-ui="new"][data-theme="dark"] :where(input, select, textarea):where(.rounded-control) {
+:root[data-ui="new"]:where(:has(.nx-wrap))[data-theme="dark"] :where(input, select, textarea):where(.rounded-control) {
   background-color: #0f1114;
 }
 /* логотип в цвете новой версии */
-[data-ui="new"] img[src*="f16-arena-light"] {
+[data-ui="new"]:where(:has(.nx-wrap)) img[src*="f16-arena-light"] {
   content: url("/brand/f16-arena-black.svg");
 }
-[data-ui="new"][data-theme="dark"] img[src*="f16-arena-light"] {
+[data-ui="new"]:where(:has(.nx-wrap))[data-theme="dark"] img[src*="f16-arena-light"] {
   content: url("/brand/f16-arena-white.svg");
 }
 
-/* ── меню в шапке ── */
-.nx-nav {
-  display: none;
-  align-self: stretch;
-  gap: clamp(14px, 1.5vw, 32px);
-  margin-left: clamp(8px, 1.4vw, 30px);
+/* шапка и подвал стоят по тем же полям, что и страница */
+[data-ui="new"]:where(:has(.nx-wrap)) .nx-wrap {
+  margin-inline: auto;
+  max-width: var(--nx-w);
 }
-.nx-nav a {
-  display: flex;
-  align-items: center;
-  font-weight: 700;
-  white-space: nowrap;
-  color: var(--color-fg-3);
-}
-.nx-nav a:hover,
-.nx-nav a[aria-current] {
-  color: var(--color-fg);
-}
-.nx-nav a[aria-current] {
-  box-shadow: inset 0 -4px var(--color-accent);
-}
-[data-ui="new"] .nx-lang {
-  display: none;
-}
-@media (min-width: 1024px) {
-  .nx-nav {
-    display: flex;
-  }
-}
-@media (min-width: 1280px) {
-  [data-ui="new"] .nx-lang {
-    display: inline-flex;
-    margin-left: auto;
-  }
-  [data-ui="new"] .nx-lang + * {
-    margin-left: 0;
-  }
+[data-ui="new"]:where(:has(.nx-wrap)) :is(.max-w-\[1560px\], .max-w-\[1480px\], .max-w-\[1440px\]) {
+  max-width: var(--nx-w);
 }
 
 /* ── панели главной ── */
+.nx-home,
+.nx-part {
+  --gap: clamp(10px, 0.9 * var(--u), 20px);
+  font-size: clamp(14px, 10.5px + 0.34 * var(--u), 20px);
+  line-height: 1.4;
+}
 .nx-home {
-  --gap: clamp(10px, 0.9vw, 20px);
   display: grid;
   grid-template-columns: minmax(0, 2.15fr) minmax(0, 1fr);
   gap: var(--gap);
-  padding: 16px clamp(14px, 1.5vw, 34px) 40px;
-  font-size: clamp(14px, 10.5px + 0.34vw, 20px);
-  line-height: 1.4;
+  width: 100%;
+  max-width: var(--nx-w);
+  margin-inline: auto;
+  padding: 24px 16px 40px;
 }
 .nx-col {
   display: grid;
@@ -207,7 +191,7 @@
   align-content: start;
 }
 .nx-panel {
-  --p: clamp(14px, 1.1vw, 24px);
+  --p: clamp(14px, 1.1 * var(--u), 24px);
   min-width: 0;
   padding: var(--p);
   border: 1px solid var(--color-line);
@@ -226,8 +210,8 @@
   border-radius: 13px 13px 0 0;
   background: linear-gradient(90deg, var(--color-surface-2), transparent);
 }
-.nx-home h2 {
-  font-size: clamp(18px, 1.25vw, 27px);
+:is(.nx-home, .nx-part) h2 {
+  font-size: clamp(18px, 1.25 * var(--u), 27px);
   font-weight: 800;
   line-height: 1.15;
 }
@@ -355,7 +339,7 @@ a.nx-line:hover strong,
   color: var(--color-fg-3);
 }
 .nx-noms b {
-  font-size: clamp(22px, 1.8vw, 38px);
+  font-size: clamp(22px, 1.8 * var(--u), 38px);
   font-weight: 800;
   line-height: 1;
   letter-spacing: -0.04em;
@@ -399,21 +383,6 @@ a.nx-line:hover strong,
 }
 
 /* сбор */
-.nx-empty {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px 40px;
-  padding: clamp(20px, 2vw, 44px);
-}
-.nx-empty h2 {
-  font-size: clamp(24px, 2.1vw, 46px);
-}
-.nx-empty p {
-  margin-top: 8px;
-  max-width: 56ch;
-}
 .nx-actions {
   display: flex;
   flex-wrap: wrap;
@@ -442,13 +411,13 @@ a.nx-line:hover strong,
   border-radius: 0 13px 0 0;
   background: linear-gradient(112deg, transparent 0 14px, #fff 14px 22px, #ff6a13 22px, #ff8a42);
   color: #16171a;
-  font-size: clamp(20px, 1.8vw, 38px);
+  font-size: clamp(20px, 1.8 * var(--u), 38px);
   letter-spacing: -0.04em;
   white-space: nowrap;
 }
 .nx-level {
   display: grid;
-  grid-template-columns: auto clamp(80px, 6vw, 130px) minmax(0, 1fr);
+  grid-template-columns: auto clamp(80px, 6 * var(--u), 130px) minmax(0, 1fr);
   align-items: center;
   gap: 10px;
   padding: 7px 0;
@@ -465,7 +434,7 @@ a.nx-line:hover strong,
   align-items: center;
   gap: 8px;
   min-width: 0;
-  height: clamp(40px, 2.7vw, 60px);
+  height: clamp(40px, 2.7 * var(--u), 60px);
   overflow: hidden;
   border: 1px solid #ffffff1f;
   border-radius: 8px;
@@ -474,7 +443,7 @@ a.nx-line:hover strong,
   font-weight: 700;
 }
 .nx-level li .nx-face {
-  width: clamp(38px, 2.7vw, 60px);
+  width: clamp(38px, 2.7 * var(--u), 60px);
   height: 100%;
   border-radius: 0;
 }
@@ -614,7 +583,21 @@ a.nx-line:hover strong,
   font-weight: 800;
 }
 
-@media (max-width: 1750px) {
+@media (min-width: 640px) {
+  .nx-home {
+    padding-inline: 24px;
+  }
+}
+@media (min-width: 1024px) {
+  .nx-home {
+    padding-inline: 32px;
+  }
+}
+/* в узкой ячейке сбора ник не помещается — остаётся лицо */
+.nx-level li {
+  container-type: inline-size;
+}
+@container (max-width: 110px) {
   .nx-level li span:last-child:not(.nx-face) {
     display: none;
   }
@@ -644,5 +627,538 @@ a.nx-line:hover strong,
   }
   .nx-level ul {
     grid-column: 1 / -1;
+  }
+}
+
+/* ── микс: сезон и призовые места ── */
+.nx-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 3fr);
+  gap: var(--gap);
+}
+.nx-season {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: clamp(20px, 2 * var(--u), 32px);
+}
+.nx-part .nx-season h2 {
+  font-size: clamp(24px, 2.1 * var(--u), 34px);
+}
+.nx-season > p:last-child {
+  margin-top: auto;
+}
+.nx-days b {
+  display: block;
+  color: #fff;
+  font-size: clamp(56px, 6 * var(--u), 96px);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.06em;
+}
+.nx-places {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--gap);
+}
+.nx-place {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 14px;
+  color: var(--color-fg-3);
+}
+.nx-places .nx-place {
+  font-size: 1.05em;
+  font-weight: 700;
+}
+.nx-place b {
+  color: var(--color-fg);
+  font-size: 1.15em;
+  font-weight: 800;
+}
+.nx-place button {
+  min-height: 36px;
+  padding: 0 10px;
+  margin-right: -10px;
+  border-radius: 8px;
+  color: var(--color-fg);
+  font-weight: 700;
+  cursor: pointer;
+}
+.nx-place button:hover {
+  background: var(--color-pill);
+}
+.nx-vacant {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 0.74;
+  padding: 24px;
+  border: 2px dashed var(--color-line-strong);
+  border-radius: 14px;
+  color: var(--color-fg-3);
+  text-align: center;
+}
+.nx-noms-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.nx-noms > .nx-nom {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+}
+.nx-nom .nx-face {
+  width: 52px;
+  height: 52px;
+}
+.nx-nom > span:not(.nx-face) {
+  display: grid;
+}
+.nx-nom :is(small, span > span) {
+  color: var(--color-fg-3);
+  font-size: 0.9em;
+}
+.nx-nom strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── микс: все игроки ── */
+.nx-seg {
+  display: flex;
+  padding: 4px 8px;
+  background: var(--color-pill);
+  clip-path: polygon(13px 0, 100% 0, calc(100% - 13px) 100%, 0 100%);
+}
+.nx-seg button {
+  min-height: 38px;
+  padding: 0 20px;
+  color: var(--color-fg-3);
+  font-weight: 700;
+  cursor: pointer;
+  clip-path: polygon(11px 0, 100% 0, calc(100% - 11px) 100%, 0 100%);
+}
+.nx-seg button:hover {
+  background: color-mix(in srgb, var(--color-fg) 12%, transparent);
+  color: var(--color-fg);
+}
+.nx-seg button[aria-pressed="true"] {
+  background: var(--nx-tab, #16171a);
+  color: var(--nx-tab-text, #fff);
+}
+.nx-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  margin-bottom: 18px;
+}
+.nx-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 1 280px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--color-line-strong);
+  border-radius: 9px;
+  background: var(--color-surface);
+  color: var(--color-fg-3);
+}
+.nx-search:focus-within {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px #ff6a1333;
+}
+.nx-search input {
+  width: 100%;
+  background: none;
+  color: var(--color-fg);
+  font-size: 16px;
+  outline: none;
+}
+.nx-roles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.nx-roles button {
+  flex: none;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--color-line);
+  border-radius: 9px;
+  background: var(--color-surface);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.nx-roles button:hover {
+  border-color: var(--color-line-strong);
+}
+.nx-roles button span {
+  color: var(--color-fg-3);
+  font-weight: 500;
+}
+.nx-roles button[aria-pressed="true"] {
+  border-color: var(--color-fg);
+  background: var(--color-fg);
+  color: var(--color-bg);
+}
+.nx-roles button[aria-pressed="true"] span {
+  color: inherit;
+}
+.nx-board {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px var(--gap);
+}
+.nx-picked .nx-card {
+  transform: translateY(-6px);
+}
+.nx-picked .nx-place button {
+  background: var(--color-accent);
+  color: #16171a;
+}
+.nx-pick {
+  position: sticky;
+  z-index: 20;
+  bottom: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 16px auto 0;
+  padding: 10px 10px 10px 20px;
+  border-radius: 12px;
+  background: #16171a;
+  color: #fff;
+  font-weight: 700;
+  box-shadow: 0 16px 40px -12px #000;
+}
+.nx-pick button {
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 8px;
+  background: #ffffff24;
+  cursor: pointer;
+}
+
+/* ── сравнение двоих ── */
+.nx-dialog {
+  width: min(1080px, 100vw - 24px);
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  overflow: auto;
+  border: 1px solid var(--color-line);
+  border-radius: 16px;
+  background: var(--color-elevated);
+  color: var(--color-fg);
+}
+.nx-dialog::backdrop {
+  background: #0b0c0eb8;
+}
+.nx-versus {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 28px;
+  padding: 44px 32px 32px;
+}
+.nx-middle {
+  grid-area: 1 / 2;
+}
+.nx-side:nth-of-type(1) {
+  grid-area: 1 / 1;
+}
+.nx-side:nth-of-type(2) {
+  grid-area: 1 / 3;
+}
+.nx-versus table {
+  width: 100%;
+  table-layout: fixed;
+  text-align: center;
+}
+.nx-versus :is(td, th) {
+  padding: 7px 0;
+  border-top: 1px solid var(--color-line-subtle);
+}
+.nx-versus th {
+  color: var(--color-fg-3);
+  font-weight: 500;
+}
+.nx-versus td {
+  font-size: 1.15em;
+  font-weight: 600;
+}
+.nx-versus .nx-best {
+  font-weight: 800;
+  color: var(--nx-text-accent);
+}
+.nx-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 9px;
+  cursor: pointer;
+}
+.nx-close:hover {
+  background: var(--color-pill);
+}
+
+/* последний микс на главной: игры в ряд */
+.nx-games {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 10px;
+}
+.nx-games .nx-line {
+  padding: 12px 14px;
+  border: 1px solid var(--color-line-subtle);
+  border-radius: 10px;
+  background: var(--color-surface-2);
+}
+.nx-games .nx-line:hover {
+  border-color: var(--color-line-strong);
+}
+
+@media (max-width: 1100px) {
+  .nx-top {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .nx-board {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .nx-noms-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 1023px) {
+  .nx-pick {
+    bottom: 84px;
+  }
+}
+@media (max-width: 760px) {
+  .nx-places {
+    display: flex;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .nx-places > li {
+    flex: 0 0 56vw;
+  }
+  .nx-places .nx-card {
+    width: 100%;
+  }
+  .nx-board {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .nx-noms-3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .nx-search {
+    flex: 1 1 100%;
+  }
+  .nx-roles {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .nx-versus {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    padding: 56px 16px 20px;
+  }
+  .nx-side:nth-of-type(2) {
+    grid-area: 1 / 2;
+  }
+  .nx-middle {
+    grid-area: 2 / 1 / auto / span 2;
+  }
+}
+
+.nx-dark {
+  --nx-text-accent: #ff8a42;
+}
+.nx-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+.nx-form span {
+  margin-right: 8px;
+}
+.nx-form i {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: #ffffff1f;
+  color: #c9ccd3;
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 800;
+}
+.nx-form .nx-won {
+  background: #fff;
+  color: #16171a;
+}
+.nx-hero-season {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding-bottom: 16px;
+}
+.nx-hero-season::after,
+.nx-hero-season i {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 8px;
+  border-radius: 4px;
+  background: #ffffff1f;
+}
+.nx-hero-season i {
+  z-index: 1;
+  background: #ff6a13;
+}
+/* сетка паутины видна и в тёмном окне сравнения */
+.nx-versus svg [stroke*="line-subtle"] {
+  stroke: var(--color-line-strong);
+  stroke-opacity: 0.55;
+}
+.nx-picked .nx-place button {
+  margin-right: 0;
+}
+@media (max-width: 760px) {
+  .nx-board {
+    column-gap: 16px;
+  }
+}
+
+.nx-top + section {
+  margin-top: 32px;
+}
+/* ноутбук: в шапке всё в одну строку — без подсказки клавиш, на узком ещё и без чата (он есть в подвале) */
+@media (max-width: 1500px) {
+  [data-ui="new"]:where(:has(.nx-wrap)) .nx-wrap kbd {
+    display: none;
+  }
+}
+/* ── баннер главной: текст на чёрном, фото карты за скосом ── */
+.nx-banner {
+  position: relative;
+  grid-column: 1 / -1;
+  min-height: clamp(300px, 25 * var(--u), 400px);
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--nx-dark);
+  color: #fff;
+}
+.nx-banner > img {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 62%;
+  height: 100%;
+  object-fit: cover;
+  clip-path: polygon(24% 0, 100% 0, 100% 100%, 0 100%);
+}
+/* белая и оранжевая полосы вдоль скоса, как на корпусе */
+.nx-banner::before,
+.nx-banner::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 0 auto;
+  width: 62%;
+  background: #ff6a13;
+  clip-path: polygon(24% 0, 31% 0, 7% 100%, 0 100%);
+}
+.nx-banner::after {
+  background: #fff;
+  clip-path: polygon(22.6% 0, 24.1% 0, 0.1% 100%, -1.4% 100%);
+}
+.nx-banner > div {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 14px;
+  width: 46%;
+  min-height: inherit;
+  padding: clamp(20px, 2.4 * var(--u), 40px);
+}
+.nx-banner h2 {
+  font-size: clamp(30px, 3.4 * var(--u), 54px);
+  line-height: 1.02;
+  letter-spacing: -0.05em;
+  text-wrap: balance;
+}
+.nx-banner p {
+  color: #c3c6cd;
+}
+.nx-banner .nx-banner-tag {
+  color: #ff8a42;
+  font-weight: 800;
+}
+.nx-banner dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 36px;
+}
+.nx-banner dd {
+  font-size: clamp(24px, 2.2 * var(--u), 36px);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+}
+.nx-banner dt {
+  color: #c3c6cd;
+}
+.nx-banner dl > div {
+  display: flex;
+  flex-direction: column;
+}
+@media (max-width: 760px) {
+  .nx-banner > img,
+  .nx-banner::before,
+  .nx-banner::after {
+    inset: 0 0 auto;
+    width: 100%;
+    height: 170px;
+    clip-path: polygon(0 0, 100% 0, 100% 70%, 0 100%);
+  }
+  .nx-banner::before {
+    clip-path: polygon(0 93%, 100% 63%, 100% 70%, 0 100%);
+  }
+  .nx-banner::after {
+    clip-path: polygon(0 100%, 100% 70%, 100% 72.5%, 0 102.5%);
+  }
+  .nx-banner > div {
+    width: 100%;
+    padding-top: 186px;
+  }
+}
+
+/* анимации в системе выключены — карточки при наведении не сдвигаем: без плавности это выглядит рывком */
+@media (prefers-reduced-motion: reduce) {
+  [data-ui="new"]:where(:has(.nx-wrap)) :is(.nx-card, .nx-team, .nx-rec):hover,
+  [data-ui="new"]:where(:has(.nx-wrap)) a:hover > :is(.nx-g-letter, .nx-cut, img) {
+    transform: none !important;
   }
 }

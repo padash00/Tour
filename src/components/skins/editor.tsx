@@ -58,7 +58,7 @@ function Tile({ title, sub, wear, image, empty, locked, onClick }: { title: stri
       type="button"
       onClick={onClick}
       className={cn(
-        "group flex min-h-[168px] flex-col rounded-surface border p-3 text-left transition-[border-color,background-color]",
+        "ds-skin group flex min-h-[168px] flex-col rounded-surface border p-3 text-left transition-[border-color,background-color]",
         empty ? "border-line-subtle bg-surface hover:border-line-strong" : "border-accent/30 bg-accent-dim/40 hover:border-accent/60",
       )}
     >
@@ -356,7 +356,8 @@ function Picker({
         </>
       }
     >
-      <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="ds-pick">
+      <div className="ds-pick-now grid gap-5 md:grid-cols-[minmax(0,1fr)_340px]">
         <div className="flex min-h-[260px] flex-col rounded-surface border border-line-subtle bg-shell bg-[radial-gradient(circle,var(--color-line)_1px,transparent_1px)] bg-[length:18px_18px] p-4 md:min-h-[420px]">
           <Stage>
             {paint > 0 && layers ? <WearShot layers={layers} wear={wear} alt={picked?.name ?? ""} /> : baseImage ? <Shot src={baseImage} alt={picked?.name ?? ""} dim={paint === 0 && slot.kind === "weapon"} /> : null}
@@ -458,7 +459,7 @@ function Picker({
       </div>
 
       {slot.kind !== "weapon" && (
-        <Field className="mt-5" label={slot.kind === "knife" ? t("Модель ножа") : t("Модель перчаток")}>
+        <Field className="ds-pick-model mt-5" label={slot.kind === "knife" ? t("Модель ножа") : t("Модель перчаток")}>
           {(field) => (
             <Select {...field} value={String(model)} onChange={(e) => pickModel(Number(e.target.value))}>
               <option value="0">{slot.kind === "knife" ? t("Стандартный нож") : t("Стандартные перчатки")}</option>
@@ -473,7 +474,7 @@ function Picker({
       )}
 
       {paints.length > 0 && (
-        <div className="mt-5">
+        <div className="ds-pick-list mt-5">
           {!premium && (
             <p className="mb-3 flex items-center gap-2 rounded-control bg-premium/[0.08] px-3 py-2 text-[14px] text-fg-2 shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-premium)_40%,transparent)]">
               <Lock className="size-4 shrink-0 text-premium" aria-hidden />
@@ -481,7 +482,7 @@ function Picker({
             </p>
           )}
           <SearchInput value={search} onChange={setSearch} placeholder={t("Поиск раскраски")} />
-          <div className="mt-3 grid max-h-[300px] grid-cols-[repeat(auto-fill,minmax(128px,1fr))] gap-2 overflow-y-auto p-0.5 pr-1.5">
+          <div className="ds-pick-grid mt-3 grid max-h-[300px] grid-cols-[repeat(auto-fill,minmax(128px,1fr))] gap-2 overflow-y-auto p-0.5 pr-1.5">
             {slot.kind === "knife" && !q && (
               <PaintCard name={t("Без раскраски")} image={weapon ? `${img}${weapon.w}.png` : ""} on={paint === 0} onClick={() => setPaint(0)} />
             )}
@@ -493,7 +494,8 @@ function Picker({
         </div>
       )}
 
-      {!exclusive && <Checkbox className="mt-5" checked={both} onChange={(e) => setBoth(e.target.checked)} label={t("Применить к обеим сторонам")} description={t("То же самое — и за CT, и за T.")} />}
+      {!exclusive && <Checkbox className="ds-pick-both mt-5" checked={both} onChange={(e) => setBoth(e.target.checked)} label={t("Применить к обеим сторонам")} description={t("То же самое — и за CT, и за T.")} />}
+      </div>
     </Dialog>
   );
 }

@@ -1,3 +1,7 @@
+import { TournamentHero, TournamentResults } from "@/components/next/tournament";
+import { getTournamentMatches } from "@/lib/matches";
+import { getMapImages } from "@/lib/settings";
+import { newUi } from "@/lib/ui-version-server";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTournamentBySlug } from "@/lib/data";
@@ -40,6 +44,23 @@ export default async function RecapPage(props: PageProps<"/tournaments/[slug]/re
     tx(bracketLabel[tournament.bracket_type] ?? tournament.bracket_type),
     tournament.is_lan ? "LAN" : tx("Онлайн"),
   ].filter(Boolean);
+
+  if (await newUi()) {
+    const [matches, images] = await Promise.all([getTournamentMatches(tournament.id), getMapImages()]);
+    return (
+      <Container className="pb-16 pt-6">
+        <div className="mb-7">
+          <TournamentHero t={tournament} tx={tx} facts={meta.join(" · ")} info={[{ k: tx("Команды"), v: recap.totals.teams }, { k: tx("Матчей"), v: recap.totals.matches }]} note="">
+            <Button href={`/tournaments/${tournament.slug}`} variant="secondary">
+              {tx("Страница турнира")}
+            </Button>
+            <ShareButton title={tx("Итоги — {name}", { name: tournament.name })} />
+          </TournamentHero>
+        </div>
+        <TournamentResults recap={recap} matches={matches} images={images} imageBase={`/tournaments/${tournament.slug}/recap/image`} tx={tx} />
+      </Container>
+    );
+  }
 
   return (
     <>

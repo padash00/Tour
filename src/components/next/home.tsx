@@ -1,8 +1,13 @@
+import { ClipGrid } from "@/components/clips/clips";
+import { clipsOfGame } from "@/lib/allstar";
+import { formatDateTime } from "@/lib/format";
+import type { Tournament } from "@/lib/types";
+import { Poster } from "./mix-games";
 import Link from "next/link";
 import { Crown, Plus } from "lucide-react";
 import { unstable_cache } from "next/cache";
 import type { HomeMatch } from "@/components/public/home";
-import { buttonClass, cn } from "@/components/ds";
+import { Status, buttonClass, cn, tournamentStatus } from "@/components/ds";
 import { money } from "@/components/twenty/money";
 import { seasonLabel } from "@/components/twenty/season";
 import { loadGather } from "@/lib/gather";
@@ -10,8 +15,12 @@ import { levelTitle, type Level } from "@/lib/gather-core";
 import { intlLocale } from "@/lib/i18n/core";
 import { getLang, getT } from "@/lib/i18n/server";
 import { db } from "@/lib/supabase";
-import { SEASON_PRIZES, currentSeason, eveningsOf, loadTwentyData, mixGames, seasonMinMaps } from "@/lib/twenty";
+import { currentSeason, eveningsOf, loadTwentyData, mixGames, seasonMinMaps } from "@/lib/twenty";
 import { NOMINATIONS, ROLES, buildTwenty } from "@/lib/twenty-core";
+import { cupTeams } from "@/lib/cup-core";
+import { listOpenLobbies } from "@/lib/lobby";
+import { getMapImages } from "@/lib/settings";
+import { HomeBanner } from "./banner";
 import { PlayerCard } from "./player-card";
 
 /*
@@ -28,18 +37,18 @@ const mixSummary = unstable_cache(
     const season = currentSeason();
     const twenty = buildTwenty(data.games, data.stats, { season, fixed: data.fixed });
     const who = (steam_id: string, name: string | null) => ({ steam_id, nickname: data.players[steam_id]?.nickname ?? name ?? "—", avatar_url: data.players[steam_id]?.avatar_url ?? null });
-    const rows = twenty.rows.map((r) => ({ ...who(r.steam_id, r.name), rating: r.rating, maps: r.maps, adr: r.adr, role: r.role }));
+    const rows = twenty.rows.map((r) => ({ ...who(r.steam_id, r.name), rating: r.rating, maps: r.maps, adr: r.adr, role: r.role, qualified: r.qualified }));
     const last = eveningsOf(data.games)[0] ?? null;
     return {
       season,
       need: seasonMinMaps(season),
       top: rows.slice(0, 5),
-      race: [...rows].sort((a, b) => b.maps - a.maps || b.rating - a.rating).slice(0, 6),
+      race: [...rows].sort((a, b) => b.maps - a.maps || b.rating - a.rating).slice(0, 8),
       nominations: twenty.nominations.slice(0, 8).map((n) => ({ key: n.key, value: n.value, ...who(n.steam_id, n.name) })),
-      evening: last ? { at: last.finished_at, matches: last.matches, games: mixGames(data, { code: last.code }).slice(0, 4).map((g) => ({ id: g.id, winner: g.winner, score: g.score, names: [g.teams[0].name, g.teams[1].name] })) } : null,
+      evening: last ? { at: last.finished_at, code: last.code, matches: last.matches, games: mixGames(data, { code: last.code }).slice(0, 3).map((g) => ({ ...g, teams: g.teams.map((x) => ({ ...x, players: x.players.map((p) => ({ ...p, ...who(p.steam_id, p.name) })) })) })) } : null,
     };
   },
-  ["next-home-mix", "v2"],
+  ["next-home-mix", "v4"],
   { revalidate: 120 },
 );
 
@@ -59,13 +68,20 @@ function Face({ src, name }: { src: string | null | undefined; name: string }) {
   return src ? <img src={src} alt="" className="nx-face" loading="lazy" /> : <span className="nx-face">{name.slice(0, 1).toUpperCase()}</span>;
 }
 
-export async function NextHome({ live }: { live: HomeMatch[] }) {
-  const [t, lang, mix, gather] = await Promise.all([getT(), getLang(), mixSummary().catch(() => null), currentGather().catch(() => null)]);
+export async function NextHome({ live, featured, approved }: { live: HomeMatch[]; /** главный турнир: идёт, набирает команды или последний сыгранный */ featured: Tournament | null; approved: number }) {
+  const [t, lang, mix, gather, lobbies, images] = await Promise.all([getT(), getLang(), mixSummary().catch(() => null), currentGather().catch(() => null), listOpenLobbies().catch(() => []), getMapImages()]);
+  // микс, который набирает или играет; комнаты отдельных матчей большого лобби сюда не входят
+  const open = lobbies.filter((l) => (l.settings.pot || cupTeams(l.settings.players) > 0) && !l.settings.cup_of);
+  const lobby = open.find((l) => l.status === "waiting") ?? open[0] ?? null;
+  const photo = images[lobby?.game?.map ?? lobby?.settings.maps[0] ?? "de_ancient"] ?? Object.values(images)[0] ?? null;
+  const faces = new Map((mix?.evening?.games ?? []).flatMap((g) => g.teams.flatMap((x) => x.players.map((p) => [p.steam_id, { nickname: p.nickname, avatar_url: p.avatar_url }] as const))));
+  const clips = (await Promise.all((mix?.evening?.games ?? []).slice(0, 2).map((g) => clipsOfGame({ lobbyGameId: g.id }).catch(() => [])))).flat();
   const day = (iso: string) => new Intl.DateTimeFormat(intlLocale(lang), { day: "numeric", month: "long", timeZone: "Asia/Almaty" }).format(new Date(iso));
 
   return (
     <div className="nx-home">
       <h1 className="sr-only">{t("F16 Arena — главная")}</h1>
+      <HomeBanner lobby={lobby} season={mix?.season ?? currentSeason()} image={photo} quiet={gather?.info.status === "open"} leaders={mix?.top.filter((p) => p.qualified).slice(0, 3)} t={t} />
       <div className="nx-col">
         {live.length > 0 && (
           <section className="nx-panel nx-dark">
@@ -88,7 +104,7 @@ export async function NextHome({ live }: { live: HomeMatch[] }) {
           </section>
         )}
 
-        {gather ? (
+        {gather && (
           <section className="nx-panel nx-dark nx-gather">
             <header>
               <div>
@@ -128,21 +144,6 @@ export async function NextHome({ live }: { live: HomeMatch[] }) {
                 <span className="nx-note">{t("Запись закрыта, скоро начинаем")}</span>
               )}
             </footer>
-          </section>
-        ) : (
-          <section className="nx-panel nx-dark nx-empty">
-            <div>
-              <h2>{t("Сбора на микс пока нет")}</h2>
-              <p>{t("Когда организатор откроет запись, список появится здесь. Сыграть можно и сейчас: создайте лобби и позовите друзей.")}</p>
-            </div>
-            <div className="nx-actions">
-              <Link href="/lobbies" className={buttonClass("primary", "lg")}>
-                {t("Создать лобби")}
-              </Link>
-              <Link href="/tg" className="nx-ghost">
-                {t("Telegram-чат")}
-              </Link>
-            </div>
           </section>
         )}
 
@@ -202,42 +203,71 @@ export async function NextHome({ live }: { live: HomeMatch[] }) {
             <p className="nx-note">{t("Призы получают те, кто сыграл за месяц от {n} карт.", { n: mix.need })}</p>
           </section>
         )}
+      </div>
 
-        <section className="nx-panel">
-          <header>
-            <h2>{t("Призы сезона")}</h2>
-          </header>
-          {SEASON_PRIZES.map((sum, i) => (
-            <div key={sum} className="nx-line">
-              <span>{t("{n} место", { n: i + 1 })}</span>
-              <b>{money(sum, t)}</b>
-            </div>
-          ))}
-        </section>
-
-        {mix?.evening && (
-          <section className="nx-panel">
-            <header>
-              <h2>{t("Последний микс, {day}", { day: day(mix.evening.at) })}</h2>
-            </header>
-            {mix.evening.games.map((g) => (
-              <Link key={g.id} href={`/lobbies/games/${g.id}`} className="nx-line">
-                <span>
-                  <strong className={g.winner === 2 ? "nx-lost" : undefined}>{g.names[0]}</strong>
-                  <br />
-                  <strong className={g.winner === 1 ? "nx-lost" : undefined}>{g.names[1]}</strong>
-                </span>
-                <b>
-                  {g.score[0]}:{g.score[1]}
-                </b>
-              </Link>
-            ))}
-            <Link href="/twenty?tab=games" className={buttonClass("secondary", "sm", "mt-3")}>
+      {mix?.evening && (
+        <section className="nx-home-wide">
+          <div className="nx-title">
+            <h2>{t("Последний микс, {day}", { day: day(mix.evening.at) })}</h2>
+            <Link href="/twenty?tab=games" className={buttonClass("secondary", "sm")}>
               {t("Все игры")}
             </Link>
-          </section>
-        )}
-      </div>
+          </div>
+          {mix.evening.games.map((g) => (
+            <Poster key={g.id} g={{ ...g, teams: [g.teams[0], g.teams[1]] }} who={(id, name) => faces.get(id) ?? { nickname: name ?? id, avatar_url: null }} images={images} t={t} />
+          ))}
+        </section>
+      )}
+
+      {clips.length > 0 && (
+        <section className="nx-home-wide">
+          <div className="nx-title">
+            <h2>{t("Хайлайты вечера")}</h2>
+          </div>
+          <ClipGrid clips={clips.slice(0, 4)} where="matchResults" showPlayer />
+        </section>
+      )}
+
+      {featured && (
+        <section className="nx-home-wide">
+          <div className="nx-title">
+            <h2>{featured.status === "finished" ? t("Последний турнир") : t("Турнир")}</h2>
+            <Link href="/tournaments" className={buttonClass("secondary", "sm")}>
+              {t("Все турниры")}
+            </Link>
+          </div>
+          <div className="nx-cups">
+            <Link href={`/tournaments/${featured.slug}`} className="nx-cup-card">
+              {featured.cover_url && (
+                // eslint-disable-next-line @next/next/no-img-element -- обложка турнира
+                <img src={featured.cover_url} alt="" />
+              )}
+              <Status info={tournamentStatus[featured.status]} size="sm" />
+              <div>
+                <div>
+                  <h2>{featured.name}</h2>
+                  <p>{[featured.is_lan ? "LAN" : t("Онлайн"), featured.location].filter(Boolean).join(" · ")}</p>
+                  <dl>
+                    {featured.starts_at && (
+                      <div>
+                        <dt>{t("Начало")}</dt>
+                        <dd>{formatDateTime(featured.starts_at, lang)}</dd>
+                      </div>
+                    )}
+                    <div>
+                      <dt>{t("Команды")}</dt>
+                      <dd>
+                        {approved}/{featured.max_teams}
+                      </dd>
+                    </div>
+                  </dl>
+                </div>
+                <span className={buttonClass("secondary", "md")}>{t("Открыть")}</span>
+              </div>
+            </Link>
+          </div>
+        </section>
+      )}
     </div>
   );
 }

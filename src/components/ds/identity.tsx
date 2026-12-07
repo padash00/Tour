@@ -17,9 +17,9 @@ export function Avatar({ src, name, size = "md", className }: { src?: string | n
   const px = AV[size];
   return src ? (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={src} alt="" width={px} height={px} className={cn("shrink-0 rounded-full bg-surface-3 object-cover", className)} style={{ width: px, height: px }} />
+    <img src={src} alt="" width={px} height={px} className={cn("ds-avatar shrink-0 rounded-full bg-surface-3 object-cover", className)} style={{ width: px, height: px }} />
   ) : (
-    <span className={cn("grid shrink-0 place-items-center rounded-full bg-surface-3 font-semibold text-fg-3", className)} style={{ width: px, height: px, fontSize: px * 0.4 }} aria-hidden>
+    <span className={cn("ds-avatar grid shrink-0 place-items-center rounded-full bg-surface-3 font-semibold text-fg-3", className)} style={{ width: px, height: px, fontSize: px * 0.4 }} aria-hidden>
       {name.slice(0, 1).toUpperCase()}
     </span>
   );
@@ -30,10 +30,10 @@ export function TeamLogo({ src, tag, size = "md", className }: { src?: string | 
   const radius = px >= 56 ? 12 : 8;
   return src ? (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={src} alt="" className={cn("shrink-0 object-contain", className)} style={{ width: px, height: px, borderRadius: radius }} />
+    <img src={src} alt="" className={cn("ds-logo shrink-0 object-contain", className)} style={{ width: px, height: px, borderRadius: radius }} />
   ) : (
     <span
-      className={cn("grid shrink-0 place-items-center border border-line-subtle bg-surface-3 font-bold tracking-tight text-fg-2", className)}
+      className={cn("ds-logo grid shrink-0 place-items-center border border-line-subtle bg-surface-3 font-bold tracking-tight text-fg-2", className)}
       style={{ width: px, height: px, fontSize: Math.max(10, px * 0.3), borderRadius: radius }}
       aria-hidden
     >
@@ -129,7 +129,7 @@ export function TeamIdentity({ name, tag, logo, href, meta, size = "sm" }: { nam
 export function Score({ a, b, winner, size = "md", className }: { a: number | string; b: number | string; winner?: 1 | 2 | null; size?: "sm" | "md" | "lg" | "xl"; className?: string }) {
   const fs = { sm: "text-[14px]", md: "text-[20px]", lg: "text-[32px]", xl: "text-[48px]" }[size];
   return (
-    <span className={cn("num inline-flex items-baseline gap-[0.3em] font-semibold leading-none tabular-nums", fs, className)}>
+    <span className={cn("ds-score num inline-flex items-baseline gap-[0.3em] font-semibold leading-none tabular-nums", fs, className)}>
       <span className={cn(winner === 2 && "text-fg-3")}>{a}</span>
       <span className="text-fg-4">:</span>
       <span className={cn(winner === 1 && "text-fg-3")}>{b}</span>

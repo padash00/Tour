@@ -33,7 +33,7 @@ function Slot({ team, hint, score, winner, loser, showScore, t }: { team: Team |
     <div
       data-team={team?.id}
       className={cn(
-        "relative flex h-[38px] items-center gap-2.5 px-3 transition-[opacity,background-color] duration-[var(--dur-hover)]",
+        "ds-tie-team relative flex h-[38px] items-center gap-2.5 px-3 transition-[opacity,background-color] duration-[var(--dur-hover)]",
         winner ? "text-accent" : loser ? "text-fg-3" : team ? "text-fg" : "text-fg-4",
       )}
     >
@@ -79,7 +79,7 @@ function Node({ m, hints, t }: { m: MatchWithTeams; hints: SlotHints; t: T }) {
       href={`/matches/${m.id}`}
       data-node=""
       className={cn(
-        "flex h-full flex-col overflow-hidden rounded-surface border bg-surface transition-[border-color,background-color,box-shadow] duration-[var(--dur-hover)] hover:bg-surface-2",
+        "ds-tie flex h-full flex-col overflow-hidden rounded-surface border bg-surface transition-[border-color,background-color,box-shadow] duration-[var(--dur-hover)] hover:bg-surface-2",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60",
         live ? "border-live shadow-[inset_0_0_0_1px_var(--color-live)]" : active ? "border-warn/60" : "border-line-subtle hover:border-line-strong",
       )}
@@ -244,7 +244,7 @@ export async function BracketView({ matches }: { matches: MatchWithTeams[] }) {
     <BracketHover>
       <div className="space-y-6">
         <div className="space-y-3">
-          <div className="flex gap-3 rounded-surface bg-accent-dim px-4 py-3.5 text-[15px] text-fg-2 sm:px-5">
+          <div className="ds-bracket-help flex gap-3 rounded-surface bg-accent-dim px-4 py-3.5 text-[15px] text-fg-2 sm:px-5">
             <Info className="mt-0.5 size-5 shrink-0 text-accent" aria-hidden />
             <p>
               <b className="block text-fg">{t("Как читать сетку")}</b>

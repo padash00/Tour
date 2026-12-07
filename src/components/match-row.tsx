@@ -24,13 +24,13 @@ export function MatchListRow({ m, meta, highlight }: { m: RowMatch; meta?: strin
     ? { neutral: "text-fg-3", accent: "text-accent", ok: "text-ok", warn: "text-warn", danger: "text-danger", live: "text-live" }[mobileStatus.tone]
     : "";
   const side = (t: RowMatch["team1"], id: string | null, right?: boolean) => (
-    <span className={cn("flex min-w-0 items-center gap-2.5", right && "flex-row-reverse text-right")}>
+    <span className={cn("ds-side flex min-w-0 items-center gap-2.5", right && "flex-row-reverse text-right")}>
       <TeamLogo src={t?.logo_url} tag={t?.tag ?? "TBD"} size="xs" />
       <span className={cn("truncate text-[14px]", highlight && id === highlight ? "font-semibold text-fg" : "text-fg-2")}>{t?.name ?? "TBD"}</span>
     </span>
   );
   return (
-    <Link href={`/matches/${m.id}`} className="flex items-center gap-3 px-4 py-3 transition-colors duration-[var(--dur-hover)] hover:bg-surface-2">
+    <Link href={`/matches/${m.id}`} data-winner={m.status === "finished" ? (winner ?? undefined) : undefined} data-status={m.status} className="ds-match flex items-center gap-3 px-4 py-3 transition-colors duration-[var(--dur-hover)] hover:bg-surface-2">
       <div className="min-w-0 flex-1">
         <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3">
           {side(m.team1, m.team1_id)}

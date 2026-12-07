@@ -8,6 +8,7 @@ import { lobbyMapCatalog } from "@/lib/lobby";
 import { buildLobbyView } from "@/lib/lobby-view";
 import { LobbyRoom } from "@/components/lobby/lobby-room";
 import { getVoiceAddress } from "@/lib/settings";
+import { newUi } from "@/lib/ui-version-server";
 
 export const dynamic = "force-dynamic";
 
@@ -31,5 +32,5 @@ export default async function LobbyPage(props: PageProps<"/lobby/[code]">) {
     const last = [...view.history].sort((a, b) => (b.finished_at ?? "").localeCompare(a.finished_at ?? ""))[0];
     redirect(`/lobbies/games/${last.id}`);
   }
-  return <LobbyRoom code={view.lobby.code} initial={view} maps={maps} templates={templates} invite={invite} origin={await siteOrigin()} voice={voice} />;
+  return <LobbyRoom code={view.lobby.code} initial={view} maps={maps} templates={templates} invite={invite} origin={await siteOrigin()} voice={voice} isNew={await newUi()} />;
 }

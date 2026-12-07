@@ -1,3 +1,6 @@
+import { LobbyPosters, RecentLobbyGames } from "@/components/next/lobby-list";
+import { PageHead } from "@/components/next/page-head";
+import { newUi } from "@/lib/ui-version-server";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, Lock, Search, Users } from "lucide-react";
@@ -53,6 +56,7 @@ export default async function LobbiesPage(props: PageProps<"/lobbies">) {
   const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 60) : "";
   const filter: Filter = sp.state === "waiting" || sp.state === "playing" ? sp.state : "all";
 
+  const isNew = await newUi();
   const player = await getCurrentPlayer();
   // приватные лобби в общем списке не показываем никому, кроме админа
   const [allLobbies, images] = await Promise.all([listOpenLobbies({ admin: isAdmin(player) }), getMapImages()]);
@@ -92,17 +96,30 @@ export default async function LobbiesPage(props: PageProps<"/lobbies">) {
       <LiveRefresh intervalMs={5000} />
 
       <Container width="wide" className="pb-16 pt-8 sm:pt-10">
-        <header className="flex flex-wrap items-end justify-between gap-5">
-          <div>
-            <PageTitle>{t("Лобби")}</PageTitle>
-            <p className="mt-1 max-w-read text-meta text-fg-3">
-              {t("Неофициальные матчи на серверах F16. Создайте комнату, соберите игроков и настройте игру под себя.")}
-            </p>
-          </div>
-          {(!mine || mine.released) && (
-            <CreateLobbyButton loggedIn={!!player} />
-          )}
-        </header>
+        {isNew ? (
+          <PageHead
+            title={t("Лобби")}
+            map="de_anubis"
+            stats={[
+              { value: waitingCount, label: t("набирают игроков") },
+              { value: playingCount, label: t("играют") },
+            ].filter((s) => s.value > 0)}
+          >
+            {(!mine || mine.released) && <CreateLobbyButton loggedIn={!!player} />}
+          </PageHead>
+        ) : (
+          <header className="flex flex-wrap items-end justify-between gap-5">
+            <div>
+              <PageTitle>{t("Лобби")}</PageTitle>
+              <p className="mt-1 max-w-read text-meta text-fg-3">
+                {t("Неофициальные матчи на серверах F16. Создайте комнату, соберите игроков и настройте игру под себя.")}
+              </p>
+            </div>
+            {(!mine || mine.released) && (
+              <CreateLobbyButton loggedIn={!!player} />
+            )}
+          </header>
+        )}
 
         {mine && !mine.released && (
           <FeatureSurface className="mt-8 flex flex-wrap items-center justify-between gap-4">
@@ -117,7 +134,8 @@ export default async function LobbiesPage(props: PageProps<"/lobbies">) {
           </FeatureSurface>
         )}
 
-        <div className="mt-8 grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
+        {/* новая версия: искать среди двух-трёх лобби нечего — поиск появляется, когда их много */}
+        <div className={cn("mt-8 grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end", isNew && lobbies.length < 7 && !q && filter === "all" && "hidden")}>
           <form action="/lobbies" method="get" className="relative max-w-xl">
             {filter !== "all" && <input type="hidden" name="state" value={filter} />}
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-fg-3" aria-hidden />
@@ -160,7 +178,16 @@ export default async function LobbiesPage(props: PageProps<"/lobbies">) {
         </div>
 
         <div className="mt-8">
-          {filtered.length === 0 ? (
+          {isNew && filtered.length > 0 ? (
+            <LobbyPosters lobbies={filtered} images={images} t={t} />
+          ) : isNew && !q && filter === "all" ? (
+            <div className="nx-part nx-nolob">
+              <div>
+                <strong>{t("Сейчас никто не собирает игру")}</strong>
+                <p>{t("Создайте лобби и отправьте друзьям ссылку.")}</p>
+              </div>
+            </div>
+          ) : filtered.length === 0 ? (
             <EmptyState
               icon={<Users />}
               title={q || filter !== "all" ? t("Подходящих лобби нет") : t("Открытых лобби нет")}
@@ -251,6 +278,7 @@ export default async function LobbiesPage(props: PageProps<"/lobbies">) {
             </RowList>
           )}
         </div>
+        {isNew && <RecentLobbyGames images={images} t={t} />}
       </Container>
     </>
   );

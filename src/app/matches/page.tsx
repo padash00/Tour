@@ -1,3 +1,9 @@
+import { CupPosters } from "@/components/next/cup";
+import { matchStage } from "@/components/match-bits";
+import { getStageRounds } from "@/lib/match-stage";
+import { getMapImages } from "@/lib/settings";
+import { PageHead } from "@/components/next/page-head";
+import { newUi } from "@/lib/ui-version-server";
 import type { Metadata } from "next";
 import { Gamepad2 } from "lucide-react";
 import { getUpcomingMatches, type MatchWithTeams } from "@/lib/matches";
@@ -30,7 +36,7 @@ async function recentFinished(limit = 20) {
   const { data } = await db()
     .from("matches")
     .select(
-      "*, team1:teams!matches_team1_id_fkey(*), team2:teams!matches_team2_id_fkey(*), tournament:tournaments!inner(id, name, slug, status)",
+      "*, team1:teams!matches_team1_id_fkey(*), team2:teams!matches_team2_id_fkey(*), live_maps:match_maps(map_number, map_name, status, team1_score, team2_score), tournament:tournaments!inner(id, name, slug, status)",
     )
     .eq("status", "finished")
     .neq("tournament.status", "draft")
@@ -57,6 +63,7 @@ function meta(m: ListMatch, t: T, includeTime = true) {
 export default async function MatchesPage() {
   const t = await getT();
   const [active, finished] = await Promise.all([getUpcomingMatches(50), recentFinished()]);
+  const isNew = await newUi();
   const current = active.filter((m) => ["veto", "ready", "live"].includes(m.status));
   const upcoming = active.filter((m) => m.status === "upcoming");
 
@@ -67,14 +74,43 @@ export default async function MatchesPage() {
     byDay.get(key)!.push(match);
   }
 
+  // новая версия: матчи собраны по турнирам, стадия словами («Финал»), а не номером раунда
+  const images = isNew ? await getMapImages() : {};
+  const all = isNew ? [...active, ...finished] : [];
+  const rounds = new Map(await Promise.all([...new Set(all.map((m) => m.tournament.id))].map(async (id) => [id, await getStageRounds(id)] as const)));
+  const cups = [...new Map(finished.map((m) => [m.tournament.id, m.tournament])).values()];
+  const posters = (list: ListMatch[], lead = false, withCup = false) => (
+    <CupPosters
+      matches={list}
+      images={images}
+      lead={lead}
+      stage={(m) => {
+        const cup = (m as ListMatch).tournament;
+        return [withCup && cup.name, matchStage(m, rounds.get(cup.id) ?? [], t)].filter(Boolean).join(" · ");
+      }}
+      t={t}
+    />
+  );
+
   return (
     <Container className="pb-16 pt-8 sm:pt-10">
       {current.length > 0 && <LiveRefresh watch="matches" intervalMs={4000} />}
 
-      <header>
-        <PageTitle>{t("Матчи")}</PageTitle>
-        <p className="mt-1 max-w-read text-meta text-fg-3">{t("Текущие, ближайшие и завершённые матчи всех турниров F16 Arena.")}</p>
-      </header>
+      {isNew ? (
+        <PageHead
+          title={t("Матчи")}
+          map="de_mirage"
+          stats={[
+            { value: current.length, label: t("идут сейчас") },
+            { value: upcoming.length, label: t("впереди") },
+          ].filter((s) => s.value > 0)}
+        />
+      ) : (
+        <header>
+          <PageTitle>{t("Матчи")}</PageTitle>
+          <p className="mt-1 max-w-read text-meta text-fg-3">{t("Текущие, ближайшие и завершённые матчи всех турниров F16 Arena.")}</p>
+        </header>
+      )}
 
       {active.length === 0 && finished.length === 0 ? (
         <EmptyState
@@ -88,8 +124,41 @@ export default async function MatchesPage() {
             </Button>
           }
         />
+      ) : isNew ? (
+        <div className="mt-8">
+          {current.length > 0 && (
+            <section>
+              <div className="nx-tie-group">
+                <h2>{t("Сейчас")}</h2>
+              </div>
+              {posters(current, true, true)}
+            </section>
+          )}
+          {[...byDay].map(([day, items]) => (
+            <section key={day}>
+              <div className="nx-tie-group">
+                <h2>{day}</h2>
+              </div>
+              {posters(items, false, true)}
+            </section>
+          ))}
+          {cups.map((cup) => (
+            <section key={cup.id}>
+              <div className="nx-tie-group">
+                <h2>{cup.name}</h2>
+                <Button href={`/tournaments/${cup.slug}`} variant="secondary" size="sm">
+                  {t("Страница турнира")}
+                </Button>
+              </div>
+              {posters(
+                finished.filter((m) => m.tournament.id === cup.id),
+                true,
+              )}
+            </section>
+          ))}
+        </div>
       ) : (
-        <Stack className="mt-10">
+        <Stack className="nx-matches mt-10">
           {current.length > 0 && (
             <Section title={t("Сейчас")} description={t("LIVE, вето и матчи с готовым сервером.")}>
               <RowList>

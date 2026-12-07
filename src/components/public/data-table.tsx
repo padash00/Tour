@@ -15,7 +15,7 @@ export function tableBox(sticky?: boolean, extra?: string) {
 
 /** Классы таблицы: строки 56 px, шапка закреплена при прокрутке контейнера */
 export const DATA_TABLE = cn(
-  "w-full border-collapse text-[15px]",
+  "ds-table w-full border-collapse text-[15px]",
   "[&_th]:sticky [&_th]:top-0 [&_th]:z-10 [&_th]:h-12 [&_th]:whitespace-nowrap [&_th]:bg-surface [&_th]:px-3 sm:[&_th]:px-5",
   "[&_th]:text-left [&_th]:text-[13px] [&_th]:font-semibold [&_th]:text-fg-3",
   "[&_th]:shadow-[inset_0_-1px_0_var(--color-line-subtle)]",
@@ -45,7 +45,7 @@ export function RankBadge({ n }: { n: number }) {
   return (
     <TSpan
       className={cn(
-        "num inline-grid size-8 place-items-center rounded-full text-[14px] font-extrabold",
+        "ds-rank num inline-grid size-8 place-items-center rounded-full text-[14px] font-extrabold",
         n === 1 ? "bg-gold/20 text-gold" : n === 2 ? "bg-silver/20 text-silver" : "bg-bronze/20 text-bronze",
       )}
       text={tr("{n} место")}

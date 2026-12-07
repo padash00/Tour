@@ -1,0 +1,537 @@
+/*
+ * Форма общих деталей в новой версии: заголовки, вкладки, разделы, строки, таблицы, плашки, пустые состояния.
+ * Метки ds-* стоят в самих компонентах и без data-ui="new" ничего не меняют.
+ * Условие :has(.nx-wrap) — только страницы с шапкой сайта: пульт, ТВ и трансляция остаются как были.
+ */
+[data-ui="new"]:where(:has(.nx-wrap)) body:has(.nx-wrap) {
+  /* ── название страницы ── */
+  & .ds-h1 {
+    font-size: clamp(34px, 3.4 * var(--u), 52px);
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -0.045em;
+  }
+  & .ds-h1 + p {
+    margin-top: 10px;
+    font-size: 16px;
+  }
+
+  /* ── вкладки: сплошная плашка со скосом ── */
+  & .ds-tabs {
+    border: 0;
+  }
+  & .ds-tabs.sticky {
+    padding-block: 8px;
+  }
+  & .ds-tabs > div:has(> a, > [role="tab"]),
+  & .ds-tabs [role="tablist"] {
+    gap: 0;
+    margin: 0;
+    padding: 5px 9px;
+    background: var(--color-pill);
+    /* рамка с тем же скосом, что и сами вкладки */
+    clip-path: polygon(15px 0, 100% 0, calc(100% - 15px) 100%, 0 100%);
+    width: fit-content;
+    max-width: 100%;
+  }
+  & .ds-tabs :is(a, [role="tab"]) {
+    height: 42px;
+    padding: 0 22px;
+    border: 0;
+    border-radius: 0;
+    clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
+    font-size: 15px;
+    font-weight: 700;
+  }
+  & .ds-tabs :is(a, [role="tab"]):hover {
+    background: color-mix(in srgb, var(--color-fg) 12%, transparent);
+    color: var(--color-fg);
+  }
+  /* открытая вкладка: та же форма, при наведении не меняется */
+  & .ds-tabs :is(a, [role="tab"]):is([aria-current="page"], [aria-selected="true"]) {
+    background: var(--nx-tab, #16171a);
+    color: var(--nx-tab-text, #fff);
+  }
+  /* обводка выбора с клавиатуры обрезалась бы скосом — рисуем её внутри */
+  & .ds-tabs :is(a, [role="tab"]):focus-visible {
+    outline: none;
+    text-decoration: underline;
+    text-decoration-thickness: 3px;
+    text-underline-offset: 6px;
+  }
+  & .ds-tabs > div {
+    align-items: center;
+  }
+  & .ds-tabs .t-meta {
+    padding: 0;
+  }
+
+  /* ── раздел: шапка полосой и скошенная метка, как у панелей главной ── */
+  & .ds-card {
+    border-radius: 14px;
+  }
+  & section.ds-card > .ds-head:first-child {
+    align-items: center;
+    margin: -20px -20px 18px;
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--color-line);
+    border-radius: 13px 13px 0 0;
+    background: linear-gradient(90deg, var(--color-surface-2), transparent);
+  }
+  & .ds-head :is(h2, h3) {
+    font-size: clamp(19px, 1.5 * var(--u), 24px);
+    font-weight: 800;
+    letter-spacing: -0.035em;
+  }
+  & .ds-head :is(h2, h3)::before {
+    content: "";
+    display: inline-block;
+    width: 8px;
+    height: 0.78em;
+    margin-right: 11px;
+    background: var(--color-accent);
+    transform: skewX(-20deg);
+  }
+
+  /* ── подписи: обычным текстом, без мелких заглавных ── */
+  & main .uppercase {
+    text-transform: none;
+    letter-spacing: 0;
+  }
+  & main .text-micro {
+    font-size: 13.5px;
+  }
+
+  /* ── таблетки → плашки; аватары → скошенный квадрат ── */
+  & .rounded-full[class*="px-"],
+  & .rounded-chip {
+    border-radius: 6px;
+  }
+  & main :is(a, button).rounded-full[class*="px-"] {
+    border-radius: 9px;
+  }
+  & main a.rounded-full[aria-current="page"] {
+    background: #16171a;
+    color: #fff;
+    box-shadow: none;
+  }
+  & main a.rounded-full[aria-current="page"] span {
+    color: #d5d7dc;
+  }
+  & .ds-avatar {
+    border-radius: 0 !important;
+    clip-path: polygon(22% 0, 100% 0, 100% 78%, 78% 100%, 0 100%, 0 22%);
+  }
+  & .nx-wrap .rounded-full:not(.ds-avatar) {
+    border-radius: 9px;
+  }
+  & .ds-status {
+    border: 0;
+    border-radius: 0;
+    padding-inline: 16px;
+    clip-path: polygon(9px 0, 100% 0, calc(100% - 9px) 100%, 0 100%);
+  }
+  & .ds-status[data-tone="live"] {
+    background: #ff6a13;
+    color: #16171a;
+  }
+
+  /* ── строки списка: одна панель с линиями, а не стопка плиток ── */
+  & .row-list {
+    gap: 0;
+    overflow: hidden;
+    border: 1px solid var(--color-line);
+    border-radius: 12px;
+    background: var(--color-surface);
+  }
+  & .row-list > * {
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+  & .row-list > * + * {
+    border-top: 1px solid var(--color-line-subtle);
+  }
+  & .row-list > :is(a, button):hover {
+    background: var(--color-surface-2);
+    box-shadow: inset 4px 0 var(--color-accent);
+  }
+  & section.ds-card > .row-list:last-child {
+    margin: -18px -20px -20px;
+    border: 0;
+    border-radius: 0 0 13px 13px;
+    background: none;
+  }
+
+  /* ── таблицы: чёрная шапка, крупные строки ── */
+  & .ds-table th {
+    height: 46px;
+    background: #16171a;
+    box-shadow: none;
+    color: #c9ccd3;
+    font-weight: 700;
+  }
+  & .ds-table th :is(a, span, button) {
+    color: inherit;
+  }
+  & .ds-table th :is(a, button):hover,
+  & .ds-table th[aria-sort] {
+    color: #fff;
+  }
+  & .ds-table td {
+    height: 60px;
+    font-size: 15.5px;
+  }
+  & .ds-table tbody tr:nth-child(even) {
+    background: color-mix(in srgb, var(--color-surface-2) 60%, transparent);
+  }
+  & .ds-table tbody tr:hover {
+    background: var(--color-surface-2);
+  }
+  & .ds-table tbody tr:hover td:first-child {
+    box-shadow: inset 4px 0 var(--color-accent);
+  }
+
+  /* ── пусто: тёмная панель с полосами корпуса ── */
+  & .ds-empty {
+    border: 1px solid #3a3e47;
+    border-radius: 14px;
+    background:
+      linear-gradient(112deg, transparent 0 78%, #ffffff 78% 79%, #ff6a13 79% 88%, #2b2e35 88%) no-repeat right / 100% 100%,
+      var(--nx-dark);
+    color: #fff;
+  }
+  & .ds-empty > span[aria-hidden] {
+    display: none;
+  }
+  & .ds-empty :is(h3, .text-fg) {
+    color: #fff;
+  }
+  & .ds-empty h3 {
+    font-size: clamp(20px, 1.7 * var(--u), 28px);
+    font-weight: 800;
+    letter-spacing: -0.035em;
+  }
+  & .ds-empty p {
+    max-width: min(56ch, 70%);
+    color: #b9bcc4;
+    font-size: 16px;
+  }
+  & .ds-card .ds-empty {
+    background: var(--color-surface-2);
+    border-color: var(--color-line);
+  }
+  & .ds-card .ds-empty h3 {
+    color: var(--color-fg);
+    font-size: 18px;
+  }
+  & .ds-card .ds-empty p {
+    color: var(--color-fg-3);
+  }
+
+  /* ── строка матча: крупный счёт на чёрной скошенной плашке ── */
+  & .ds-match {
+    padding: 16px 18px;
+  }
+  & .ds-match .ds-logo {
+    width: 44px !important;
+    height: 44px !important;
+    font-size: 13px !important;
+  }
+  & .ds-match .ds-side > span:last-child {
+    color: var(--color-fg);
+    font-size: 17px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+  & .ds-match[data-winner="1"] .ds-side:last-child > span:last-child,
+  & .ds-match[data-winner="2"] .ds-side:first-child > span:last-child {
+    color: var(--color-fg-3);
+    font-weight: 600;
+  }
+  & .ds-match .ds-score {
+    min-width: 96px;
+    justify-content: center;
+    padding: 10px 20px;
+    background: #16171a;
+    color: #fff;
+    font-size: 22px;
+    font-weight: 800;
+    clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
+  }
+  & .ds-match .ds-score span {
+    color: #fff;
+  }
+  & .ds-match[data-winner="1"] .ds-score span:last-child,
+  & .ds-match[data-winner="2"] .ds-score span:first-child,
+  & .ds-match .ds-score span:nth-child(2) {
+    color: #8f939d;
+  }
+  & .ds-match .text-micro {
+    margin-top: 8px;
+  }
+  /* в списке сыгранных «матч окончен» в каждой строке ничего не добавляет */
+  & .ds-match[data-status="finished"] > span:last-child {
+    display: none;
+  }
+
+  /* ── кнопки ── */
+  & .ds-secondary {
+    background: linear-gradient(180deg, var(--color-surface-3), var(--color-surface-2));
+    font-weight: 700;
+  }
+  & .ds-primary {
+    border: 1px solid #cf4b00;
+    font-weight: 800;
+  }
+}
+
+/* матчи: две колонки на широком экране */
+@media (min-width: 1100px) {
+  [data-ui="new"]:where(:has(.nx-wrap)) body:has(.nx-wrap) .nx-matches .row-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    & > * {
+      border-top: 0;
+      border-bottom: 1px solid var(--color-line-subtle);
+    }
+    & > :nth-child(odd) {
+      border-right: 1px solid var(--color-line-subtle);
+    }
+  }
+}
+@media (min-width: 640px) {
+  [data-ui="new"]:where(:has(.nx-wrap)) body:has(.nx-wrap) {
+    & section.ds-card > .ds-head:first-child {
+      margin: -24px -24px 20px;
+      padding: 15px 24px;
+    }
+    & section.ds-card > .row-list:last-child {
+      margin: -20px -24px -24px;
+    }
+  }
+}
+@media (max-width: 639px) {
+  [data-ui="new"]:where(:has(.nx-wrap)) body:has(.nx-wrap) {
+    & .ds-empty {
+      background: var(--nx-dark);
+    }
+    & .ds-empty p {
+      max-width: none;
+    }
+    & .ds-match .ds-logo {
+      width: 32px !important;
+      height: 32px !important;
+      font-size: 10px !important;
+    }
+    & .ds-match .ds-side > span:last-child {
+      font-size: 15px;
+    }
+    & .ds-match .ds-score {
+      min-width: 76px;
+      padding: 8px 14px;
+      font-size: 18px;
+    }
+  }
+}
+
+/* ── команды карточками ── */
+.nx-teams {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr));
+  gap: 14px;
+}
+.nx-team {
+  position: relative;
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 16px;
+  padding: 18px;
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: 14px;
+  background: linear-gradient(112deg, transparent 0 86%, var(--color-pill) 86% 88%, var(--color-surface-2) 88%), var(--nx-panel);
+  box-shadow: var(--nx-shadow);
+  transition: transform 0.16s;
+}
+.nx-team[hidden] {
+  display: none;
+}
+.nx-team:hover {
+  border-color: var(--color-line-strong);
+  background: linear-gradient(112deg, transparent 0 86%, var(--color-fg) 86% 88%, #ff6a13 88%), var(--nx-panel);
+  transform: translateY(-3px);
+}
+.nx-team > .ds-logo {
+  grid-row: 1 / 3;
+  width: 76px !important;
+  height: 76px !important;
+  font-size: 20px !important;
+}
+.nx-team > b {
+  align-self: end;
+  overflow: hidden;
+  padding-right: 34px;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nx-team > span:not(.ds-logo) {
+  align-self: start;
+  color: var(--color-fg-3);
+  font-size: 14.5px;
+}
+.nx-team dl {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 28px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-line-subtle);
+}
+.nx-team dl > div {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+}
+.nx-team dd {
+  order: -1;
+  font-size: 20px;
+  font-weight: 800;
+}
+.nx-team dt {
+  color: var(--color-fg-3);
+  font-size: 14px;
+}
+.nx-sort {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: auto;
+}
+.nx-sort a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--color-line);
+  border-radius: 9px;
+  background: var(--color-surface);
+  font-size: 15px;
+  font-weight: 700;
+}
+.nx-sort a:hover {
+  border-color: var(--color-line-strong);
+}
+.nx-sort a[aria-current] {
+  background: var(--color-fg);
+  color: var(--color-bg);
+}
+
+/* ── шрифт: Exo 2 у заголовков, меню, кнопок и ников, цифры — Tektur; остальной текст — Golos ── */
+[data-ui="new"]:where(:has(.nx-wrap)) body:has(.nx-wrap) {
+  & :is(h1, h2, h3, h4),
+  & :is(.nx-m-rating b, .nx-m-squad td:nth-child(3)),
+  & :is(.text-page, .text-heading, .text-title, .text-display),
+  & :is(.ds-primary, .ds-secondary, .ds-tabs a, .ds-tabs [role="tab"], .ds-score, .ds-status),
+  & :is(.nx-nav a, .nx-bar button, .nx-ghost, .nx-seg button, .nx-steps li, .nx-count, .nx-badge, .nx-banner-tag),
+  & :is(.nx-part, .nx-home) :is(b, dd),
+  & :is(.nx-card-rating, .nx-card-stats strong, .nx-team dd, .nx-g-mid strong, .nx-g-side em),
+  & .num:is([class*="text-[2"], [class*="text-[3"], [class*="text-[4"], [class*="text-[5"], [class*="text-[6"]) {
+    font-family: var(--font-display);
+    letter-spacing: -0.015em;
+  }
+  /* ники и названия команд — одним шрифтом целиком: цифра внутри ника не должна выбиваться */
+  & :is(.nx-card.nx-card > b, .nx-team.nx-team > b, .nx-who strong, .nx-lead strong, .nx-rc-who strong, .nx-mate a, .nx-room-score strong, .nx-squad h3, .nx-lane h2, .nx-g-side h4, .nx-g-side strong, .nx-hero h1, .nx-line strong, .nx-nom strong, .ds-side span) {
+    font-family: var(--font-names);
+    letter-spacing: -0.015em;
+  }
+}
+
+[data-ui="new"]:where(:has(.nx-wrap)) .ds-h2 {
+  font-size: clamp(20px, 1.6 * var(--u), 27px);
+  font-weight: 800;
+}
+
+/*
+ * ── выпадающие списки ──
+ * Список рисует сам сайт, а не Windows: appearance base-select (Chrome и Edge). Где браузер так не умеет, остаётся обычный список.
+ * Правило общее для всех select, в том числе в пульте.
+ */
+@supports (appearance: base-select) {
+  [data-ui="new"]:where(:has(.nx-wrap)) select:not([multiple]):not([size]) {
+    &,
+    &::picker(select) {
+      appearance: base-select;
+    }
+    align-items: center;
+    cursor: pointer;
+  }
+  /* у этих полей стрелка уже нарисована */
+  [data-ui="new"]:where(:has(.nx-wrap)) select:is(.field, .appearance-none)::picker-icon {
+    display: none;
+  }
+  [data-ui="new"]:where(:has(.nx-wrap)) select::picker-icon {
+    color: var(--color-fg-3);
+    transition: rotate 0.15s;
+  }
+  [data-ui="new"]:where(:has(.nx-wrap)) select:open::picker-icon {
+    rotate: 180deg;
+  }
+  [data-ui="new"]:where(:has(.nx-wrap)) select:open {
+    border-color: var(--color-accent);
+  }
+  [data-ui="new"]:where(:has(.nx-wrap)) select::picker(select) {
+    min-width: max(anchor-size(width), 180px);
+    max-height: min(420px, 60vh);
+    margin-block: 6px;
+    padding: 6px;
+    overflow: auto;
+    border: 1px solid var(--color-line-strong);
+    border-radius: 12px;
+    background: var(--color-elevated);
+    box-shadow: 0 18px 44px -12px #000000a6;
+    color: var(--color-fg);
+    font-family: var(--font-sans);
+  }
+  [data-ui="new"]:where(:has(.nx-wrap)) select option {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 42px;
+    padding: 6px 22px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  }
+  [data-ui="new"]:where(:has(.nx-wrap)) select option::checkmark {
+    display: none;
+  }
+  [data-ui="new"]:where(:has(.nx-wrap)) select option:is(:hover, :focus-visible) {
+    outline: none;
+    background: color-mix(in srgb, var(--color-fg) 13%, transparent);
+  }
+  [data-ui="new"]:where(:has(.nx-wrap)) select option:checked {
+    background: #ff6a13;
+    color: #16171a;
+    font-weight: 800;
+  }
+  [data-ui="new"]:where(:has(.nx-wrap)) select option:disabled {
+    color: var(--color-fg-4);
+    cursor: default;
+  }
+}
+
+[data-ui="new"]:where(:has(.nx-wrap))[data-theme="dark"] body:has(.nx-wrap) .ds-match .ds-score {
+  background: #2d3138;
+}
+
+/* после перехода браузер ставит выбор на всю страницу: рамка вокруг неё видна только нижней линией */
+[data-ui="new"]:where(:has(.nx-wrap)) :is(main, [tabindex="-1"]):focus {
+  outline: none;
+  box-shadow: none;
+}

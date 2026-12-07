@@ -1,3 +1,6 @@
+import { GameCards } from "@/components/next/profile-cup";
+import { getMapImages } from "@/lib/settings";
+import { newUi } from "@/lib/ui-version-server";
 import Link from "next/link";
 import { EmptyState, Section } from "@/components/ds";
 import { PremiumLock } from "@/components/premium-lock";
@@ -14,6 +17,29 @@ export async function MyAnalyses({ player }: { player: Player }) {
   const t = await getT();
   if (!isPremium(player.premium_until)) return <PremiumLock />;
   const mine = await analysesOfPlayer(player.steam_id);
+  if (mine.length && (await newUi())) {
+    const images = await getMapImages();
+    return (
+      <section>
+        <div className="nx-over-title">
+          <h2>{t("Разбор моих игр")}</h2>
+        </div>
+        <GameCards
+          t={t}
+          games={mine.map((a) => ({
+            key: a.id,
+            href: `/analysis/${a.id}/player/${player.steam_id}`,
+            photo: images[a.map] ?? null,
+            won: undefined,
+            score: `${a.score_a ?? "?"}:${a.score_b ?? "?"}`,
+            title: `${a.team_a} — ${a.team_b}`,
+            sub: `${mapTitle(a.map)} · ${formatDateTime(a.created_at, t.lang)}`,
+            stats: [],
+          }))}
+        />
+      </section>
+    );
+  }
   return (
     <Section title={t("Разбор моих игр")}>
       {mine.length ? (

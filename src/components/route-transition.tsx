@@ -10,9 +10,10 @@ import { ViewTransition, type ReactNode } from "react";
  * анимацию при обычных обновлениях содержимого. Браузер без поддержки просто меняет страницу.
  * В пульте F16 Control переходов нет — там важна скорость.
  */
-export function RouteTransition({ children }: { children: ReactNode }) {
+export function RouteTransition({ children, off = false }: { children: ReactNode; /** новая версия: переход закрывает лента (next/page-motion), а этот эффект поднимал бы страницу поверх неё */ off?: boolean }) {
   const pathname = usePathname();
   if (pathname.startsWith("/admin")) return <>{children}</>;
+  if (off) return <>{children}</>;
   return (
     <ViewTransition key={pathname} enter="page-in" exit="page-out" default="none">
       {children}
