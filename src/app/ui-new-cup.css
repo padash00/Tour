@@ -152,28 +152,28 @@
   height: 3px;
   background: var(--color-line-strong);
 }
-.nx-tie {
+.nx-rtie {
   overflow: hidden;
   border: 1px solid var(--color-line);
   border-radius: 12px;
   background: var(--color-surface-2);
 }
-.nx-tie-mine {
+.nx-rtie-mine {
   border-color: var(--color-fg);
 }
-.nx-tie-live {
+.nx-rtie-live {
   border-color: #ff6a13;
   box-shadow: 0 0 0 1px #ff6a13;
 }
-.nx-tie > div {
+.nx-rtie > div {
   display: flex;
   align-items: stretch;
   min-height: 48px;
 }
-.nx-tie > div + div {
+.nx-rtie > div + div {
   border-top: 1px solid var(--color-line);
 }
-.nx-tie > div > span {
+.nx-rtie > div > span {
   flex: 1;
   align-self: center;
   overflow: hidden;
@@ -184,7 +184,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.nx-tie > div > b {
+.nx-rtie > div > b {
   display: grid;
   place-items: center;
   width: 62px;
@@ -194,14 +194,14 @@
   font-weight: 800;
   clip-path: polygon(13px 0, 100% 0, 100% 100%, 0 100%);
 }
-.nx-tie-won > b {
+.nx-rtie-won > b {
   background: #ff6a13 !important;
   color: #16171a;
 }
-.nx-tie-lost {
-  color: var(--color-fg-3);
+.nx-rtie-lost {
+  color: var(--color-fg-2);
 }
-.nx-tie footer {
+.nx-rtie footer {
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -211,7 +211,7 @@
   border-top: 1px solid var(--color-line);
   background: var(--color-surface);
 }
-.nx-tie footer p {
+.nx-rtie footer p {
   display: flex;
   flex: 1;
   flex-wrap: wrap;
@@ -219,7 +219,7 @@
   color: var(--color-fg-3);
   font-size: 14px;
 }
-.nx-tie footer em {
+.nx-rtie footer em {
   font-style: normal;
 }
 .nx-live-map {

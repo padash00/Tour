@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Headphones, Plus } from "lucide-react";
 import { useState, type CSSProperties, type ReactNode } from "react";
 import * as A from "@/app/actions/lobby";
-import { Button, Status, cn, lobbyStatus } from "@/components/ds";
+import { Button, Dialog, Status, cn, lobbyStatus } from "@/components/ds";
 import { Countdown } from "@/components/lobby/countdown";
 import { CaptainsButton } from "@/components/lobby/cup";
 import { PaidChip, TierBadge, money } from "@/components/lobby/pot";
@@ -13,7 +13,8 @@ import { Icon } from "@/components/lobby/ui";
 import { phaseOf, type Run } from "@/components/lobby/use-lobby-view";
 import { useT } from "@/lib/i18n/client";
 import { tr } from "@/lib/i18n/core";
-import { BOT_DIFFICULTY, potBank } from "@/lib/lobby-settings";
+import type { TeamSlot } from "@/lib/lobby";
+import { BOT_DIFFICULTY, playersNeeded, potBank } from "@/lib/lobby-settings";
 import type { LiveStat, LobbyView, ViewMember } from "@/lib/lobby-view";
 import { ROLES } from "@/lib/twenty-core";
 
@@ -152,6 +153,73 @@ export function RoomCard({ m, ctx, captain, live, children }: { m: ViewMember; c
   );
 }
 
+// ───────────────────────── свободный выбор капитана и передача хоста
+
+/** Капитаны назначены, игроки заходят к ним сами: что сделать и сколько уже зашло */
+export function FreeChoice({ ctx }: { ctx: Ctx }) {
+  const t = useT();
+  const { view } = ctx;
+  const mine = view.teams.find((x) => x.slot === view.me?.slot);
+  const captain = !!view.me && !!view.lobby.draft?.captains.includes(view.me.id);
+  const now = view.members.filter((m) => m.slot.startsWith("team")).length;
+  const need = playersNeeded(view.lobby.settings);
+  const full = now >= need;
+  return (
+    <div className="nx-turn" style={teamColor(mine ? view.teams.indexOf(mine) : 0)}>
+      <div>
+        <h2>{full ? t("Команды собраны") : captain ? t("Ждём игроков в вашу команду") : mine ? t("Вы в команде {name}", { name: mine.name }) : t("Выберите капитана")}</h2>
+        <p>{full ? t("Хост может начинать игру.") : captain ? t("Игроки заходят к капитанам сами.") : mine ? t("До начала игры команду можно поменять.") : t("Нажмите на свободное место в его команде.")}</p>
+      </div>
+      <b>
+        {now}/{need}
+      </b>
+    </div>
+  );
+}
+
+/** Передать хоста: у самого хоста и у администратора сайта (он может взять хоста себе) */
+export function HostButton({ ctx }: { ctx: Ctx }) {
+  const t = useT();
+  const { view, busy, run, code } = ctx;
+  const [open, setOpen] = useState(false);
+  const list = view.members.filter((m) => m.id !== view.lobby.host_id).sort((a, b) => Number(b.id === view.me?.id) - Number(a.id === view.me?.id) || Number(b.online) - Number(a.online) || a.nickname.localeCompare(b.nickname));
+  if (!list.length) return null;
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)}>
+        {Icon.crown("size-[18px]")} {t("Передать хоста")}
+      </button>
+      <Dialog open={open} onClose={() => setOpen(false)} title={t("Передать хоста")} description={t("Сейчас хост — {name}. Новый хост сможет менять настройки, составы и начинать игру.", { name: view.lobby.host_name })} size="lg">
+        <ul className="nx-hosts">
+          {list.map((m) => (
+            <li key={m.id}>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setOpen(false);
+                  run(() => A.transferHost(code, m.id), t("{name} теперь хост", { name: m.nickname }));
+                }}
+              >
+                {m.avatar_url ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- аватар Steam
+                  <img src={m.avatar_url} alt="" />
+                ) : (
+                  <i>{m.nickname.slice(0, 1).toUpperCase()}</i>
+                )}
+                <span>
+                  <strong>{m.nickname}</strong>
+                  <small>{m.id === view.me?.id ? t("Взять хоста себе") : m.online ? t("в лобби") : t("не на странице")}</small>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </Dialog>
+    </>
+  );
+}
+
 // ───────────────────────── свободные игроки и выбор капитанами
 
 /** Набор большого лобби: пришедшие плитками, свободные места — пронумерованными ячейками */
@@ -194,10 +262,11 @@ export function RoomPool({ ctx, onJoin }: { ctx: Ctx; onJoin: (() => void) | nul
   const pool = view.members.filter((m) => m.slot === "wait").sort((x, y) => (y.faceit_elo ?? 0) - (x.faceit_elo ?? 0));
   const turn = draft ? draft.turn - 1 : -1;
   const picker = draft ? view.members.find((m) => m.id === draft.captains[turn]) : null;
-  const mine = !!draft && view.me?.id === draft.captains[turn];
+  const mine = !!draft && !!view.me && view.me.id === draft.captains[turn];
+  if (draft?.free && !pool.length && !onJoin) return null;
   return (
     <section aria-label={t("Свободные игроки")}>
-      {draft && (
+      {draft && !draft.free && (
         <div className="nx-turn" style={teamColor(turn)}>
           <div>
             <p>{view.teams[turn]?.name}</p>
@@ -212,9 +281,9 @@ export function RoomPool({ ctx, onJoin }: { ctx: Ctx; onJoin: (() => void) | nul
       )}
       <div className="nx-title">
         <h2>
-          {t("Свободные игроки")} <small>{pool.length}</small>
+          {draft?.free ? t("Ещё не выбрали капитана") : t("Свободные игроки")} <small>{pool.length}</small>
         </h2>
-        {onJoin && !draft && (
+        {onJoin && (!draft || draft.free) && !(view.me && draft?.captains.includes(view.me.id)) && (
           <Button variant="secondary" size="sm" onClick={onJoin}>
             {t("Встать в ожидание")}
           </Button>
@@ -237,7 +306,7 @@ export function RoomPool({ ctx, onJoin }: { ctx: Ctx; onJoin: (() => void) | nul
 }
 
 /** Команды большого лобби строками: цветная плашка с номером и пять мест в ряд, первое — капитан */
-export function RoomTeams({ ctx }: { ctx: Ctx }) {
+export function RoomTeams({ ctx, onSeat }: { ctx: Ctx; /** свободный выбор: игрок сам занимает место в команде */ onSeat: ((slot: TeamSlot) => void) | null }) {
   const t = useT();
   const { view, isHost, busy, run, code } = ctx;
   const { draft, settings, status } = view.lobby;
@@ -272,12 +341,14 @@ export function RoomTeams({ ctx }: { ctx: Ctx }) {
                     <span>
                       <strong>{m.nickname}</strong>
                       <small>
-                        {m.id === captain && <mark>{t("Капитан")}</mark>} {m.mix?.rating.toFixed(2) ?? (m.faceit_elo ? `${m.faceit_elo} ELO` : "—")}
+                        {m.id === captain && <mark>{t("Капитан")}</mark>} <span title={m.mix ? t("Рейтинг в Миксе: {n}", { n: m.mix.rating.toFixed(2) }) : "FACEIT ELO"}>{m.mix?.rating.toFixed(2) ?? m.faceit_elo ?? "—"}</span>
                       </small>
                     </span>
                   </Link>
-                  <PaidChip m={m} view={view} isHost={isHost} run={run} code={code} />
-                  <PlayerMenu m={m} view={view} isHost={isHost} run={run} code={code} />
+                  <div>
+                    <PaidChip m={m} view={view} isHost={isHost} run={run} code={code} />
+                    <PlayerMenu m={m} view={view} isHost={isHost} run={run} code={code} />
+                  </div>
                 </li>
               ))}
               {members.length === 0 && isHost && status === "waiting" && !draft ? (
@@ -285,7 +356,18 @@ export function RoomTeams({ ctx }: { ctx: Ctx }) {
                   <CaptainsButton view={view} busy={busy} run={run} code={code} label={t("Назначить капитана")} variant="card" />
                 </li>
               ) : (
-                Array.from({ length: Math.max(0, settings.team_size - members.length) }, (_, k) => <li key={k} className="nx-crew-free" aria-hidden />)
+                Array.from({ length: Math.max(0, settings.team_size - members.length) }, (_, k) =>
+                  onSeat && view.me?.slot !== team.slot ? (
+                    <li key={k} className="nx-crew-seat">
+                      <button type="button" disabled={busy} onClick={() => onSeat(team.slot)}>
+                        <Plus className="size-5" aria-hidden />
+                        {t("Зайти сюда")}
+                      </button>
+                    </li>
+                  ) : (
+                    <li key={k} className="nx-crew-free" aria-hidden />
+                  ),
+                )
               )}
             </ul>
           </article>

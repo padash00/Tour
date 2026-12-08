@@ -353,15 +353,17 @@ export function PlayerMenu({ m, view, isHost, run, code }: { m: ViewMember; view
         </button>
       }
     >
-      {!view.lobby.draft &&
+      {(!view.lobby.draft || (view.lobby.draft.free && !view.lobby.draft.captains.includes(m.id))) &&
         moves.map((move) => (
           <DsMenuItem key={move.slot} onSelect={() => run(() => A.movePlayer(code, m.id, move.slot))}>
             {move.label}
           </DsMenuItem>
         ))}
-      <DsMenuItem onSelect={() => run(() => A.transferHost(code, m.id), t("{name} теперь хост", { name: m.nickname }))}>
-        {t("Сделать хостом")}
-      </DsMenuItem>
+      {view.lobby.host_id !== m.id && (
+        <DsMenuItem onSelect={() => run(() => A.transferHost(code, m.id), t("{name} теперь хост", { name: m.nickname }))}>
+          {t("Сделать хостом")}
+        </DsMenuItem>
+      )}
       <MenuSeparator />
       <DsMenuItem danger onSelect={() => run(() => A.kickPlayer(code, m.id, false))}>
         {t("Выгнать")}

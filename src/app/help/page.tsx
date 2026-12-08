@@ -1,7 +1,10 @@
+import { Guide } from "@/components/next/guide";
+import { PageHead } from "@/components/next/page-head";
+import { newUi } from "@/lib/ui-version-server";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { HelpBody } from "@/components/help-hint";
-import { HELP, HELP_GROUPS } from "@/lib/help";
+import { HELP, HELP_GROUPS, HELP_VARS } from "@/lib/help";
 import { getT } from "@/lib/i18n/server";
 import { Container, PageTitle, Panel } from "@/components/ds";
 
@@ -16,6 +19,24 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function HelpPage() {
   const t = await getT();
+  if (await newUi())
+    return (
+      <Container className="space-y-5 pb-12 pt-6">
+        <PageHead title={t("Как это работает")} map="de_ancient">
+          <Link href="/rules" className="nx-headlink">
+            {t("Правила")}
+          </Link>
+        </PageHead>
+        <Guide
+          t={t}
+          label={t("Темы")}
+          groups={HELP_GROUPS.map((g) => ({
+            title: t(g.title),
+            chapters: g.topics.map((id) => ({ id, title: t(HELP[id].title), steps: HELP[id].steps.map((s) => t(s, HELP_VARS)), notes: HELP[id].notes?.map((s) => t(s, HELP_VARS)) })),
+          }))}
+        />
+      </Container>
+    );
   return (
     <Container width="wide" className="grid gap-12 pb-16 pt-8 sm:pt-10 lg:grid-cols-[260px_minmax(0,780px)] lg:gap-16">
       <div className="lg:col-span-2">

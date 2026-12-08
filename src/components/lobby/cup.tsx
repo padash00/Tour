@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import * as A from "@/app/actions/lobby";
 import type { LobbyView, ViewCup, ViewMember } from "@/lib/lobby-view";
+import type { TeamSlot } from "@/lib/lobby";
 import { playersNeeded } from "@/lib/lobby-settings";
 import { mapLabel } from "@/lib/maps";
 import { Avatar, Button, Dialog, buttonClass as btnClass, cn } from "@/components/ds";
@@ -27,10 +28,12 @@ export function CaptainsButton({ view, busy, run, code, label, variant = "primar
   const top = players.slice(0, teams).map((m) => m.id);
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
+  const [free, setFree] = useState(false);
 
   // капитанов назначает организатор сам: окно открывается пустым, ELO — только кнопка-подсказка
   const show = () => {
     setPicked([]);
+    setFree(view.lobby.settings.captain_mode === "free");
     setOpen(true);
   };
   const toggle = (id: string) => setPicked((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : cur.length < teams ? [...cur, id] : cur));
@@ -51,7 +54,7 @@ export function CaptainsButton({ view, busy, run, code, label, variant = "primar
         open={open}
         onClose={() => setOpen(false)}
         title={t("Капитаны")}
-        description={t("Отметьте капитанов: {n}. Каждый получает свою команду и по очереди разбирает игроков змейкой, первым выбирает капитан с меньшим ELO.", { n: teams })}
+        description={t("Отметьте капитанов: {n}. Каждый получает свою команду.", { n: teams })}
         size="lg"
         footer={
           <>
@@ -62,18 +65,36 @@ export function CaptainsButton({ view, busy, run, code, label, variant = "primar
               {t("Отмена")}
             </Button>
             <Button
-              disabled={busy || picked.length !== teams || players.length !== need}
+              disabled={busy || picked.length !== teams || (!free && players.length !== need)}
               onClick={() => {
                 setOpen(false);
-                run(() => A.beginDraft(code, picked));
+                run(() => A.beginDraft(code, picked, free));
               }}
             >
-              {t("Начать выбор игроков")}
+              {free ? t("Открыть команды") : t("Начать выбор игроков")}
             </Button>
           </>
         }
       >
-        {players.length !== need && (
+        <div role="radiogroup" aria-label={t("Как собрать команды")} className="mb-4 grid gap-2 sm:grid-cols-2">
+          {[
+            { on: false, title: t("Выбирают капитаны"), text: t("По очереди, змейкой. Первым — капитан с меньшим ELO. Нужны все игроки.") },
+            { on: true, title: t("Игроки выбирают сами"), text: t("Каждый заходит к своему капитану. Можно открыть, не дожидаясь всех.") },
+          ].map((x) => (
+            <button
+              key={x.title}
+              type="button"
+              role="radio"
+              aria-checked={free === x.on}
+              onClick={() => setFree(x.on)}
+              className={cn("rounded-control border-2 px-4 py-3 text-left transition-colors", free === x.on ? "border-accent bg-accent-dim" : "border-line bg-surface hover:border-line-strong")}
+            >
+              <span className="block text-[16px] font-bold text-fg">{x.title}</span>
+              <span className="mt-1 block text-[14px] leading-snug text-fg-2">{x.text}</span>
+            </button>
+          ))}
+        </div>
+        {!free && players.length !== need && (
           <p className="mb-3 rounded-control border border-warn/40 bg-warn/10 px-3 py-2 text-meta text-fg-2">
             {players.length < need
               ? t("Нужно {need} игроков — сейчас {n}", { need, n: players.length })
@@ -113,7 +134,7 @@ export function CaptainsButton({ view, busy, run, code, label, variant = "primar
 const TEAM_TONE = ["bg-warn/15 text-warn", "bg-steel/15 text-steel", "bg-ok/15 text-ok", "bg-danger/15 text-danger"];
 
 /** Карточка одной команды большого лобби. slots — показывать свободные места (на доске выбора игроков) */
-function TeamBox({ view, index, isHost, busy, run, code, slots }: { view: LobbyView; index: number; isHost: boolean; busy: boolean; run: Run; code: string; slots?: boolean }) {
+function TeamBox({ view, index, isHost, busy, run, code, slots, onSeat }: { view: LobbyView; index: number; isHost: boolean; busy: boolean; run: Run; code: string; slots?: boolean; onSeat?: ((slot: TeamSlot) => void) | null }) {
   const t = useT();
   const team = view.teams[index];
   const size = view.lobby.settings.team_size;
@@ -157,9 +178,15 @@ function TeamBox({ view, index, isHost, busy, run, code, slots }: { view: LobbyV
           ) : (
             <div className="px-2 py-4 text-center text-meta text-fg-4">{t("Капитан ещё не назначен")}</div>
           ))}
-        {Array.from({ length: free }, (_, i) => (
-          <div key={i} className="h-11 rounded-control border border-dashed border-line" aria-hidden />
-        ))}
+        {Array.from({ length: free }, (_, i) =>
+          onSeat && view.me?.slot !== team.slot ? (
+            <button key={i} type="button" disabled={busy} onClick={() => onSeat(team.slot)} className="h-11 w-full rounded-control border border-dashed border-accent/60 text-[14px] font-semibold text-accent hover:bg-accent-dim">
+              {t("Зайти сюда")}
+            </button>
+          ) : (
+            <div key={i} className="h-11 rounded-control border border-dashed border-line" aria-hidden />
+          ),
+        )}
       </div>
     </section>
   );
@@ -180,20 +207,20 @@ export function CupTeams({ view, isHost, busy, run, code }: { view: LobbyView; i
  * Доска выбора игроков: команды столбцами слева и справа, посередине — главное действие (или чей сейчас ход)
  * и свободные игроки. Капитан выбирает, не прокручивая страницу до блока «В ожидании».
  */
-export function CupBoard({ view, isHost, busy, run, code, actions, below, onJoin, onInvite }: { view: LobbyView; isHost: boolean; busy: boolean; run: Run; code: string; actions: ReactNode; below?: ReactNode; onJoin: () => void; onInvite: (() => void) | null }) {
+export function CupBoard({ view, isHost, busy, run, code, actions, below, onJoin, onSeat, onInvite }: { onSeat?: ((slot: TeamSlot) => void) | null; view: LobbyView; isHost: boolean; busy: boolean; run: Run; code: string; actions: ReactNode; below?: ReactNode; onJoin: () => void; onInvite: (() => void) | null }) {
   const t = useT();
   const { lobby, me } = view;
   const draft = lobby.draft;
   const half = Math.ceil(view.teams.length / 2);
   const pool = view.members.filter((m) => m.slot === "wait").sort((x, y) => (y.faceit_elo ?? 0) - (x.faceit_elo ?? 0));
   const picker = draft ? view.members.find((m) => m.id === draft.captains[draft.turn - 1]) : null;
-  const myTurn = !!draft && me?.id === draft.captains[draft.turn - 1];
+  const myTurn = !!draft && !!me && me.id === draft.captains[draft.turn - 1];
   const need = playersNeeded(lobby.settings);
   const gathered = view.members.filter((m) => m.slot !== "spec").length;
   const column = (from: number, to: number) => (
     <div className="min-w-0 space-y-3">
       {view.teams.slice(from, to).map((team, i) => (
-        <TeamBox key={team.slot} view={view} index={from + i} isHost={isHost} busy={busy} run={run} code={code} slots />
+        <TeamBox key={team.slot} view={view} index={from + i} isHost={isHost} busy={busy} run={run} code={code} slots onSeat={onSeat} />
       ))}
     </div>
   );
@@ -204,7 +231,7 @@ export function CupBoard({ view, isHost, busy, run, code, actions, below, onJoin
       <div className="order-first min-w-0 space-y-4 lg:order-none">
       <section aria-label={t("Свободные игроки")} className={cn("@container min-w-0 rounded-surface border bg-surface", myTurn ? "border-accent/70" : "border-line-subtle")}>
         <div className="border-b border-line-subtle p-4">
-          {draft ? (
+          {draft && !draft.free ? (
             <div className="flex items-end justify-between gap-4">
               <div className="min-w-0">
                 <div className="text-micro font-semibold uppercase tracking-[0.14em] text-accent">{myTurn ? t("Ваш ход") : t("Выбор игроков змейкой")}</div>

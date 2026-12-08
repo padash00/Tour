@@ -90,9 +90,9 @@ function MatchBox({ m, cup, ctx }: { m: Match; cup: ViewCup; ctx: Ctx }) {
   const href = m.code ? `/lobby/${m.code}` : m.game ? `/lobbies/games/${m.game}` : null;
   const canRestart = isHost && m.state === "cancelled" && !m.skipped && cup.state === "playing" && !cup.rounds.some((r) => r.matches.some((x) => x.final));
   return (
-    <article className={cn("nx-tie", m.state === "playing" && "nx-tie-live", m.mine && "nx-tie-mine")}>
+    <article className={cn("nx-rtie", m.state === "playing" && "nx-rtie-live", m.mine && "nx-rtie-mine")}>
       {([m.a, m.b] as const).map((team, i) => (
-        <div key={i} className={cn(m.winner !== null && (m.winner === team ? "nx-tie-won" : "nx-tie-lost"))}>
+        <div key={i} className={cn(m.winner !== null && (m.winner === team ? "nx-rtie-won" : "nx-rtie-lost"))}>
           <span>{team === null ? t("победитель предыдущего матча") : cup.names[team]}</span>
           <b>{m.score ? m.score[i] : "–"}</b>
         </div>

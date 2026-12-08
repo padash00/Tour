@@ -31,7 +31,8 @@ export type Lobby = Narrow<
     settings: LobbySettings;
     bots: { team1: string[]; team2: string[] };
     /** snake — выбор змейкой 1-2-2-1 («Десятка»); n — сколько игроков уже выбрано */
-    draft: { captains: string[]; turn: number; deadline: string; snake?: boolean; n?: number } | null;
+    /** выбор игроков. free — капитаны назначены, а в команды игроки заходят сами, пока хост не начнёт игру (turn 0: ничьей очереди нет) */
+    draft: { captains: string[]; turn: number; deadline: string; snake?: boolean; n?: number; free?: boolean } | null;
   }
 >;
 
@@ -341,7 +342,7 @@ export function captainsOf(lobby: Lobby, members: (LobbyMember & { player?: { fa
 
 // ───────────────────────── драфт капитанов
 
-export async function startDraft(lobby: Lobby, captains: string[], opts: { snake?: boolean; settings?: LobbySettings; teamNames?: string[] } = {}) {
+export async function startDraft(lobby: Lobby, captains: string[], opts: { snake?: boolean; free?: boolean; settings?: LobbySettings; teamNames?: string[] } = {}) {
   const members = await getMembers(lobby.id);
   // все, кроме капитанов, из команд — в ожидание
   for (const m of members) {
@@ -354,7 +355,7 @@ export async function startDraft(lobby: Lobby, captains: string[], opts: { snake
   const names = captains.map((_, i) => opts.teamNames?.[i] ?? `Команда ${i + 1}`);
   await touch(lobby.id, {
     ...(many && { bracket: { format: (opts.settings ?? lobby.settings).cup_format, names, rosters: captains.map((id) => [id]), matches: [], state: "done", champion: null, started_at: new Date().toISOString() } }),
-    draft: { captains, turn: 1, deadline: draftDeadline(opts.settings ?? lobby.settings), ...(opts.snake && { snake: true, n: 0 }) },
+    draft: { captains, turn: opts.free ? 0 : 1, deadline: draftDeadline(opts.settings ?? lobby.settings), ...(opts.free ? { free: true } : opts.snake && { snake: true, n: 0 }) },
     bots: { team1: [], team2: [] },
     ready_check_until: null,
     ...(opts.settings && { settings: opts.settings }),
@@ -363,7 +364,9 @@ export async function startDraft(lobby: Lobby, captains: string[], opts: { snake
   const name = (id: string) => members.find((m) => m.player_id === id)?.player.nickname ?? "капитан";
   await systemMessage(
     lobby.id,
-    opts.snake
+    opts.free
+      ? `Капитаны: ${captains.map(name).join(", ")}. Каждый игрок сам заходит в команду своего капитана.`
+      : opts.snake
       ? `Выбор игроков: капитаны — ${captains.map(name).join(", ")}. Первым выбирает ${name(captains[0])}, дальше змейкой.`
       : `Драфт: капитаны ${name(captains[0])} и ${name(captains[1])}. Первым выбирает ${name(captains[0])}.`,
   );
@@ -371,7 +374,7 @@ export async function startDraft(lobby: Lobby, captains: string[], opts: { snake
 
 /** Капитан берёт игрока из ожидания. Драфт заканчивается, когда команды полные или выбирать некого. */
 export async function draftPick(lobby: Lobby, pickedId: string, auto = false, t: T = makeT("ru")) {
-  if (!lobby.draft) return t("Драфт не идёт");
+  if (!lobby.draft || lobby.draft.free) return t("Драфт не идёт");
   const members = await getMembers(lobby.id);
   const picked = members.find((m) => m.player_id === pickedId && m.slot === "wait");
   if (!picked) return t("Этого игрока нельзя выбрать");
@@ -415,7 +418,7 @@ export async function draftPick(lobby: Lobby, pickedId: string, auto = false, t:
 /** Что мешает начать игру (null — можно) */
 export function startProblem(lobby: Lobby, members: LobbyMember[], t: T = makeT("ru")) {
   if (lobby.status !== "waiting") return t("Игра уже идёт");
-  if (lobby.draft) return t("Сначала закончите драфт");
+  if (lobby.draft && !lobby.draft.free) return t("Сначала закончите драфт");
   if (cupTeams(lobby.settings.players) > 0) return t("В этом лобби несколько команд — матчи запускаются кнопкой «Начать матчи»");
   const maps = mapsProblem(lobby.settings, t);
   if (maps) return maps;
@@ -475,7 +478,7 @@ export async function createGame(lobby: Lobby) {
     .select("*")
     .single();
   if (error) throw new Error(error.message);
-  await touch(lobby.id, { status: "playing", current_game_id: data.id, ready_check_until: null });
+  await touch(lobby.id, { status: "playing", current_game_id: data.id, ready_check_until: null, draft: null });
   await db().from("lobby_members").update({ ready: false }).eq("lobby_id", lobby.id);
   await systemMessage(lobby.id, status === "veto" ? "Игра создана — капитаны выбирают карты" : `Игра создана: ${maps.map((m) => mapTitle(m.map)).join(", ")}. Ищем сервер…`);
   return data as LobbyGame;
@@ -618,7 +621,7 @@ async function closeAbandonedLobbies(now: number) {
  */
 export async function lobbyTimeouts(lobby: Lobby) {
   const now = Date.now();
-  if (lobby.draft && new Date(lobby.draft.deadline).getTime() <= now) {
+  if (lobby.draft && !lobby.draft.free && new Date(lobby.draft.deadline).getTime() <= now) {
     const { data } = await db()
       .from("lobbies")
       .update({ draft: { ...lobby.draft, deadline: draftDeadline(lobby.settings, now) } })
@@ -650,7 +653,7 @@ export async function lobbyTimeouts(lobby: Lobby) {
 export function lobbyHasDue(lobby: Lobby, game: LobbyGame | null) {
   const now = Date.now();
   const past = (t: string | null | undefined) => !!t && new Date(t).getTime() <= now;
-  return past(lobby.draft?.deadline) || past(lobby.ready_check_until) || (game?.status === "veto" && past(game.veto_deadline));
+  return (!lobby.draft?.free && past(lobby.draft?.deadline)) || past(lobby.ready_check_until) || (game?.status === "veto" && past(game.veto_deadline));
 }
 
 export async function expireReadyCheck(lobby: Lobby) {

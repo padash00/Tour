@@ -207,7 +207,7 @@ export function MessagesApp({ withId }: { withId: string | null }) {
   const lastSeenOther = [...msgs].reverse().find((m) => m.sender_id === me && m.read_at);
 
   const list = (
-    <div className={cn("min-h-0 overflow-y-auto border-line-subtle md:border-r", withId && "hidden md:block")}>
+    <div className={cn("ds-dm-list min-h-0 overflow-y-auto border-line-subtle md:border-r", withId && "hidden md:block")}>
       {convs === null && <p className="p-6 text-center text-[13px] text-fg-3">{t("Загружаем…")}</p>}
       {convs?.length === 0 && (
         <p className="p-6 text-center text-[14px] leading-relaxed text-fg-3">
@@ -225,6 +225,7 @@ export function MessagesApp({ withId }: { withId: string | null }) {
           key={c.peer.id}
           type="button"
           onClick={() => router.replace(`/messages?with=${c.peer.id}`, { scroll: false })}
+          aria-current={c.peer.id === withId ? "true" : undefined}
           className={cn("flex w-full items-center gap-3 border-b border-line-subtle px-4 py-3 text-left transition-colors hover:bg-surface-2", c.peer.id === withId && "bg-accent-dim/50")}
         >
           <PeerAvatar peer={c.peer} now={now} />
@@ -251,7 +252,7 @@ export function MessagesApp({ withId }: { withId: string | null }) {
 
   const thread = withId ? (
     <div className="flex min-h-0 flex-col">
-      <div className="flex items-center gap-3 border-b border-line-subtle px-4 py-3">
+      <div className="ds-dm-head flex items-center gap-3 border-b border-line-subtle px-4 py-3">
         <button type="button" onClick={() => router.replace("/messages", { scroll: false })} className="-ml-1 text-fg-3 hover:text-fg md:hidden" aria-label={t("К диалогам")}>
           <ChevronLeft className="size-5" />
         </button>
@@ -282,7 +283,7 @@ export function MessagesApp({ withId }: { withId: string | null }) {
           const el = e.currentTarget;
           stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
         }}
-        className="min-h-0 flex-1 space-y-2 overflow-y-auto p-4"
+        className="ds-dm-log min-h-0 flex-1 space-y-2 overflow-y-auto p-4"
         aria-live="polite"
       >
         {peer && msgs.length === 0 && (
@@ -303,7 +304,7 @@ export function MessagesApp({ withId }: { withId: string | null }) {
                     <Flag className="size-3.5" />
                   </button>
                 )}
-                <div className={cn("max-w-[78%] rounded-[16px] px-3.5 py-2", mine ? "rounded-br-[4px] bg-accent text-accent-ink" : "rounded-bl-[4px] bg-surface-2 text-fg")}>
+                <div className={cn("ds-bubble max-w-[78%] rounded-[16px] px-3.5 py-2", mine ? "rounded-br-[4px] bg-accent text-accent-ink" : "rounded-bl-[4px] bg-surface-2 text-fg")}>
                   {m.image && (
                     <a href={`/api/dm/image/${m.id}`} target="_blank" rel="noreferrer" className="-mx-1.5 -mt-0.5 mb-1 block">
                       {/* eslint-disable-next-line @next/next/no-img-element -- закрытая картинка с проверкой доступа, не через оптимизатор */}

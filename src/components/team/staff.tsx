@@ -41,7 +41,7 @@ export function CoachSlot({ coach, invited, isCaptain }: { coach: Who | null; in
     <div>
       <SubsectionTitle action={<span className="num text-meta text-fg-3">{coach ? 1 : 0}/1</span>}>{t("Тренер")}</SubsectionTitle>
       <RowList>
-        <div className="flex min-h-16 flex-wrap items-center gap-3 px-4 py-2.5">
+        <div className="ds-nocoach flex min-h-16 flex-wrap items-center gap-3 px-4 py-2.5">
           {coach ? (
             <>
               <div className="min-w-0 flex-1">

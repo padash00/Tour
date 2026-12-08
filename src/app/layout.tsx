@@ -36,6 +36,7 @@ import "./ui-new-draw.css";
 import "./ui-new-info.css";
 import "./ui-new-plays.css";
 import "./ui-new-set.css";
+import "./ui-new-team.css";
 
 // Inter Tight — чёткий гротеск с кириллицей: весь интерфейс
 const interTight = Inter_Tight({

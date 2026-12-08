@@ -7,7 +7,8 @@ import { getT } from "@/lib/i18n/server";
 import { mapLabel } from "@/lib/maps";
 import { getTwentyProfile, MAP_MIN, seasonMinMaps, type MixMatch, type TwentyRow } from "@/lib/twenty";
 import { playDayOf, type Versus } from "@/lib/twenty-core";
-import { RatingHistory } from "@/components/next/rating-chart";
+import { MixProfile } from "@/components/next/profile-mix";
+import { getMapImages } from "@/lib/settings";
 import { newUi } from "@/lib/ui-version-server";
 import { DayStreak, Radar, RoleChip, Streak, Trend, ratingTone } from "./bits";
 import { money } from "./money";
@@ -154,7 +155,6 @@ export async function PlayerTwenty({ steamId, empty = null, full = false, own = 
   });
   if (!profile) return empty;
   const t = await getT();
-  // в новой версии паутина стоит в верхней карточке профиля
   const isNew = await newUi();
   const { row, relations: rel, season, matches } = profile;
   const who = whoOf(profile.players);
@@ -222,6 +222,43 @@ export async function PlayerTwenty({ steamId, empty = null, full = false, own = 
       </Link>
     );
   };
+
+  if (isNew)
+    return (
+      <MixProfile
+        steamId={steamId}
+        row={row}
+        matches={matches}
+        place={profile.place}
+        total={profile.total}
+        wide={full}
+        images={await getMapImages()}
+        who={(id) => who(id)}
+        people={[
+          { label: t("Лучший напарник"), hint: t("С кем в одной команде выигрывает чаще всего"), v: rel.partner, lost: false },
+          { label: t("Неудобный соперник"), hint: t("Кому проигрывает чаще всего"), v: rel.nemesis, lost: true },
+          { label: t("Любимый соперник"), hint: t("Кого обыгрывает чаще всего"), v: rel.victim, lost: false },
+        ]}
+        analysis={(m) => {
+          const id = analysis.get(`${profile.mz[m.game_id]}:${m.idx}`);
+          return id ? `/analysis/${id}/player/${steamId}` : null;
+        }}
+        when={(iso) => `${fmtDate.format(new Date(iso))}, ${fmtTime.format(new Date(iso))}`}
+        totals={totals}
+        rates={{
+          head: [t("Всё время"), ...(seasonAdv ? [t("Сезон")] : [])],
+          rows: allAdv.map(([label, v], i) => [label, v, ...(seasonAdv ? [seasonAdv[i][1]] : [])]),
+          note: seasonAdv ? t("Сезон — {name}, карт: {n}.", { name: seasonLabel(season!.key, t), n: season!.maps }) : null,
+        }}
+        extra={
+          <>
+            <Activity matches={matches} t={t} />
+            <PlayerAchievements items={profile.achievements} t={t} />
+          </>
+        }
+        t={t}
+      />
+    );
 
   const historyBlock = (
         <div className="mt-8">
@@ -377,9 +414,9 @@ export async function PlayerTwenty({ steamId, empty = null, full = false, own = 
             )}
           </div>
           {/* на телефоне график не сжимается до нечитаемого — прокручивается вбок */}
-          <div className={isNew ? "mt-2" : "mt-2 overflow-x-auto"}>
-            <div className={isNew ? undefined : "min-w-[560px]"}>
-              {isNew ? <RatingHistory points={chart} /> : <MapsChart points={chart} t={t} />}
+          <div className="mt-2 overflow-x-auto">
+            <div className="min-w-[560px]">
+              <MapsChart points={chart} t={t} />
             </div>
           </div>
           <p className="mt-1 text-micro text-fg-3">{t("Линия — общий рейтинг после каждой карты, пунктир — средний игрок, 1.00. Точка — карта: зелёная — победа, красная — поражение.")}</p>
@@ -400,7 +437,7 @@ export async function PlayerTwenty({ steamId, empty = null, full = false, own = 
         {!full && historyBlock}
 
         {/* карты · стиль · свои и чужие */}
-        <div className={cn("mt-8 grid grid-cols-1 gap-8 border-t border-line-subtle pt-6 md:grid-cols-2", !isNew && "2xl:grid-cols-[minmax(0,1fr)_minmax(0,300px)_minmax(0,1fr)]")}>
+        <div className="mt-8 grid grid-cols-1 gap-8 border-t border-line-subtle pt-6 md:grid-cols-2 2xl:grid-cols-[minmax(0,1fr)_minmax(0,300px)_minmax(0,1fr)]">
           <div className="min-w-0">
             <h3 className={H3}>{t("По картам")}</h3>
             <div className="mt-3 divide-y divide-line-subtle">
@@ -423,7 +460,6 @@ export async function PlayerTwenty({ steamId, empty = null, full = false, own = 
             <p className="mt-2 text-micro text-fg-3">{t("Бледные строки — одна игра на карте.")}</p>
           </div>
 
-          {!isNew && (
           <div className="min-w-0">
             <h3 className={H3}>{t("Стиль игры")}</h3>
             {row.radar ? (
@@ -434,7 +470,6 @@ export async function PlayerTwenty({ steamId, empty = null, full = false, own = 
               <p className="mt-3 text-meta text-fg-3">{t("Роль и паутинка стиля появятся после трёх сыгранных карт.")}</p>
             )}
           </div>
-          )}
 
           <div className="min-w-0 space-y-5">
             {row.sides && (

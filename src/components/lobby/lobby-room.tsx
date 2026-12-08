@@ -27,7 +27,7 @@ import { playersNeeded, potBank } from "@/lib/lobby-settings";
 import { phaseOf, useLobbyView, type Run } from "./use-lobby-view";
 import { useT } from "@/lib/i18n/client";
 import { RoomBracket, RoomChampion } from "@/components/next/room-cup";
-import { RoomHead, RoomLane, RoomPool, RoomSeats, RoomTeams } from "@/components/next/room";
+import { RoomHead, RoomLane, RoomPool, RoomSeats, RoomTeams, FreeChoice, HostButton } from "@/components/next/room";
 import { POT_DISCLAIMER } from "./pot";
 import { useSetNavSection } from "@/components/shell/section";
 import { tr } from "@/lib/i18n/core";
@@ -228,7 +228,7 @@ export function LobbyRoom({
   const needPlayers = playersNeeded(s);
   const playersNow = s.pot || many ? members.filter((m) => m.slot !== "spec").length : team1.length + team2.length + lobby.bots.team1.length + lobby.bots.team2.length;
   const draft = lobby.draft;
-  const myTurnInDraft = !!draft && me?.id === draft.captains[draft.turn - 1];
+  const myTurnInDraft = !!draft && !!me && me.id === draft.captains[draft.turn - 1];
   const inviteUrl = origin && lobby.invite_token ? `${origin}/lobby/${lobby.code}?t=${lobby.invite_token}` : null;
   const headMap = game?.maps.find((m) => m.status !== "finished")?.map ?? game?.maps[0]?.map ?? s.maps[0] ?? "de_mirage";
   const phase = phaseOf(view);
@@ -351,6 +351,7 @@ export function LobbyRoom({
                 {Icon.gear("size-[18px]")} {t("Настройки")}
               </button>
             )}
+            {isHost && lobby.status !== "closed" && <HostButton ctx={ctx} />}
             {liveMap && game?.server_address && <CopyConnect address={game.server_address} size="md" />}
             {liveMap && game?.gotv_address && <CopyConnect address={game.gotv_address} size="md" label={t("Скопировать {label}", { label: "GOTV" })} />}
             {liveMap && me?.isAdmin && (
@@ -384,7 +385,7 @@ export function LobbyRoom({
             need={needPlayers}
             photo={view.mapImages[headMap] ?? null}
             score={head && game ? { a: head.a, b: head.b, team1: game.team1.name, team2: game.team2.name, note: head.won ? t("Победа {name}", { name: head.won }) : liveNote } : null}
-            action={phase === "waiting" || (many && lobby.status === "playing") ? actions : null}
+            action={phase === "waiting" || (phase === "draft" && draft?.free) || (many && lobby.status === "playing") ? actions : null}
           />
 
           <div className="nx-room-grid">
@@ -401,8 +402,10 @@ export function LobbyRoom({
               ) : (
                 many && (
                   <>
-                    {board && <RoomPool ctx={ctx} onJoin={() => clickEmpty("wait")} />}
-                    <RoomTeams ctx={ctx} />
+                    {board && !draft?.free && <RoomPool ctx={ctx} onJoin={() => clickEmpty("wait")} />}
+                    {draft?.free && <FreeChoice ctx={ctx} />}
+                    <RoomTeams ctx={ctx} onSeat={draft?.free && !lobby.ready_check_until && !(me && draft.captains.includes(me.id)) ? clickEmpty : null} />
+                    {board && draft?.free && <RoomPool ctx={ctx} onJoin={!me?.slot || me.slot === "wait" || draft.captains.includes(me.id) ? null : () => clickEmpty("wait")} />}
                   </>
                 )
               )}
@@ -423,6 +426,7 @@ export function LobbyRoom({
 
               {!many && !(liveTabs && matchTab === "stats") && (
                 <>
+                  {draft?.free && <FreeChoice ctx={ctx} />}
                   <div className="nx-sides">
                     <RoomLane ctx={ctx} index={0} onEmpty={() => clickEmpty("team1")} />
                     <RoomLane ctx={ctx} index={1} onEmpty={() => clickEmpty("team2")} />
@@ -443,7 +447,7 @@ export function LobbyRoom({
             </aside>
           </div>
         </div>
-        <Sheet open={settingsOpen && !advanced} onClose={() => setSettingsOpen(false)} title={t("Настройки")} width={460}>
+        <Sheet open={settingsOpen && !advanced} onClose={() => setSettingsOpen(false)} title={t("Настройки")} width={600} center>
           {settingsPanel}
         </Sheet>
         {dialogs}
@@ -588,6 +592,7 @@ export function LobbyRoom({
                 {view.cup && <CupBracket cup={view.cup} isHost={isHost} busy={busy} run={run} code={code} />}
                 {board ? (
                   <CupBoard
+                    onSeat={draft?.free && !lobby.ready_check_until && !(me && draft.captains.includes(me.id)) ? clickEmpty : null}
                     view={view}
                     isHost={isHost}
                     busy={busy}
@@ -699,7 +704,7 @@ export function LobbyRoom({
                 title={t("В ожидании")}
                 count={waiting.length}
                 right={
-                  draft ? (
+                  draft && !draft.free ? (
                     <span className="text-meta text-accent">
                       {t("выбирает {name}", { name: byId.get(draft.captains[draft.turn - 1])?.nickname ?? t("капитан") })}
                       {s.pick_seconds > 0 && (

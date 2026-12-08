@@ -1,3 +1,8 @@
+import { CupPosters } from "@/components/next/cup";
+import { ProfileRivals } from "@/components/next/profile-cup";
+import { TeamCrew, TeamCups, TeamTop } from "@/components/next/team";
+import { getMapImages } from "@/lib/settings";
+import { newUi } from "@/lib/ui-version-server";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
@@ -98,6 +103,74 @@ export default async function TeamPage(props: PageProps<"/teams/[tag]">) {
   const apply = `/teams/${encodeURIComponent(team.tag)}/apply`;
   const quiet = !recent.length && !visibleRegs.length && !awards.length && !h2h.length;
 
+  const ld = (
+    <JsonLd
+      data={{
+        "@type": "SportsTeam",
+        name: team.name,
+        alternateName: team.tag,
+        sport: "Counter-Strike 2",
+        url: absolute(`/teams/${encodeURIComponent(team.tag)}`),
+        ...(team.logo_url ? { logo: team.logo_url } : {}),
+        ...(team.description ? { description: team.description } : {}),
+        memberOf: ORGANIZER,
+        athlete: members.map((m) => ({ "@type": "Person", name: m.player.nickname, url: absolute(`/players/${m.player.steam_id}`) })),
+        ...(coach ? { coach: { "@type": "Person", name: coach.nickname } } : {}),
+      }}
+    />
+  );
+
+  if (await newUi()) {
+    const images = await getMapImages();
+    const elo = averageElo(mains);
+    return (
+      <Container className="space-y-6 pb-12 pt-6">
+        {ld}
+        <TeamTop
+          team={team}
+          facts={[
+            rank && <Link href="/ranking">{t("#{rank} в рейтинге F16", { rank: rank.rank })}</Link>,
+            team.region,
+            t("С {date}", { date: formatDate(team.created_at, t.lang) }),
+            canApply && recruiting && [t("Ищет игроков"), ...recruiting.roles.map((r) => t(roleLabel(r)))].join(", "),
+          ]}
+          nums={[
+            ...(teamRating ? [{ value: teamRating.toFixed(2), label: "F16 Rating" }] : []),
+            ...(elo ? [{ value: elo, label: t("Средний ELO") }] : []),
+            ...(finished.length ? [{ value: `${wins}–${losses}`, label: t("Победы – поражения") }] : []),
+          ]}
+          form={form}
+          actions={
+            canApply && (
+              <Button href={apply} size="lg" icon={<UserPlus />}>
+                {t("Подать заявку в команду")}
+              </Button>
+            )
+          }
+        >
+          <TeamCrew t={t} members={members} coach={coach} max={team.is_solo ? 1 : MAX_MAIN} rating={(p) => board.find((b) => b.steam_id === p.steam_id)?.rating} join={canApply ? { href: apply, label: t("Занять место") } : null} />
+        </TeamTop>
+        {recent.length > 0 && (
+          <section>
+            <div className="nx-part nx-over-title">
+              <h2>{t("Последние матчи")}</h2>
+            </div>
+            <CupPosters t={t} matches={recent} images={images} stage={(m) => recent.find((x) => x.id === m.id)!.tournament.name} />
+          </section>
+        )}
+        {/* соперник с одной встречей уже виден на афише матча */}
+        <ProfileRivals t={t} items={h2h.filter((h) => h.matches > 1)} title={t("Частые соперники")} />
+        {visibleRegs.length > 0 && (
+          <TeamCups
+            t={t}
+            awards={awards}
+            cups={visibleRegs.map((r) => ({ id: r.tournament.id, slug: r.tournament.slug, name: r.tournament.name, note: t((r.status === "approved" ? tournamentStatus[r.tournament.status] : registrationStatus[r.status]).label) }))}
+          />
+        )}
+      </Container>
+    );
+  }
+
   /** Карточка игрока состава: аватар, ник, роль и цифры */
   const playerCard = (m: (typeof members)[number], badge?: string) => {
     const r = ratingByPlayer.get(m.player.id);
@@ -154,20 +227,7 @@ export default async function TeamPage(props: PageProps<"/teams/[tag]">) {
 
   return (
     <Container className="pb-16 pt-8 sm:pt-10">
-      <JsonLd
-        data={{
-          "@type": "SportsTeam",
-          name: team.name,
-          alternateName: team.tag,
-          sport: "Counter-Strike 2",
-          url: absolute(`/teams/${encodeURIComponent(team.tag)}`),
-          ...(team.logo_url ? { logo: team.logo_url } : {}),
-          ...(team.description ? { description: team.description } : {}),
-          memberOf: ORGANIZER,
-          athlete: members.map((m) => ({ "@type": "Person", name: m.player.nickname, url: absolute(`/players/${m.player.steam_id}`) })),
-          ...(coach ? { coach: { "@type": "Person", name: coach.nickname } } : {}),
-        }}
-      />
+      {ld}
       <Link href="/teams" className="inline-flex min-h-11 items-center gap-2 text-meta text-fg-3 hover:text-fg">
         <ArrowLeft className="size-4" /> {t("Команды")}
       </Link>

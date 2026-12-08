@@ -1,3 +1,8 @@
+import { CupPosters } from "@/components/next/cup";
+import { PageHead } from "@/components/next/page-head";
+import { NoTeam, TeamCrew, TeamCups } from "@/components/next/team";
+import { getMapImages } from "@/lib/settings";
+import { newUi } from "@/lib/ui-version-server";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, Gamepad2, Inbox, Lock, Search, ShieldPlus, Trophy, Users } from "lucide-react";
@@ -50,9 +55,22 @@ export default async function MyTeamPage(props: PageProps<"/team">) {
   const player = await requirePlayer("/team");
   const sp = await props.searchParams;
   const membership = await getActiveMembership(player.id);
+  const isNew = await newUi();
+  const images = isNew ? await getMapImages() : {};
 
   if (!membership) {
     const [applications, invites, coached] = await Promise.all([getPlayerApplications(player.id), getPlayerInvites(player.id), getCoachedTeams(player.id)]);
+    if (isNew)
+      return (
+        <Container className="space-y-6 pb-12 pt-6">
+          <PageHead title={t("У вас пока нет команды")} map="de_anubis" />
+          <MyInvites items={invites} inTeam={false} />
+          <NoTeam t={t} images={images} main={MAX_MAIN} subs={MAX_SUBS} />
+          <CoachedTeams teams={coached} />
+          {applications.length > 0 && <MyApplications items={applications} />}
+          <HelpHint topics={["create-team", "join-team"]} />
+        </Container>
+      );
     return (
       <Container width="read" className="pt-12 sm:pt-16">
         <PageTitle>{t("У вас пока нет команды")}</PageTitle>
@@ -180,6 +198,18 @@ export default async function MyTeamPage(props: PageProps<"/team">) {
             action: <Button href="/tournaments" variant="secondary" size="sm">{t("Все турниры")}</Button>,
           };
 
+  /** Матчи: в новой версии афишами, в прежней строками */
+  const matchList = (list: typeof matches, meta: (m: (typeof matches)[number]) => string) =>
+    isNew ? (
+      <CupPosters t={t} matches={list} images={images} stage={(m) => list.find((x) => x.id === m.id)!.tournament.name} />
+    ) : (
+      <RowList>
+        {list.map((m) => (
+          <MatchListRow key={m.id} m={m} highlight={team.id} meta={meta(m)} />
+        ))}
+      </RowList>
+    );
+
   return (
     <>
       <LiveRefresh watch="matches" intervalMs={5000} />
@@ -249,53 +279,60 @@ export default async function MyTeamPage(props: PageProps<"/team">) {
                 </CriticalSurface>
               )}
 
-              <FeatureSurface>
-                <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,360px)] lg:items-center">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <Eyebrow>{t("Состав")}</Eyebrow>
-                      <Status info={ready ? { label: t("Основа собрана"), tone: "ok" } : { label: t("Нужно ещё {n}", { n: MAX_MAIN - mains }), tone: "warn" }} size="sm" />
+              {isNew ? (
+                <section className="nx-part nx-squadtop">
+                  <div className="nx-squadstep">
+                    <div>
+                      <h2>{step.title}</h2>
+                      <p>{step.text}</p>
                     </div>
-                    <RosterStrip members={members} coach={coach} maxMain={MAX_MAIN} maxSubs={MAX_SUBS} className="mt-4" />
-                    <dl className="mt-6 grid grid-cols-3 gap-4 border-t border-line-subtle pt-4 text-meta">
-                      <div className="min-w-0">
-                        <dt className="text-fg-3">{t("Капитан")}</dt>
-                        <dd className="mt-0.5 truncate font-medium text-fg">{captain?.player.nickname ?? "—"}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-fg-3">{t("Средний ELO")}</dt>
-                        <dd className="num mt-0.5 font-medium text-fg">{averageElo(members.filter((m) => m.role !== "substitute")) ?? "—"}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-fg-3">{t("Создана")}</dt>
-                        <dd className="mt-0.5 font-medium text-fg">{formatDate(team.created_at, t.lang)}</dd>
-                      </div>
-                    </dl>
+                    {step.action && <div>{step.action}</div>}
                   </div>
-                  <div className="rounded-surface border border-line bg-surface-4 p-4 sm:p-5">
-                    <Eyebrow tone="accent">{t("Следующий шаг")}</Eyebrow>
-                    <div className="mt-2 text-title text-fg">{step.title}</div>
-                    <p className="mt-1 text-[14px] leading-relaxed text-fg-2">{step.text}</p>
-                    {step.action && <div className="mt-4 flex flex-wrap gap-2">{step.action}</div>}
+                  <TeamCrew t={t} members={members} coach={coach} max={MAX_MAIN} join={isCaptain && !locked ? { href: "/team?tab=roster", label: t("Позвать игрока") } : null} />
+                </section>
+              ) : (
+                <FeatureSurface>
+                  <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,360px)] lg:items-center">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <Eyebrow>{t("Состав")}</Eyebrow>
+                        <Status info={ready ? { label: t("Основа собрана"), tone: "ok" } : { label: t("Нужно ещё {n}", { n: MAX_MAIN - mains }), tone: "warn" }} size="sm" />
+                      </div>
+                      <RosterStrip members={members} coach={coach} maxMain={MAX_MAIN} maxSubs={MAX_SUBS} className="mt-4" />
+                      <dl className="mt-6 grid grid-cols-3 gap-4 border-t border-line-subtle pt-4 text-meta">
+                        <div className="min-w-0">
+                          <dt className="text-fg-3">{t("Капитан")}</dt>
+                          <dd className="mt-0.5 truncate font-medium text-fg">{captain?.player.nickname ?? "—"}</dd>
+                        </div>
+                        <div>
+                          <dt className="text-fg-3">{t("Средний ELO")}</dt>
+                          <dd className="num mt-0.5 font-medium text-fg">{averageElo(members.filter((m) => m.role !== "substitute")) ?? "—"}</dd>
+                        </div>
+                        <div>
+                          <dt className="text-fg-3">{t("Создана")}</dt>
+                          <dd className="mt-0.5 font-medium text-fg">{formatDate(team.created_at, t.lang)}</dd>
+                        </div>
+                      </dl>
+                    </div>
+                    <div className="rounded-surface border border-line bg-surface-4 p-4 sm:p-5">
+                      <Eyebrow tone="accent">{t("Следующий шаг")}</Eyebrow>
+                      <div className="mt-2 text-title text-fg">{step.title}</div>
+                      <p className="mt-1 text-[14px] leading-relaxed text-fg-2">{step.text}</p>
+                      {step.action && <div className="mt-4 flex flex-wrap gap-2">{step.action}</div>}
+                    </div>
                   </div>
-                </div>
-              </FeatureSurface>
+                </FeatureSurface>
+              )}
 
               {next && (
                 <Section title={t("Ближайший матч")}>
-                  <RowList>
-                    <MatchListRow m={next} highlight={team.id} meta={`${next.tournament.name} · BO${next.best_of}${next.scheduled_at ? ` · ${formatDateTime(next.scheduled_at, t.lang)}` : ""}`} />
-                  </RowList>
+                  {matchList([next], () => `${next.tournament.name} · BO${next.best_of}${next.scheduled_at ? ` · ${formatDateTime(next.scheduled_at, t.lang)}` : ""}`)}
                 </Section>
               )}
 
               <Section title={t("Последние результаты")} action={played.length > 3 ? <Link href="/team?tab=matches" className="text-meta font-medium text-accent hover:text-accent-strong">{t("Все матчи →")}</Link> : undefined}>
                 {played.length ? (
-                  <RowList>
-                    {played.slice(0, 3).map((m) => (
-                      <MatchListRow key={m.id} m={m} highlight={team.id} meta={m.tournament.name} />
-                    ))}
-                  </RowList>
+                  matchList(played.slice(0, 3), (m) => m.tournament.name)
                 ) : (
                   <EmptyState
                     compact
@@ -369,11 +406,7 @@ export default async function MyTeamPage(props: PageProps<"/team">) {
             <Stack>
               <Section title={t("Текущие и ближайшие")}>
                 {active.length ? (
-                  <RowList>
-                    {active.map((m) => (
-                      <MatchListRow key={m.id} m={m} highlight={team.id} meta={`${m.tournament.name} · BO${m.best_of}`} />
-                    ))}
-                  </RowList>
+                  matchList(active, (m) => `${m.tournament.name} · BO${m.best_of}`)
                 ) : (
                   <EmptyState
                     compact
@@ -386,11 +419,7 @@ export default async function MyTeamPage(props: PageProps<"/team">) {
               </Section>
               <Section title={t("Сыгранные")}>
                 {played.length ? (
-                  <RowList>
-                    {played.map((m) => (
-                      <MatchListRow key={m.id} m={m} highlight={team.id} meta={m.tournament.name} />
-                    ))}
-                  </RowList>
+                  matchList(played, (m) => m.tournament.name)
                 ) : (
                   <EmptyState compact icon={<Gamepad2 />} title={t("Сыгранных матчей пока нет")} text={t("История появится после первого турнира.")} />
                 )}
@@ -400,7 +429,19 @@ export default async function MyTeamPage(props: PageProps<"/team">) {
 
           {tab === "tournaments" && (
             <Section title={t("Турниры")} action={<Link href="/tournaments" className="text-meta font-medium text-accent hover:text-accent-strong">{t("Все турниры →")}</Link>}>
-              {regs.length ? (
+              {regs.length && isNew ? (
+                <TeamCups
+                  t={t}
+                  awards={[]}
+                  cups={regs.map((r) => ({
+                    id: r.tournament.id,
+                    slug: r.tournament.slug,
+                    name: r.tournament.name,
+                    note: [t(registrationStatus[r.status].label), r.checked_in_at && t("Check-in пройден"), t("Старт {date}", { date: formatDateTime(r.tournament.starts_at, t.lang) })].filter(Boolean).join(" · "),
+                    warn: r.status === "rejected" && r.note ? t("Причина: {note}", { note: r.note }) : null,
+                  }))}
+                />
+              ) : regs.length ? (
                 <RowList>
                   {regs.map((r) => (
                     <div key={r.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">

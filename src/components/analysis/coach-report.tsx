@@ -419,7 +419,7 @@ function RoundsList({ list, me, analysisId }: { list: RoundStory[]; me: string; 
           const bad = r.tags.filter((x) => BAD_TAGS.includes(x));
           const good = r.tags.filter((x) => !BAD_TAGS.includes(x));
           return (
-            <div key={r.n} className={`rounded-xl border bg-ink/[0.04] ${bad.length ? "border-danger/35" : "border-line-subtle"}`}>
+            <div key={r.n} className={`ds-coach-round rounded-xl border bg-ink/[0.04] ${bad.length ? "border-danger/35" : "border-line-subtle"}`}>
               <button type="button" onClick={() => setOpen(open === r.n ? null : r.n)} className="flex w-full flex-wrap items-center gap-2 px-3 py-2.5 text-left">
                 <span className="text-[15px] font-black">Раунд {r.n}</span>
                 <span className="rounded px-1.5 py-0.5 text-[12px] font-bold" style={{ background: SIDE_COLOR[r.side], color: "#0b0d09" }}>{r.side === "T" ? "атака" : "защита"}</span>
@@ -553,7 +553,7 @@ function StatCard({ m }: { m: Metric }) {
   const good = gap(m) >= 0;
   const top = Math.max(me, pro, 0.0001);
   return (
-    <div className="rounded-surface border border-line-subtle bg-bg/60 p-3">
+    <div className="ds-coach-stat rounded-surface border border-line-subtle bg-bg/60 p-3">
       <div className="text-[12.5px] text-fg-2">{m.label}</div>
       <div className="mt-1 flex items-baseline gap-2">
         <span className={`num text-[24px] font-black ${good ? "text-ok" : "text-danger"}`}>{me}{m.unit ?? ""}</span>
@@ -571,7 +571,7 @@ function StatCard({ m }: { m: Metric }) {
 function Insight({ m, good }: { m: Metric; good: boolean }) {
   const [me, pro] = m.pair as [number, number];
   return (
-    <li className={`rounded-surface border bg-bg/60 px-3.5 py-3 ${good ? "border-ok/30" : "border-danger/35"}`}>
+    <li className={`ds-coach-tip rounded-surface border bg-bg/60 px-3.5 py-3 ${good ? "border-ok/30" : "border-danger/35"}`}>
       <div className="flex flex-wrap items-baseline gap-x-2">
         <span className="text-[15px] font-bold text-fg">{m.label}</span>
         <span className={`num text-[15px] font-black ${good ? "text-ok" : "text-danger"}`}>{me}{m.unit ?? ""}</span>
@@ -631,7 +631,7 @@ function FindingBlock({ f, data, open, setOpen }: { f: Finding; data: Report; op
           const x = momentText(f, m);
           const on = open === key;
           return (
-            <div key={key} className={`rounded-xl border bg-bg/60 ${on ? "border-accent" : TONE[x.tone]}`}>
+            <div key={key} className={`ds-coach-moment rounded-xl border bg-bg/60 ${on ? "border-accent" : TONE[x.tone]}`}>
               <button type="button" onClick={() => setOpen(on ? null : key)} className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 text-left">
                 <span className="text-[12.5px] font-bold text-fg-3">{x.head}</span>
                 {m.side && <span className="rounded px-1.5 text-[11.5px] font-black text-[#0b0d09]" style={{ background: SIDE_COLOR[m.side] }}>{m.side}</span>}
@@ -685,8 +685,8 @@ export function CoachReport({ analysisId, steamid, nick }: { analysisId: string;
   const go = (k: TabKey, tp?: string) => { setTab(k); if (tp) setTopic(tp); setOpen(null); };
 
   return (
-    <div className="space-y-5">
-      <div className="ds-card rounded-feature border border-line-subtle bg-surface p-4 text-fg sm:p-6">
+    <div className="ds-coach space-y-5">
+      <div className="ds-card ds-coach-head rounded-feature border border-line-subtle bg-surface p-4 text-fg sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
             <div className="text-[13px] font-bold uppercase tracking-wide text-accent">Разбор игры · сравнение с про</div>
@@ -695,7 +695,7 @@ export function CoachReport({ analysisId, steamid, nick }: { analysisId: string;
               {data.map.replace(/^de_/, "")} · {s.rounds} раундов{nick && nick !== data.player.name ? ` · в игре ${data.player.name}` : ""}
             </div>
           </div>
-          <div className="rounded-surface border border-accent/40 bg-accent/[0.08] px-4 py-2.5 text-right">
+          <div className="ds-coach-level rounded-surface border border-accent/40 bg-accent/[0.08] px-4 py-2.5 text-right">
             <div className="num text-[26px] font-black leading-none text-accent">{level}<span className="text-[16px] text-fg-3"> / {metrics.length}</span></div>
             <div className="mt-1 text-[12px] text-fg-2">показателей на уровне топов</div>
           </div>
@@ -714,9 +714,9 @@ export function CoachReport({ analysisId, steamid, nick }: { analysisId: string;
         </div>
       </div>
 
-      <div className="sticky top-[var(--header-h,64px)] z-10 -mx-1 flex gap-1.5 overflow-x-auto rounded-surface border border-line-subtle bg-surface/95 p-1.5 backdrop-blur">
+      <div className="ds-coach-tabs sticky top-[var(--header-h,64px)] z-10 -mx-1 flex gap-1.5 overflow-x-auto rounded-surface border border-line-subtle bg-surface/95 p-1.5 backdrop-blur">
         {tabs.map((x) => (
-          <button key={x.key} type="button" onClick={() => go(x.key)} className={`flex shrink-0 items-center gap-2 rounded-control px-3.5 py-2 text-[14px] font-bold transition-colors ${tab === x.key ? "bg-accent text-accent-ink" : "text-fg-2 hover:bg-ink/[0.07] hover:text-fg"}`}>
+          <button key={x.key} type="button" aria-pressed={tab === x.key} onClick={() => go(x.key)} className={`flex shrink-0 items-center gap-2 rounded-control px-3.5 py-2 text-[14px] font-bold transition-colors ${tab === x.key ? "bg-accent text-accent-ink" : "text-fg-2 hover:bg-ink/[0.07] hover:text-fg"}`}>
             {x.label}
             {x.n != null && x.n > 0 && <span className={`num rounded-full px-1.5 text-[12px] ${tab === x.key ? "bg-black/20" : "bg-ink/[0.1] text-fg-2"}`}>{x.n}</span>}
           </button>
@@ -751,9 +751,9 @@ export function CoachReport({ analysisId, steamid, nick }: { analysisId: string;
 
       {tab === "mistakes" && (
         <>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="ds-coach-topics flex flex-wrap gap-1.5">
             {mistakes.map((f) => (
-              <button key={f.topic} type="button" onClick={() => { setTopic(f.topic); setOpen(null); }} className={`rounded-full border px-3 py-1.5 text-[13.5px] font-semibold ${shownTopic?.topic === f.topic ? "border-accent bg-accent/[0.12] text-accent" : "border-line bg-surface text-fg-2 hover:text-fg"}`}>
+              <button key={f.topic} type="button" aria-pressed={shownTopic?.topic === f.topic} onClick={() => { setTopic(f.topic); setOpen(null); }} className={`rounded-full border px-3 py-1.5 text-[13.5px] font-semibold ${shownTopic?.topic === f.topic ? "border-accent bg-accent/[0.12] text-accent" : "border-line bg-surface text-fg-2 hover:text-fg"}`}>
                 {SHORT[f.topic] ?? f.title}{bad(f) > 0 ? ` · ${bad(f)}` : ""}
               </button>
             ))}

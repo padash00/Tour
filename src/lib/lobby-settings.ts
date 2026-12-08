@@ -13,6 +13,8 @@ export type LobbySettings = {
   team_size: number; // игроков в команде (1–5), по умолчанию — как в режиме
   network: "lan" | "internet";
   player_pick: "free" | "captains";
+  /** игра на банк и несколько команд, капитаны назначены: draft — они разбирают игроков по очереди, free — игроки сами заходят к своему капитану */
+  captain_mode: "draft" | "free";
   /** сколько секунд у капитана на выбор игрока; 0 — без ограничения (авто-выбора нет) */
   pick_seconds: PickSeconds;
   /** сколько секунд у капитана на бан или пик карты; 0 — без ограничения (авто-выбора нет) */
@@ -94,6 +96,7 @@ export const DEFAULT_SETTINGS: LobbySettings = {
   team_size: 5,
   network: "lan",
   player_pick: "free",
+  captain_mode: "draft",
   pick_seconds: 60,
   veto_seconds: 60,
   start: "host",
@@ -201,6 +204,7 @@ export function normalizeSettings(input: unknown, base: LobbySettings = DEFAULT_
     team_size: num(s.team_size, LIMITS.team_size, MODES[mode].size),
     network: pick(s.network, ["lan", "internet"] as const, d.network),
     player_pick: pick(s.player_pick, ["free", "captains"] as const, d.player_pick),
+    captain_mode: pick(s.captain_mode, ["draft", "free"] as const, d.captain_mode),
     pick_seconds: pick(s.pick_seconds === undefined ? undefined : Number(s.pick_seconds), PICK_SECONDS, d.pick_seconds),
     veto_seconds: pick(s.veto_seconds === undefined ? undefined : Number(s.veto_seconds), PICK_SECONDS, d.veto_seconds),
     start: pick(s.start, ["host", "all_ready"] as const, d.start),

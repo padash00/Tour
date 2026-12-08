@@ -71,6 +71,7 @@ check([0, 1, 2, 3, 4, 5, 6, 7].map(snakeTurn).join("") === "12211221", "змей
 check(normalizeTiers(["B", "S", "x", "B"]).join("") === "SB" && normalizeTiers([]).length === 5 && normalizeTiers("S").length === 5, "список тиров: только известные, по порядку; пустой — все");
 const PID = "01a99432-d7ed-47aa-a3b9-155c4774711f";
 const potS = normalizeSettings({ pot: true, pot_fee: 5000, pot_tiers: ["S"], mode: "2v2", team_size: 2, network: "lan", player_pick: "free", allow_join_team: true, pot_paid: ["x", PID], pot_elo: { [PID]: 3100.4, bad: 5 } });
+check(potS.captain_mode === "draft" && normalizeSettings({ pot: true, captain_mode: "free" }).captain_mode === "free" && normalizeSettings({ players: 20, captain_mode: "x" as never }).captain_mode === "draft", "Как собрать команды: по умолчанию пик капитанов, свободный выбор сохраняется");
 check(potS.mode === "5v5" && potS.team_size === 5 && potS.network === "internet" && potS.player_pick === "captains" && !potS.allow_join_team, "«Десятка»: всегда 5×5, интернет, выбор капитанами");
 check(potBank(potS) === 50000 && potS.pot_paid.length === 1 && Object.keys(potS.pot_elo).length === 1 && potS.pot_elo[PID] === 3100, "«Десятка»: банк 50 000, отметки и ELO — только по id игроков");
 const plain = normalizeSettings({ pot: false, pot_paid: [PID], pot_fee: 100 });

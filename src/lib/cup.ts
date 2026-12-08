@@ -19,7 +19,7 @@ export function cupStartProblem(lobby: Lobby, members: { slot: string }[]): stri
   const teams = cupTeams(lobby.settings.players);
   if (!teams) return "Это лобби на две команды";
   if (lobby.status !== "waiting") return "Матчи уже идут";
-  if (lobby.draft) return "Сначала закончите выбор игроков";
+  if (lobby.draft && !lobby.draft.free) return "Сначала закончите выбор игроков";
   const short = teamSlots(teams).filter((slot) => members.filter((m) => m.slot === slot).length !== lobby.settings.team_size);
   if (short.length) return `Не все команды собраны: полных ${teams - short.length} из ${teams}`;
   return null;
@@ -66,7 +66,7 @@ export async function startCup(lobby: Lobby): Promise<string | null> {
   // защита от двойного старта
   const { data } = await db()
     .from("lobbies")
-    .update({ status: "playing", bracket: cup as unknown as Json, ready_check_until: null, current_game_id: null, updated_at: new Date().toISOString() })
+    .update({ status: "playing", bracket: cup as unknown as Json, draft: null, ready_check_until: null, current_game_id: null, updated_at: new Date().toISOString() })
     .eq("id", lobby.id)
     .eq("status", "waiting")
     .select("id");

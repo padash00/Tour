@@ -27,10 +27,6 @@ const START = [
   { value: "host" as const, label: tr("Начинает хост") },
   { value: "all_ready" as const, label: tr("Когда все готовы") },
 ];
-const PICK = [
-  { value: "free" as const, label: tr("Без пика игроков") },
-  { value: "captains" as const, label: tr("Пик капитанов") },
-];
 const NETWORK = [
   { value: "lan" as const, label: tr("LAN (в клубе)") },
   { value: "internet" as const, label: tr("Интернет") },
@@ -125,12 +121,34 @@ function PotSettings({ s, ro, patch }: { s: LobbySettings; ro: boolean; patch: P
 }
 
 /** Короткая панель настроек справа (как в лобби CyberShoke) */
+/** Как собрать команды. В обычном лобби свободно — значит без капитанов; в игре на банк и на несколько команд капитаны есть всегда, а игроки сами заходят к своему */
+function TeamPick({ s, ro, patch }: { s: LobbySettings; ro: boolean; patch: Patch }) {
+  const t = useT();
+  const led = s.pot || cupTeams(s.players) > 0;
+  const free = led ? s.captain_mode === "free" : s.player_pick === "free";
+  const hint = !free ? t("Капитаны по очереди выбирают игроков") : led ? t("Капитанов назначает хост, игроки сами заходят к своему") : t("Каждый сам занимает место в команде");
+  return (
+    <Row icon={Icon.users()} label={t("Как собрать команды")} hint={hint}>
+      <Choice
+        value={free ? "free" : "captains"}
+        disabled={ro}
+        onChange={(v) => patch(led ? { captain_mode: v === "free" ? "free" : "draft" } : { player_pick: v })}
+        options={[
+          { value: "captains" as const, label: tr("Пик капитанов") },
+          { value: "free" as const, label: tr("Свободный выбор") },
+        ]}
+      />
+    </Row>
+  );
+}
+
 export function QuickSettings({ s, editable, patch, maps, images, onAdvanced }: { s: LobbySettings; editable: boolean; patch: Patch; maps: MapOption[]; images: Record<string, string>; onAdvanced: () => void }) {
   const t = useT();
   const ro = !editable;
   const pool = useMemo(() => [...new Set([...maps.map((m) => m.id), ...s.maps])], [maps, s.maps]);
   return (
     <div className="space-y-1.5">
+      <TeamPick s={s} ro={ro} patch={patch} />
       <Row icon={Icon.layers()} label="Best of">
         <Segments value={s.best_of} disabled={ro || (s.players > 0 && s.cup_format === "round")} onChange={(v) => patch({ best_of: v })} options={[1, 3, 5].map((n) => ({ value: n as 1 | 3 | 5, label: n }))} />
       </Row>
@@ -161,7 +179,7 @@ export function QuickSettings({ s, editable, patch, maps, images, onAdvanced }: 
       {s.pot && <PotSettings s={s} ro={ro} patch={patch} />}
       {s.pot ? (
         <div className="rounded-[10px] bg-ink/[0.03] px-4 py-3 text-meta leading-relaxed text-fg-3">
-          {t("«Десятка»: 5×5 через интернет, игроков выбирают капитаны, без ботов — эти правила не меняются. Карты, раунды и паузы настраиваются как в обычном лобби.")}
+          {t("«Десятка»: 5×5 через интернет, с капитанами, без ботов — эти правила не меняются. Карты, раунды и паузы настраиваются как в обычном лобби.")}
         </div>
       ) : (
         <>
@@ -214,7 +232,6 @@ export function AdvancedSettings({
   // правила, которые организатор поменять не может (см. enforcePot): показываем их выключенными с пояснением
   const cup = cupTeams(s.players) > 0;
   const fixed = cup || s.pot;
-  const fixedHint = cup ? t("В игре на несколько команд задано правилами — поменять нельзя") : t("В «Десятке» задано правилами — поменять нельзя");
   const problem = mapsProblem(s, t);
   return (
     <Sheet
@@ -253,10 +270,8 @@ export function AdvancedSettings({
           <Row icon={Icon.signal()} label={t("Сеть")} hint={s.network === "lan" ? t("Игрокам выдаётся адрес сервера в клубе") : t("Внешний адрес — для игроков из дома")}>
             <Choice value={s.network} disabled={ro || s.pot} onChange={(v) => patch({ network: v })} options={NETWORK} />
           </Row>
-          <Row icon={Icon.users()} label={t("Выбор игроков")} badge={<NewBadge />} hint={fixed ? fixedHint : undefined}>
-            <Choice value={s.player_pick} disabled={ro || fixed} onChange={(v) => patch({ player_pick: v })} options={PICK} />
-          </Row>
-          {s.player_pick === "captains" && (
+          <TeamPick s={s} ro={ro} patch={patch} />
+          {s.player_pick === "captains" && !(fixed && s.captain_mode === "free") && (
             <Row icon={Icon.clock()} label={t("Время на выбор игрока")} hint={s.pick_seconds ? t("Не успел — игрока выберет сайт случайно") : t("Капитан думает сколько нужно, авто-выбора нет")}>
               <Segments
                 value={s.pick_seconds}

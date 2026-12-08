@@ -45,7 +45,7 @@ export function Roster({ members, isCaptain, locked, maxMain, maxSubs }: { membe
   const canManage = isCaptain && !locked;
 
   const row = (m: RosterMember) => (
-    <div key={m.id} className="flex min-h-16 items-center gap-3 px-4 py-2.5">
+    <div key={m.id} className="ds-mate flex min-h-16 items-center gap-3 px-4 py-2.5">
       <div className="min-w-0 flex-1">
         <PlayerIdentity
           name={m.player.nickname}

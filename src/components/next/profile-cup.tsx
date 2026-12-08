@@ -17,29 +17,39 @@ const Photo = ({ src }: { src: string | null | undefined }) =>
 
 // ───────────────────────── игра карточкой
 
-export type GameCardData = { key: string; href: string; photo: string | null; /** null — ничья, undefined — исход не показываем */ won: boolean | null | undefined; score: string; title: string; sub: string; stats: [value: string, label: string][] };
+export type GameCardData = { key: string; href: string; photo: string | null; /** null — ничья, undefined — исход не показываем */ won: boolean | null | undefined; score: string; title: string; sub: string; stats: [value: string, label: string][]; /** вторая ссылка под карточкой */ more?: { href: string; label: string } };
 
 export function GameCards({ games, t }: { games: GameCardData[]; t: T }) {
   return (
     <div className="nx-part nx-plays">
-      {games.map((g) => (
-        <Link key={g.key} href={g.href} className={cn(g.won && "nx-play-won", g.won === undefined && "nx-play-plain")}>
-          <span className="nx-play-top">
-            <Photo src={g.photo} />
-            <b>{g.score}</b>
-            {g.won !== undefined && <em>{g.won === null ? t("Ничья") : g.won ? t("Победа") : t("Поражение")}</em>}
-          </span>
-          <strong>{g.title}</strong>
-          <small>{g.sub}</small>
-          <span className="nx-play-stats">
-            {g.stats.map(([v, l]) => (
-              <span key={l}>
-                <b>{v}</b> {l}
-              </span>
-            ))}
-          </span>
-        </Link>
-      ))}
+      {games.map((g) => {
+        const card = (
+          <Link key={g.key} href={g.href} className={cn(g.won && "nx-play-won", g.won === undefined && "nx-play-plain")}>
+            <span className="nx-play-top">
+              <Photo src={g.photo} />
+              <b>{g.score}</b>
+              {g.won !== undefined && <em>{g.won === null ? t("Ничья") : g.won ? t("Победа") : t("Поражение")}</em>}
+            </span>
+            <strong>{g.title}</strong>
+            <small>{g.sub}</small>
+            <span className="nx-play-stats">
+              {g.stats.map(([v, l]) => (
+                <span key={l}>
+                  <b>{v}</b> {l}
+                </span>
+              ))}
+            </span>
+          </Link>
+        );
+        return g.more ? (
+          <div key={g.key}>
+            {card}
+            <Link href={g.more.href}>{g.more.label}</Link>
+          </div>
+        ) : (
+          card
+        );
+      })}
     </div>
   );
 }
@@ -107,12 +117,12 @@ export function ProfileCups({ agg, progress, awards, t }: { agg: PlayerAgg; prog
 
 // ───────────────────────── карты
 
-export function ProfileMaps({ maps, images, t }: { maps: { map: string; played: number; wins: number; rating: number }[]; images: Record<string, string>; t: T }) {
+export function ProfileMaps({ maps, images, title, t }: { title?: string; maps: { map: string; played: number; wins: number; rating: number }[]; images: Record<string, string>; t: T }) {
   if (!maps.length) return null;
   return (
     <section className="nx-part">
       <div className="nx-over-title">
-        <h2>{t("Карты на турнирах")}</h2>
+        <h2>{title ?? t("Карты на турнирах")}</h2>
       </div>
       <ul className="nx-pmaps">
         {maps.map((m) => (
@@ -175,12 +185,12 @@ export function ProfileGuns({ weapons, t }: { weapons: WeaponStat[]; t: T }) {
 
 // ───────────────────────── соперники
 
-export function ProfileRivals({ items, t }: { items: HeadToHead[]; t: T }) {
+export function ProfileRivals({ items, title, t }: { title?: string; items: HeadToHead[]; t: T }) {
   if (!items.length) return null;
   return (
     <section className="nx-part">
       <div className="nx-over-title">
-        <h2>{t("Против кого играл на турнирах")}</h2>
+        <h2>{title ?? t("Против кого играл на турнирах")}</h2>
       </div>
       <div className="nx-others">
         {items.map((h) => (

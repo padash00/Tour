@@ -1,3 +1,6 @@
+import { Faq, Guide } from "@/components/next/guide";
+import { PageHead } from "@/components/next/page-head";
+import { newUi } from "@/lib/ui-version-server";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getT } from "@/lib/i18n/server";
@@ -95,6 +98,19 @@ const FAQ = [
 
 export default async function RulesPage() {
   const t = await getT();
+  if (await newUi())
+    return (
+      <Container className="space-y-5 pb-12 pt-6">
+        <PageHead title={t("Правила")} map="de_nuke">
+          <Link href="/help" className="nx-headlink">
+            {t("Как это работает")}
+          </Link>
+        </PageHead>
+        <Guide t={t} label={t("Разделы правил")} groups={[{ chapters: RULES.map((r, i) => ({ id: `r${i + 1}`, title: t(r.title), rules: r.items.map((x) => t(x)) })) }]}>
+          <Faq t={t} items={FAQ.map((x) => ({ q: t(x.q), a: t(x.a) }))} foot={t("У турнира могут быть свои условия — они на странице турнира, там же контакты организатора.")} />
+        </Guide>
+      </Container>
+    );
   return (
     <>
       <Container width="wide" className="pb-8 pt-8 sm:pt-10">

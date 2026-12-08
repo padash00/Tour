@@ -1,3 +1,5 @@
+import { TeamTop } from "@/components/next/team";
+import { newUi } from "@/lib/ui-version-server";
 import Link from "next/link";
 import { ArrowLeft, ExternalLink, Settings } from "lucide-react";
 import { Suspense, type ReactNode } from "react";
@@ -28,36 +30,52 @@ export async function TeamHeader({
   applications?: number;
 }) {
   const t = await getT();
+  const isNew = await newUi();
+  const buttons = (
+    <>
+      {actions}
+      <Button href={`/teams/${encodeURIComponent(team.tag)}`} variant="ghost" size="md" iconRight={<ExternalLink />}>
+        {t("Публичная страница")}
+      </Button>
+      {active === "tabs" ? (
+        <Button href="/team/settings" variant="secondary" size="md" icon={<Settings />}>
+          {t("Настройки")}
+        </Button>
+      ) : (
+        <Button href="/team" variant="secondary" size="md" icon={<ArrowLeft />}>
+          {t("К штабу")}
+        </Button>
+      )}
+    </>
+  );
   return (
     <>
-      <header className="flex flex-wrap items-center gap-x-6 gap-y-4 pt-8 sm:pt-10">
-        <TeamLogo src={team.logo_url} tag={team.tag} size="lg" />
-        <div className="min-w-0 flex-1">
-          <Eyebrow>{t("Штаб команды · {tag}", { tag: team.tag })}</Eyebrow>
-          <h1 className="mt-1 truncate text-page text-fg">{team.name}</h1>
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-fg-3">
-            <Status info={ready ? { label: t("Состав собран"), tone: "ok" } : { label: t("Основа {a} из {b}", { a: mains, b: maxMain }), tone: "warn" }} size="sm" />
-            <span>{team.region ?? t("Регион не указан")}</span>
-            <span aria-hidden>·</span>
-            <span>{isCaptain ? t("Вы капитан") : t("Вы игрок")}</span>
+      {isNew ? (
+        <div className="pt-6">
+          <TeamTop
+            team={{ name: team.name, tag: team.tag, logo_url: team.logo_url }}
+            facts={[ready ? t("Состав собран") : t("Основа {a} из {b}", { a: mains, b: maxMain }), team.region, isCaptain ? t("Вы капитан") : t("Вы игрок")]}
+            actions={buttons}
+          />
+        </div>
+      ) : (
+        <header className="flex flex-wrap items-center gap-x-6 gap-y-4 pt-8 sm:pt-10">
+          <TeamLogo src={team.logo_url} tag={team.tag} size="lg" />
+          <div className="min-w-0 flex-1">
+            <Eyebrow>{t("Штаб команды · {tag}", { tag: team.tag })}</Eyebrow>
+            <h1 className="mt-1 truncate text-page text-fg">{team.name}</h1>
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-fg-3">
+              <Status info={ready ? { label: t("Состав собран"), tone: "ok" } : { label: t("Основа {a} из {b}", { a: mains, b: maxMain }), tone: "warn" }} size="sm" />
+              <span>{team.region ?? t("Регион не указан")}</span>
+              <span aria-hidden>·</span>
+              <span>{isCaptain ? t("Вы капитан") : t("Вы игрок")}</span>
+            </div>
           </div>
-        </div>
-        <div className="-mx-1 flex w-[calc(100%+8px)] items-center gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] sm:mx-0 sm:w-auto sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 [&::-webkit-scrollbar]:hidden">
-          {actions}
-          <Button href={`/teams/${encodeURIComponent(team.tag)}`} variant="ghost" size="md" iconRight={<ExternalLink />}>
-            {t("Публичная страница")}
-          </Button>
-          {active === "tabs" ? (
-            <Button href="/team/settings" variant="secondary" size="md" icon={<Settings />}>
-              {t("Настройки")}
-            </Button>
-          ) : (
-            <Button href="/team" variant="secondary" size="md" icon={<ArrowLeft />}>
-              {t("К штабу")}
-            </Button>
-          )}
-        </div>
-      </header>
+          <div className="-mx-1 flex w-[calc(100%+8px)] items-center gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] sm:mx-0 sm:w-auto sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 [&::-webkit-scrollbar]:hidden">
+            {buttons}
+          </div>
+        </header>
+      )}
       {active === "tabs" && (
         <Suspense fallback={<div className="mt-6 h-12 border-b border-line-subtle" />}>
           <ContextNav
@@ -75,7 +93,7 @@ export async function TeamHeader({
           />
         </Suspense>
       )}
-      {active === "settings" && (
+      {active === "settings" && !isNew && (
         <nav className="mt-6 border-b border-line-subtle" aria-label={t("Раздел")}>
           <span className="-mb-px inline-flex h-12 items-center border-b-2 border-accent px-3 text-[14px] font-medium text-fg">{t("Настройки")}</span>
           <Link href="/team" className="inline-flex h-12 items-center px-3 text-[14px] font-medium text-fg-3 hover:text-fg">

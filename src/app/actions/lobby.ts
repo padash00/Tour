@@ -346,8 +346,10 @@ export async function joinLobby(code: string, opts: { password?: string; invite?
   // куда встать: просили слот — туда, иначе в команду, где меньше (если можно), иначе в ожидание
   let slot: Slot = opts.slot && SLOTS.includes(opts.slot) ? opts.slot : "wait";
   // в команду сам — только если хост разрешил, нет драфта / пика капитанов и не идёт проверка готовности
-  const teamsOpen = lobby.settings.allow_join_team && lobby.settings.player_pick !== "captains" && !lobby.draft && !lobby.ready_check_until;
-  if (!opts.slot && teamsOpen) {
+  const free = !!lobby.draft?.free && !lobby.ready_check_until;
+  const teamsOpen = free || (lobby.settings.allow_join_team && lobby.settings.player_pick !== "captains" && !lobby.draft && !lobby.ready_check_until);
+  // капитана игрок выбирает сам — за него команду не подбираем
+  if (!opts.slot && teamsOpen && !free) {
     const c1 = teamCount(lobby, members, "team1");
     const c2 = teamCount(lobby, members, "team2");
     const size = lobby.settings.team_size;
@@ -433,7 +435,9 @@ export async function moveSelf(code: string, slot: Slot): Promise<LobbyResult> {
   if (!SLOTS.includes(slot)) return { error: t("Неизвестное место") };
   const isHost = lobby.host_id === player.id;
   if (lobby.status === "playing" && cupTeams(lobby.settings.players) > 0) return { error: t("Идут матчи — составы менять нельзя") };
-  if (isTeamSlot(slot) && !isHost) {
+  const free = !!lobby.draft?.free;
+  if (free && lobby.draft!.captains.includes(player.id)) return { error: t("Капитан остаётся в своей команде") };
+  if (isTeamSlot(slot) && !isHost && !free) {
     if (lobby.draft) return { error: t("Идёт драфт — игроков выбирают капитаны") };
     if (!lobby.settings.allow_join_team) return { error: t("В команды расставляет хост") };
     if (lobby.settings.player_pick === "captains") return { error: t("Составы собирают капитаны через драфт") };
@@ -446,6 +450,13 @@ export async function moveSelf(code: string, slot: Slot): Promise<LobbyResult> {
     if (denied) return { error: denied };
   }
   await setSlot(lobby.id, player.id, slot);
+  if (free && isTeamSlot(slot)) {
+    // двое заняли последнее место в одну секунду — места проверяем ещё раз уже после записи
+    if (teamCount(lobby, await getMembers(lobby.id), slot) > lobby.settings.team_size) {
+      await setSlot(lobby.id, player.id, "wait");
+      return { error: t("В команде нет мест") };
+    }
+  }
   return { ok: true };
 }
 
@@ -457,7 +468,8 @@ export async function movePlayer(code: string, playerId: string, slot: Slot): Pr
   if ("error" in ctx) return ctx;
   const { lobby } = ctx;
   if (!SLOTS.includes(slot)) return { error: t("Неизвестное место") };
-  if (lobby.draft) return { error: t("Идёт драфт") };
+  if (lobby.draft && !lobby.draft.free) return { error: t("Идёт драфт") };
+  if (lobby.draft?.captains.includes(playerId)) return { error: t("Капитан остаётся в своей команде") };
   if (lobby.status === "playing" && cupTeams(lobby.settings.players) > 0) return { error: t("Идут матчи — составы менять нельзя") };
   const members = await getMembers(lobby.id);
   const target = members.find((m) => m.player_id === playerId);
@@ -621,6 +633,7 @@ export async function updateSettings(code: string, patch: Partial<LobbySettings>
   const { lobby } = ctx;
   if (lobby.status !== "waiting") return { error: t("Настройки меняются между играми") };
   if (lobby.settings.pot && lobby.draft && (patch.pot_tiers || patch.pot_fee != null)) return { error: t("Идёт выбор игроков — тиры и взнос уже не меняются") };
+  if (lobby.draft && patch.captain_mode) return { error: t("Капитаны уже назначены. Чтобы поменять способ, назначьте их заново.") };
   const next = normalizeSettings({ ...lobby.settings, ...withoutPotState(patch) });
   if (patch.maps) {
     const bad = await badMaps(next.maps);
@@ -796,10 +809,11 @@ export async function closeLobbyAction(code: string): Promise<LobbyResult> {
 /**
  * Начать выбор игроков капитанами. captains — кого организатор назначил капитанами (в «Десятке» и в лобби
  * на несколько команд); не передан — капитанами становятся самые высокие по ELO.
+ * free — капитаны только назначаются, а в команды игроки заходят сами (можно начать, не дожидаясь всех).
  */
-export async function beginDraft(code: string, captains?: string[]): Promise<LobbyResult> {
+export async function beginDraft(code: string, captains?: string[], free = false): Promise<LobbyResult> {
   const t = await getT();
-  const bad = invalid([Code, code], [z.array(Id).max(8).optional(), captains]);
+  const bad = invalid([Code, code], [z.array(Id).max(8).optional(), captains], [z.boolean(), free]);
   if (bad) return bad;
   const ctx = await asHost(code);
   if ("error" in ctx) return ctx;
@@ -807,7 +821,7 @@ export async function beginDraft(code: string, captains?: string[]): Promise<Lob
   if (lobby.status !== "waiting") return { error: t("Игра уже идёт") };
   if (lobby.settings.cup_of) return { error: t("Составы матча заданы сеткой") };
   const members = await getMembers(lobby.id);
-  if (lobby.settings.pot || cupTeams(lobby.settings.players) > 0) return beginSnakeDraft(lobby, members, t, captains);
+  if (lobby.settings.pot || cupTeams(lobby.settings.players) > 0) return beginSnakeDraft(lobby, members, t, captains, free);
   let [c1, c2] = captainsOf({ ...lobby, draft: null }, members);
   // капитанов нет в обеих командах — случайные из тех, кто на месте
   if (!c1 || !c2) {
@@ -826,12 +840,12 @@ export async function beginDraft(code: string, captains?: string[]): Promise<Lob
  * ELO каждого фиксируется сейчас; капитаны — кого назначил организатор, иначе самые высокие по ELO;
  * первым выбирает капитан с меньшим ELO, дальше змейкой.
  */
-async function beginSnakeDraft(lobby: Lobby, members: Awaited<ReturnType<typeof getMembers>>, t: Awaited<ReturnType<typeof getT>>, chosen?: string[]): Promise<LobbyResult> {
+async function beginSnakeDraft(lobby: Lobby, members: Awaited<ReturnType<typeof getMembers>>, t: Awaited<ReturnType<typeof getT>>, chosen?: string[], free = false): Promise<LobbyResult> {
   const need = playersNeeded(lobby.settings);
   const teams = cupTeams(lobby.settings.players) || 2;
   const players = members.filter((m) => m.slot !== "spec");
-  if (players.length < need) return { error: t("Нужно {need} игроков — сейчас {n}", { need, n: players.length }) };
-  if (players.length > need) return { error: t("В игре {need} мест, а игроков {n} — лишних переведите в наблюдатели", { need, n: players.length }) };
+  if (!free && players.length < need) return { error: t("Нужно {need} игроков — сейчас {n}", { need, n: players.length }) };
+  if (!free && players.length > need) return { error: t("В игре {need} мест, а игроков {n} — лишних переведите в наблюдатели", { need, n: players.length }) };
   const rated = await Promise.all(
     players.map(async (m) => {
       // свежий рейтинг с FACEIT нужен только игре на банк (тиры); без банка хватает того, что знает сайт
@@ -847,11 +861,12 @@ async function beginSnakeDraft(lobby: Lobby, members: Awaited<ReturnType<typeof 
     caps = order.filter((r) => chosen.includes(r.m.player_id));
     if (caps.length !== teams) return { error: t("Капитан должен быть среди игроков лобби") };
   }
+  if (caps.length !== teams) return { error: t("Нужно выбрать капитанов: {n}", { n: teams }) };
   // первым выбирает капитан с меньшим ELO
   caps = [...caps].reverse();
   const teamName = (nick: string) => `team_${nick}`.replace(/[\u0000-\u001f";#|]/g, "").slice(0, 24);
   const settings = { ...lobby.settings, pot_elo: Object.fromEntries(rated.filter((r) => r.elo).map((r) => [r.m.player_id, r.elo!])) };
-  await startDraft(lobby, caps.map((r) => r.m.player_id), { snake: true, settings, teamNames: caps.map((r) => teamName(r.m.player.nickname)) });
+  await startDraft(lobby, caps.map((r) => r.m.player_id), { snake: true, free, settings, teamNames: caps.map((r) => teamName(r.m.player.nickname)) });
   return { ok: true };
 }
 

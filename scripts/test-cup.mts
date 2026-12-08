@@ -261,6 +261,55 @@ try {
   assert.equal((await L.getMembers(bracketId)).filter((m) => m.slot === "team1").length, 5, "rosters stay after a stop");
   ok("A cancelled match is restarted in a new room; stopping closes every room, cancels games and keeps the rosters");
 
+  // ── капитаны назначены, игроки заходят к ним сами
+  {
+    const pf = await makePlayers(20, "f");
+    const freeId = await makeLobby("CUPFRE", pf, normalizeSettings({ ...s20, cup_format: "bracket", best_of: 1 }));
+    const caps = pf.slice(0, 4);
+    await L.startDraft((await L.getLobby(freeId))!, caps.map((c) => c.id), { snake: true, free: true, teamNames: caps.map((c) => `team_${c.nick}`) });
+    let lob = (await L.getLobby(freeId))!;
+    assert.ok(lob.draft?.free && lob.draft.turn === 0, "nobody has a turn");
+    assert.equal(await L.draftPick(lob, pf[10].id), "Драфт не идёт", "captains do not pick");
+    // срок хода не действует: сайт никого не расставляет
+    await sql.query("update lobbies set draft = jsonb_set(draft, '{deadline}', '\"2020-01-01T00:00:00.000Z\"') where id = $1", [freeId]);
+    lob = (await L.getLobby(freeId))!;
+    assert.equal(L.lobbyHasDue(lob, null), false);
+    await L.lobbyTimeouts(lob);
+    assert.equal((await L.getMembers(freeId)).filter((m) => m.slot === "wait").length, 16, "nobody is seated by the timer");
+    // слабые и сильные вперемешку: капитан остаётся капитаном, даже если в команде есть игрок с большим ELO
+    for (const [i, p] of pf.slice(4).entries()) {
+      assert.match(C.cupStartProblem((await L.getLobby(freeId))!, await L.getMembers(freeId)) ?? "", /Не все команды собраны/);
+      const slot = `team${(i % 4) + 1}` as import("../src/lib/lobby").TeamSlot;
+      assert.equal(L.slotProblem(lob, await L.getMembers(freeId), slot, p.id), null);
+      await L.setSlot(freeId, p.id, slot);
+    }
+    assert.equal(L.slotProblem(lob, await L.getMembers(freeId), "team1", pf[5].id), "В команде нет мест");
+    lob = (await L.getLobby(freeId))!;
+    assert.ok(lob.draft?.free, "teams stay open until the host starts");
+    assert.equal(C.cupStartProblem(lob, await L.getMembers(freeId)), null);
+    assert.equal(await C.startCup(lob), null);
+    lob = (await L.getLobby(freeId))!;
+    assert.ok(lob.status === "playing" && lob.draft === null, "the start closes the choice");
+    assert.deepEqual((await cupNow(freeId)).rosters.map((r) => r[0]), caps.map((c) => c.id), "appointed captains lead their teams");
+    assert.equal(await C.cancelCup(lob, "организатор"), null);
+
+    const pt = await makePlayers(10, "g");
+    const twoId = await makeLobby("CUPTWO", pt, normalizeSettings({ ...DEFAULT_SETTINGS, pot: true, pot_fee: 1000, maps: POT_MAPS, best_of: 1, map_choice: "veto" }));
+    // капитаны — самые слабые по ELO
+    await L.startDraft((await L.getLobby(twoId))!, [pt[8].id, pt[9].id], { snake: true, free: true, teamNames: ["A", "B"] });
+    assert.notEqual(L.startProblem((await L.getLobby(twoId))!, await L.getMembers(twoId)), null, "teams are not full yet");
+    for (let i = 0; i < 8; i++) await L.setSlot(twoId, pt[i].id, i % 2 ? "team1" : "team2");
+    const two = (await L.getLobby(twoId))!;
+    assert.equal(L.startProblem(two, await L.getMembers(twoId)), null);
+    await L.createGame(two);
+    const started = (await L.getLobby(twoId))!;
+    const g = (await L.getGame(started.current_game_id!))!;
+    assert.deepEqual([g.team1.players[0].id, g.team2.players[0].id], [pt[8].id, pt[9].id], "appointed captains run the veto");
+    assert.equal(started.draft, null);
+    await L.cancelGame(g, "тест");
+    ok("Free choice: captains are appointed, players join them on their own, the host starts when the teams are full");
+  }
+
   // ── 20 игроков, круговая
   const p20r = await makePlayers(20, "b");
   const roundId = await makeLobby("CUP02R", p20r, s20);

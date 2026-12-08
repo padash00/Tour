@@ -40,7 +40,7 @@ export function StageBanner({
   const meReady = view.members.find((m) => m.id === me?.id)?.ready;
   const phase = phaseOf(view);
   const draftCaptain = lobby.draft ? view.members.find((m) => m.id === lobby.draft?.captains[lobby.draft.turn - 1]) : null;
-  const myDraftTurn = !!lobby.draft && me?.id === lobby.draft.captains[lobby.draft.turn - 1];
+  const myDraftTurn = !!lobby.draft && !!me && me.id === lobby.draft.captains[lobby.draft.turn - 1];
   const readyMembers = view.members.filter((m) => m.slot.startsWith("team"));
   const readyCount = readyMembers.filter((m) => m.ready).length;
 
@@ -92,6 +92,13 @@ export function StageBanner({
             </span>
           </div>
         </div>
+      </CriticalSurface>
+    );
+  } else if (phase === "draft" && lobby.draft?.free) {
+    state = (
+      <CriticalSurface tone="accent">
+        <h2 className="text-heading text-fg">{t("Выберите капитана")}</h2>
+        <p className="mt-2 max-w-read text-[14px] text-fg-2">{t("Нажмите на свободное место в его команде. До начала игры команду можно поменять.")}</p>
       </CriticalSurface>
     );
   } else if (phase === "draft" && lobby.draft) {
@@ -209,15 +216,22 @@ export function CenterColumn({
   } else if (canStart && snake && !potTeamsFull && !lobby.draft) {
     // пока составы не собраны, главное действие — назначить капитанов и начать выбор игроков
     primary = <CaptainsButton view={view} busy={busy} run={run} code={code} label={t("Назначить капитанов")} />;
+  } else if (canStart && lobby.draft?.free && !potTeamsFull) {
+    const seated = view.members.filter((m) => m.slot.startsWith("team")).length;
+    primary = (
+      <Button size="lg" block disabled>
+        {t("Игроков в командах: {n} из {need}", { n: seated, need: playersNeeded(settings) })}
+      </Button>
+    );
   } else if (canStart && many) {
     primary = (
-      <Button size="lg" block disabled={busy || !!lobby.draft} onClick={() => run(() => A.startCupMatches(code))}>
+      <Button size="lg" block disabled={busy || (!!lobby.draft && !lobby.draft.free)} onClick={() => run(() => A.startCupMatches(code))}>
         {view.cup ? t("Начать матчи заново") : t("Начать матчи")}
       </Button>
     );
   } else if (canStart) {
     primary = (
-      <Button size="lg" block disabled={busy || !!lobby.draft} onClick={() => run(() => A.startMatch(code))}>
+      <Button size="lg" block disabled={busy || (!!lobby.draft && !lobby.draft.free)} onClick={() => run(() => A.startMatch(code))}>
         {last ? t("Сыграть ещё раз") : t("Начать матч")}
       </Button>
     );
@@ -235,7 +249,9 @@ export function CenterColumn({
       : lobby.ready_check_until
         ? t("Проверка готовности")
         : lobby.draft
-          ? t("Идёт драфт")
+          ? lobby.draft.free
+            ? t("Выберите капитана")
+            : t("Идёт драфт")
           : t("Ожидание игроков");
     primary = (
       <div className="grid h-12 place-items-center rounded-control border border-line bg-shell/60 text-[15px] font-medium text-fg-2">{label}</div>
@@ -244,7 +260,11 @@ export function CenterColumn({
 
   const hint = waiting && (
         <p className="text-center text-meta text-fg-3">
-          {many
+          {lobby.draft?.free
+            ? isHost
+              ? t("Игроки сами заходят к капитанам. Когда команды полные, начинайте игру. Игрока можно переставить через меню у его ника.")
+              : t("Нажмите на свободное место в команде своего капитана. Игру начнёт хост.")
+            : many
             ? isHost
               ? potTeamsFull
                 ? t("Команды собраны — запускайте матчи. Каждый матч откроется в своей комнате.")
@@ -303,9 +323,9 @@ export function CenterColumn({
         </Button>
       )}
 
-      {isHost && settings.player_pick === "captains" && waiting && !lobby.draft && !lobby.ready_check_until && (!snake || potTeamsFull) && !settings.cup_of &&
+      {isHost && settings.player_pick === "captains" && waiting && (!lobby.draft || lobby.draft.free) && !lobby.ready_check_until && (!snake || potTeamsFull || !!lobby.draft?.free) && !settings.cup_of &&
         (snake ? (
-          <CaptainsButton view={view} busy={busy} run={run} code={code} label={t("Выбрать игроков заново")} variant="secondary" />
+          <CaptainsButton view={view} busy={busy} run={run} code={code} label={lobby.draft?.free ? t("Назначить капитанов заново") : t("Выбрать игроков заново")} variant="secondary" />
         ) : (
           <Button variant="secondary" block disabled={busy} onClick={() => run(() => A.beginDraft(code))}>
             {t("Драфт капитанов")}
