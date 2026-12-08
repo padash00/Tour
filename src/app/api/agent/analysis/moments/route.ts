@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { momentFile, saveMoments, warmupFile } from "@/lib/moments";
+import { forkFile, momentFile, saveMoments, warmupFile } from "@/lib/moments";
 import { checkBearer } from "@/lib/server/state";
 
 /** Моменты карты: PUT — разборщик присылает все (gzip-список), GET — агент забирает один перед запуском */
@@ -32,6 +32,6 @@ export async function GET(request: NextRequest) {
     return set ? NextResponse.json(set) : NextResponse.json({ error: "not found" }, { status: 404 });
   }
   if (!ID.test(id) || !Number.isInteger(round) || !/^\d{17}$/.test(steam)) return NextResponse.json({ error: "bad request" }, { status: 400 });
-  const moment = await momentFile(id, round, steam);
+  const moment = q.get("fork") === "1" ? await forkFile(id, round) : await momentFile(id, round, steam);
   return moment ? NextResponse.json(moment) : NextResponse.json({ error: "not found" }, { status: 404 });
 }

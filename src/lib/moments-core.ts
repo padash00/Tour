@@ -67,6 +67,31 @@ export function warmupMaps(list: DuelCount[]): { map: string; n: number }[] {
   return [...by].map(([map, n]) => ({ map, n })).filter((m) => m.n >= 5).sort((a, b) => b.n - a.n);
 }
 
+/** «Развилка»: середина раунда, куда возвращается вся десятка */
+export type ForkCard = { analysis: string; map: string; round: number; t: number; ct: number; left: number; planted: boolean; winner: "T" | "CT"; side: "T" | "CT"; /** где стоят террористы и спецназ */ pos: { T: [number, number][]; CT: [number, number][] }; at: string };
+
+/** Карточки развилки — каждому из десятки со своей стороной */
+export function forkCards(raw: unknown, analysis: string, at: string): { steamid: string; card: ForkCard }[] {
+  const f = raw as { kind?: unknown; map?: unknown; round?: unknown; left?: unknown; planted?: unknown; winner?: unknown; players?: { team?: unknown; x?: unknown; y?: unknown }[]; roster?: { steamid?: unknown; team?: unknown }[] };
+  const round = num(f?.round), left = num(f?.left);
+  if (f?.kind !== "fork" || !round || left === null || !/^[a-z0-9_]{1,40}$/.test(str(f.map)) || (f.winner !== "T" && f.winner !== "CT") || !Array.isArray(f.players) || !Array.isArray(f.roster)) return [];
+  const where = (team: string) => f.players!.filter((p) => p.team === team).map((p) => [num(p.x) ?? 0, num(p.y) ?? 0] as [number, number]);
+  const pos = { T: where("T"), CT: where("CT") };
+  const t = pos.T.length, ct = pos.CT.length;
+  const winner = f.winner;
+  return f.roster.slice(0, 10).flatMap((r) => {
+    const steamid = str(r.steamid, 17);
+    return /^\d{17}$/.test(steamid) && (r.team === "T" || r.team === "CT") ? [{ steamid, card: { analysis, map: str(f.map), round, t, ct, left, planted: !!f.planted, winner, side: r.team, pos, at } }] : [];
+  });
+}
+
+/** Последние пять карт: спорят о том, что было недавно */
+export function mergeForks(old: ForkCard[], fresh: ForkCard[], analysis: string): ForkCard[] {
+  const all = [...fresh, ...old.filter((c) => c.analysis !== analysis)].sort((a, b) => b.at.localeCompare(a.at) || a.round - b.round);
+  const keep = new Set([...new Set(all.map((c) => c.analysis))].slice(0, 5));
+  return all.filter((c) => keep.has(c.analysis));
+}
+
 /** Новые моменты карты вместо прежних моментов той же карты; свежие сверху, не больше 200 */
 export function mergeCards(old: MomentCard[], fresh: MomentCard[], analysis: string): MomentCard[] {
   return [...fresh, ...old.filter((c) => c.analysis !== analysis)].sort((a, b) => b.at.localeCompare(a.at) || a.round - b.round).slice(0, 200);

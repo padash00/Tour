@@ -57,6 +57,7 @@
 
 .nx-mom-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin: 20px 0 14px;
 }
@@ -143,6 +144,12 @@
   width: 21px;
   height: 21px;
   background: #ff6a13;
+}
+.nx-mom-radar > b[data-small] {
+  width: 15px;
+  height: 15px;
+  border-color: #16171a;
+  background: #fff;
 }
 .nx-mom-top > strong {
   position: absolute;
@@ -317,4 +324,11 @@
   .nx-mom-warm ul {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+.nx-mom-hint {
+  max-width: 78ch;
+  margin-bottom: 14px;
+  color: var(--color-fg-2);
+  font-size: 16px;
 }

@@ -132,6 +132,69 @@ export function duels(file, a = analyze(file)) {
   return out;
 }
 
+/** Сколько секунд пути храним в развилке: дальше за отсутствующих играют боты сами */
+const FORK_PATH_S = 14;
+
+/**
+ * «Развилка»: по одной на раунд — миг, когда стало горячо: пали первые, но у обеих команд ещё есть хотя бы двое.
+ * kind: "fork"; все живые с местом, оружием, здоровьем и коротким путём (8 точек в секунду).
+ */
+export function forks(file, a = analyze(file)) {
+  const picks = [];
+  for (const r of a.rounds) {
+    const side = new Map((r.frames.find(([t]) => t >= r.freezeEnd) ?? r.frames[0])?.[1].map((p) => [p[0], p[1] === 0 ? "T" : "CT"]) ?? []);
+    const teams = new Map(side);
+    const kills = [...r.kills].sort((x, y) => x.t - y.t);
+    for (const k of kills) {
+      side.delete(k.v);
+      const t = [...side.values()].filter((x) => x === "T").length, ct = side.size - t;
+      if (t < 2 || ct < 2) break;
+      const tick = k.t + TR;
+      // размен сразу следом — ждём, чем он кончится
+      if (side.size <= 8 && k.t - r.freezeEnd > 12 * TR && !kills.some((x) => x.t > k.t && x.t <= tick + TR) && tick < r.end - 4 * TR) {
+        picks.push({ r, tick, teams });
+        break;
+      }
+    }
+  }
+  if (!picks.length) return [];
+  const step = 8, ticks = new Set();
+  for (const p of picks) for (let t = p.tick; t <= Math.min(p.r.end, p.tick + FORK_PATH_S * TR); t += step) ticks.add(t);
+  const byTick = new Map();
+  for (const row of P.parseTicks(file, ["X", "Y", "Z", "pitch", "yaw", "health", "armor_value", "has_helmet", "has_defuser", "is_alive", "team_num", "inventory_as_ids", "item_def_idx", "duck_amount"], [...ticks].sort((x, y) => x - y))) {
+    if (!byTick.has(row.tick)) byTick.set(row.tick, new Map());
+    byTick.get(row.tick).set(row.steamid, row);
+  }
+  const plants = P.parseEvent(file, "bomb_planted", ["X", "Y", "Z"], []);
+  const moves = P.parseEvents(file, ["bomb_dropped", "bomb_pickup"], ["X", "Y", "Z"], []).sort((x, y) => x.tick - y.tick);
+  const out = [];
+  for (const { r, tick, teams } of picks) {
+    const now = [...(byTick.get(tick)?.values() ?? [])].filter((x) => x.is_alive && (x.team_num === 2 || x.team_num === 3));
+    const players = now.map((x) => {
+      const path = [];
+      for (let t = tick; t <= Math.min(r.end, tick + FORK_PATH_S * TR); t += step) {
+        const p = byTick.get(t)?.get(x.steamid);
+        if (!p?.is_alive) break;
+        path.push([Math.round(((t - tick) / TR) * 1000) / 1000, r1(p.X), r1(p.Y), r1(p.Z), r1(p.pitch), r1(p.yaw), p.duck_amount > 0.5 ? 1 : 0]);
+      }
+      return { name: x.name, steamid: x.steamid, team: x.team_num === 2 ? "T" : "CT", x: r1(x.X), y: r1(x.Y), z: r1(x.Z), pitch: r1(x.pitch), yaw: r1(x.yaw), hp: x.health, armor: x.armor_value, helmet: !!x.has_helmet, kit: !!x.has_defuser, guns: gunsOf(x.inventory_as_ids), active: WEAPONS[x.item_def_idx] ?? "weapon_knife", path };
+    });
+    const t = players.filter((p) => p.team === "T").length;
+    if (t < 2 || players.length - t < 2 || players.length > 10) continue;
+    const plant = plants.find((p) => p.tick >= r.freezeEnd && p.tick <= tick);
+    const planted = plant ? { x: r1(plant.user_X), y: r1(plant.user_Y), z: r1(plant.user_Z), left: r1(BOMB_S - (tick - plant.tick) / TR) } : null;
+    const last = moves.filter((e) => e.tick >= r.start && e.tick <= tick).pop();
+    const held = now.some((x) => x.inventory_as_ids?.includes(49));
+    out.push({
+      v: 1, kind: "fork", map: a.map, round: r.n, tick, winner: r.winner, left: planted ? planted.left : r1(ROUND_S - (tick - r.freezeEnd) / TR), planted,
+      dropped: !planted && !held && last?.event_name === "bomb_dropped" ? { x: r1(last.user_X), y: r1(last.user_Y), z: r1(last.user_Z) } : null, players,
+      // вся десятка карты: кнопку видят и те, кто к этому мигу уже погиб
+      roster: [...teams].map(([i, team]) => ({ steamid: a.players[i].steamid, team })).filter((x) => x.steamid),
+    });
+  }
+  return out;
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [, , file, dir = "."] = process.argv;
   if (!file) { console.error("node moments.mjs <файл.dem> [папка]"); process.exit(1); }

@@ -39,7 +39,7 @@ export function createMoments({ serverDir, fetchMoment, rc, start, stop, isRunni
 
   async function run(inst, payload) {
     const moment = await fetchMoment(payload);
-    if (!moment?.map || !(moment.foes?.length || moment.duels?.length)) return { ok: false, result: "момент не найден" };
+    if (!moment?.map || !(moment.foes?.length || moment.duels?.length || moment.players?.length)) return { ok: false, result: "момент не найден" };
     mark(inst.name, true);
     live.set(inst.name, { since: now(), seen: false, emptyAt: null });
     try {
@@ -47,7 +47,7 @@ export function createMoments({ serverDir, fetchMoment, rc, start, stop, isRunni
       if (!(await waitAnswer(inst, 80_000))) throw new Error("сервер не ответил или на нём нет MatchZy F16");
       mkdirSync(dir, { recursive: true });
       for (const f of readdirSync(dir)) if (now() - statSync(path.join(dir, f)).mtimeMs > 86_400_000) unlinkSync(path.join(dir, f));
-      const file = `${String(payload.warmup ?? payload.analysis).replace(/[^\w-]/g, "")}_${Number(payload.round) || 0}_${String(payload.steam_id).replace(/\D/g, "")}.json`;
+      const file = `${String(payload.warmup ?? payload.analysis).replace(/[^\w-]/g, "")}_${payload.fork === true ? "fork" : ""}${Number(payload.round) || 0}_${String(payload.steam_id).replace(/\D/g, "")}.json`;
       writeFileSync(path.join(dir, file), JSON.stringify(moment));
       await rc(inst, `sv_password "${String(payload.password).replace(/\D/g, "")}"`);
       const out = String(await rc(inst, `f16_moment ${file}`));

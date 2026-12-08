@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { Crosshair, Loader2, Play, RotateCcw } from "lucide-react";
+import { Crosshair, GitFork, Loader2, Play, RotateCcw } from "lucide-react";
 import { myMomentSession, playMoment } from "@/app/actions/moments";
 import { useToast } from "@/components/toast";
 import { CopyConnect } from "@/components/copy-connect";
@@ -26,11 +26,11 @@ export type MomentView = {
   side: "T" | "CT";
   when: string;
   foes: string[];
-  radar: { src: string; x: number; y: number; zoom: number; me: [number, number]; foes: [number, number][] } | null;
+  radar: { src: string; x: number; y: number; zoom: number; me: [number, number] | null; mates: [number, number][]; foes: [number, number][] } | null;
 };
 
 /** Кусок радара вокруг момента: игрок и соперники на своих местах */
-function Radar({ r, side }: { r: NonNullable<MomentView["radar"]>; side: "T" | "CT" }) {
+function Radar({ r }: { r: NonNullable<MomentView["radar"]> }) {
   const at = ([x, y]: [number, number]) => ({ left: `${(x - r.x) * r.zoom + 50}%`, top: `${(y - r.y) * r.zoom + 50}%` });
   return (
     <span className="nx-mom-radar" aria-hidden>
@@ -39,20 +39,24 @@ function Radar({ r, side }: { r: NonNullable<MomentView["radar"]>; side: "T" | "
       {r.foes.map((f, i) => (
         <i key={i} style={at(f)} />
       ))}
-      <b data-side={side} style={at(r.me)} />
+      {[...(r.me ? [r.me] : []), ...r.mates].map((p, i) => (
+        <b key={i} data-small={!r.me || undefined} style={at(p)} />
+      ))}
     </span>
   );
 }
 
 export type WarmupView = { map: string; title: string; photo: string | null; n: number };
 
-export function MomentsBoard({ moments, warmups, initial }: { moments: MomentView[]; warmups: WarmupView[]; initial: MomentSession | null }) {
+export type ForkView = { key: string; analysis: string; round: number; mapTitle: string; photo: string | null; mine: number; theirs: number; left: number; planted: boolean; won: boolean; when: string; radar: MomentView["radar"] };
+
+export function MomentsBoard({ moments, warmups, forks, initial }: { moments: MomentView[]; warmups: WarmupView[]; forks: ForkView[]; initial: MomentSession | null }) {
   const t = useT();
   const toast = useToast();
   const [session, setSession] = useState(initial);
-  const [only, setOnly] = useState<"lost" | "all">(moments.some((m) => !m.won) ? "lost" : "all");
+  const [only, setOnly] = useState<"lost" | "all" | "fork">(moments.some((m) => !m.won) ? "lost" : moments.length ? "all" : "fork");
   const [pending, start] = useTransition();
-  const active = session && session.state !== "error" ? moments.find((m) => m.analysis === session.analysis && m.round === session.round) : undefined;
+  const active = session && !session.fork && session.state !== "error" ? moments.find((m) => m.analysis === session.analysis && m.round === session.round) : undefined;
 
   // сервер поднимается — спрашиваем каждые 3 секунды, готов — изредка: вдруг игрок ушёл и сервер погас
   const state = session?.state;
@@ -62,26 +66,27 @@ export function MomentsBoard({ moments, warmups, initial }: { moments: MomentVie
     return () => clearInterval(id);
   }, [state]);
 
+  const fork = session?.fork ? forks.find((f) => f.analysis === session.analysis && f.round === session.round) : undefined;
   const warm = session?.warmup ? warmups.find((w) => w.map === session.warmup) : undefined;
   const play = (wish: MomentWish) =>
     start(async () => {
       const r = await playMoment(wish);
       if (r.error) return toast.error(r.error);
-      setSession({ state: "starting", analysis: null, round: null, warmup: null, ...wish, address: null, password: null, error: null });
+      setSession({ state: "starting", analysis: null, round: null, warmup: null, fork: false, ...wish, address: null, password: null, error: null });
       window.scrollTo({ top: 0, behavior: "smooth" });
     });
 
-  const shown = moments.filter((m) => only === "all" || !m.won);
+  const shown = only === "fork" ? [] : moments.filter((m) => only === "all" || !m.won);
   return (
     <>
       {session && (
         <section className="nx-part nx-mom-go" data-state={session.state} aria-live="polite">
-          {(active?.photo ?? warm?.photo) && (
+          {(active?.photo ?? warm?.photo ?? fork?.photo) && (
             // eslint-disable-next-line @next/next/no-img-element -- фото карты из хранилища сайта
-            <img src={active?.photo ?? warm?.photo ?? ""} alt="" />
+            <img src={active?.photo ?? warm?.photo ?? fork?.photo ?? ""} alt="" />
           )}
           <div>
-            <small>{active ? `${active.mapTitle} · ${t("раунд {n}", { n: active.round })}` : warm ? t("Разминка · {map}", { map: warm.title }) : t("Твой момент")}</small>
+            <small>{active ? `${active.mapTitle} · ${t("раунд {n}", { n: active.round })}` : warm ? t("Разминка · {map}", { map: warm.title }) : fork ? t("Развилка · {map}, раунд {n}", { map: fork.mapTitle, n: fork.round }) : t("Твой момент")}</small>
             <strong>
               {session.state === "starting" ? (warm ? t("Готовим разминку…") : t("Возвращаем тебя в раунд…")) : session.state === "ready" ? t("Сервер ждёт тебя") : t("Не получилось запустить сервер")}
             </strong>
@@ -89,7 +94,7 @@ export function MomentsBoard({ moments, warmups, initial }: { moments: MomentVie
               {session.state === "starting"
                 ? t("Поднимаем отдельный сервер, это до минуты. Страницу можно не обновлять.")
                 : session.state === "ready"
-                  ? warm ? t("Десять дуэлей подряд. Каждый соперник уже убил тебя в этом месте.") : t("В игре: .retry — заново, .watch — посмотреть, как было, .bots — сложность соперников.")
+                  ? session.fork ? t("Скинь адрес остальным из той игры: каждый окажется на своём месте. За тех, кто не зашёл, сыграют боты. Начать — .go в чат.") : warm ? t("Десять дуэлей подряд. Каждый соперник уже убил тебя в этом месте.") : t("В игре: .retry — заново, .watch — посмотреть, как было, .bots — сложность соперников.")
                   : t("Попробуй ещё раз через минуту.")}
             </p>
           </div>
@@ -122,23 +127,61 @@ export function MomentsBoard({ moments, warmups, initial }: { moments: MomentVie
         </section>
       )}
 
-      {moments.length > 0 && <div className="nx-part nx-mom-tabs" role="group" aria-label={t("Какие моменты показать")}>
+      {(moments.length > 0 || forks.length > 0) && <div className="nx-part nx-mom-tabs" role="group" aria-label={t("Какие моменты показать")}>
         <button type="button" aria-pressed={only === "lost"} onClick={() => setOnly("lost")}>
           {t("Проигранные")} <b>{moments.filter((m) => !m.won).length}</b>
         </button>
         <button type="button" aria-pressed={only === "all"} onClick={() => setOnly("all")}>
           {t("Все")} <b>{moments.length}</b>
         </button>
+        {forks.length > 0 && (
+          <button type="button" aria-pressed={only === "fork"} onClick={() => setOnly("fork")}>
+            {t("Развилки")} <b>{forks.length}</b>
+          </button>
+        )}
       </div>}
 
+      {only === "fork" && <p className="nx-part nx-mom-hint">{t("Середина раунда, вся десятка на своих местах. Соберитесь и доиграйте иначе: рейтинг не меняется, зато спор решён.")}</p>}
       <div className="nx-part nx-moms">
+        {only === "fork" &&
+          forks.map((f) => (
+            <article key={f.key} data-won={f.won || undefined}>
+              <div className="nx-mom-top">
+                {f.radar ? (
+                  <Radar r={f.radar} />
+                ) : (
+                  f.photo && (
+                    // eslint-disable-next-line @next/next/no-img-element -- фото карты из хранилища сайта
+                    <img src={f.photo} alt="" loading="lazy" />
+                  )
+                )}
+                <strong>
+                  {f.mine}
+                  <small>vs</small>
+                  {f.theirs}
+                </strong>
+                <em>{f.won ? t("Вы взяли раунд") : t("Вы отдали раунд")}</em>
+              </div>
+              <h3>
+                {f.mapTitle} <span>{t("раунд {n}", { n: f.round })}</span>
+              </h3>
+              <p>{f.planted ? t("бомба: {n} с", { n: Math.round(f.left) }) : t("осталось {n} с", { n: Math.round(f.left) })}</p>
+              <div className="nx-mom-foot">
+                <span>{f.when}</span>
+                <button type="button" disabled={pending || session?.state === "starting"} onClick={() => play({ analysis: f.analysis, round: f.round, fork: true })}>
+                  <GitFork aria-hidden />
+                  {t("Доиграть иначе")}
+                </button>
+              </div>
+            </article>
+          ))}
         {shown.map((m) => {
           const here = active?.key === m.key;
           return (
             <article key={m.key} data-won={m.won || undefined}>
               <div className="nx-mom-top">
                 {m.radar ? (
-                  <Radar r={m.radar} side={m.side} />
+                  <Radar r={m.radar} />
                 ) : (
                   m.photo && (
                     // eslint-disable-next-line @next/next/no-img-element -- фото карты из хранилища сайта

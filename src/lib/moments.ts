@@ -2,7 +2,7 @@ import "server-only";
 import { randomInt } from "node:crypto";
 import { gunzipSync } from "node:zlib";
 import { ANALYSIS_BUCKET } from "./analysis";
-import { cardOf, isDuel, mergeCards, mergeDuels, WARMUP_DUELS, type DuelCount, type MomentCard } from "./moments-core";
+import { cardOf, forkCards, isDuel, mergeCards, mergeDuels, mergeForks, WARMUP_DUELS, type DuelCount, type ForkCard, type MomentCard } from "./moments-core";
 import { getServerState, hostBusy } from "./server/state";
 import { getSetting } from "./settings";
 import { db } from "./supabase";
@@ -38,8 +38,10 @@ const readCards = (steamId: string) => readList<MomentCard>(`moments/player/${st
 export const momentsOf = readCards;
 /** Дуэли игрока по разборам — для разминки «на твоих смертях» */
 export const duelsOf = (steamId: string) => readList<DuelCount>(`moments/player/${steamId}-duels.json`);
+/** Развилки последних игр */
+export const forksOf = (steamId: string) => readList<ForkCard>(`moments/player/${steamId}-forks.json`);
 
-async function readMoments(analysis: string): Promise<{ kind?: string; round: number; map: string; hero: { steamid: string } }[]> {
+async function readMoments(analysis: string): Promise<{ kind?: string; round: number; map: string; hero?: { steamid: string } }[]> {
   const { data } = await store().download(`moments/${analysis}.json.gz`);
   return data ? JSON.parse(gunzipSync(Buffer.from(await data.arrayBuffer()), { maxOutputLength: 60_000_000 }).toString("utf8")) : [];
 }
@@ -54,7 +56,11 @@ export async function saveMoments(analysis: string, gz: Uint8Array): Promise<num
   if (error) throw new Error(error.message);
   const byPlayer = new Map<string, MomentCard[]>();
   const duels = new Map<string, { map: string; n: number }>();
-  for (const m of raw.slice(0, 600)) {
+  const forks = new Map<string, ForkCard[]>();
+  for (const m of raw.slice(0, 700)) {
+    const fork = forkCards(m, analysis, row.created_at);
+    for (const f of fork) forks.set(f.steamid, [...(forks.get(f.steamid) ?? []), f.card]);
+    if (fork.length) continue;
     if (isDuel(m)) {
       const d = m as { map?: unknown; hero?: { steamid?: unknown } };
       const id = String(d.hero?.steamid ?? ""), map = String(d.map ?? "");
@@ -74,18 +80,27 @@ export async function saveMoments(analysis: string, gz: Uint8Array): Promise<num
     const { error: e } = await store().upload(`moments/player/${steamId}-duels.json`, JSON.stringify(next), { contentType: "application/json", upsert: true });
     if (e) throw new Error(e.message);
   }
-  return new Set([...byPlayer.keys(), ...duels.keys()]).size;
+  for (const [steamId, cards] of forks) {
+    const { error: e } = await store().upload(`moments/player/${steamId}-forks.json`, JSON.stringify(mergeForks(await forksOf(steamId), cards, analysis)), { contentType: "application/json", upsert: true });
+    if (e) throw new Error(e.message);
+  }
+  return new Set([...byPlayer.keys(), ...duels.keys(), ...forks.keys()]).size;
 }
 
 /** Один момент целиком — агенту */
 export async function momentFile(analysis: string, round: number, steamId: string): Promise<unknown | null> {
-  return (await readMoments(analysis)).find((m) => m.kind !== "duel" && m.round === round && m.hero.steamid === steamId) ?? null;
+  return (await readMoments(analysis)).find((m) => !m.kind && m.round === round && m.hero?.steamid === steamId) ?? null;
+}
+
+/** Развилка целиком — агенту */
+export async function forkFile(analysis: string, round: number): Promise<unknown | null> {
+  return (await readMoments(analysis)).find((m) => m.kind === "fork" && m.round === round) ?? null;
 }
 
 /** Разминка: десять случайных дуэлей игрока на карте из последних игр, каждый раз другие */
 export async function warmupFile(steamId: string, map: string): Promise<unknown | null> {
   const from = (await duelsOf(steamId)).filter((d) => d.map === map).slice(0, 6);
-  const all = (await Promise.all(from.map((d) => readMoments(d.analysis)))).flat().filter((m) => m.kind === "duel" && m.hero.steamid === steamId && m.map === map);
+  const all = (await Promise.all(from.map((d) => readMoments(d.analysis)))).flat().filter((m) => m.kind === "duel" && m.hero?.steamid === steamId && m.map === map);
   for (let i = all.length - 1; i > 0; i--) {
     const j = randomInt(i + 1);
     [all[i], all[j]] = [all[j], all[i]];
@@ -95,7 +110,7 @@ export async function warmupFile(steamId: string, map: string): Promise<unknown 
   return pick.length ? { map, duels: pick } : null;
 }
 
-export type MomentSession = { state: "starting" | "ready" | "error"; analysis: string | null; round: number | null; /** разминка на этой карте */ warmup: string | null; address: string | null; password: string | null; error: string | null };
+export type MomentSession = { state: "starting" | "ready" | "error"; analysis: string | null; round: number | null; /** разминка на этой карте */ warmup: string | null; /** развилка: зайти может вся десятка */ fork: boolean; address: string | null; password: string | null; error: string | null };
 
 /** Последний запрос игрока: сервер поднимается, готов или не вышло */
 export async function momentSession(playerId: string): Promise<MomentSession | null> {
@@ -109,8 +124,8 @@ export async function momentSession(playerId: string): Promise<MomentSession | n
     .limit(1)
     .maybeSingle();
   if (!data) return null;
-  const p = data.payload as { analysis?: string; round?: number; warmup?: string; password: string };
-  const base = { analysis: p.analysis ?? null, round: p.round ?? null, warmup: p.warmup ?? null, address: null, password: null, error: null };
+  const p = data.payload as { analysis?: string; round?: number; warmup?: string; fork?: boolean; password: string };
+  const base = { analysis: p.analysis ?? null, round: p.round ?? null, warmup: p.warmup ?? null, fork: p.fork === true, address: null, password: null, error: null };
   if (data.status === "error") return { ...base, state: "error", error: data.result };
   if (data.status !== "done") return { ...base, state: "starting" };
   const { instances, host } = await getServerState();
@@ -121,11 +136,11 @@ export async function momentSession(playerId: string): Promise<MomentSession | n
   return port && ip ? { ...base, state: "ready", address: `${ip}:${port}`, password: p.password } : { ...base, state: "error", error: null };
 }
 
-export type MomentWish = { analysis: string; round: number } | { warmup: string };
+export type MomentWish = { analysis: string; round: number; fork?: true } | { warmup: string };
 
 /** Код причины, по которой момент сейчас не начать; null — команда ушла агенту */
 export async function startMoment(player: { id: string; steam_id: string }, wish: MomentWish): Promise<"missing" | "offline" | "busy" | "games" | null> {
-  const known = "warmup" in wish ? (await duelsOf(player.steam_id)).some((d) => d.map === wish.warmup) : (await readCards(player.steam_id)).some((c) => c.analysis === wish.analysis && c.round === wish.round);
+  const known = "warmup" in wish ? (await duelsOf(player.steam_id)).some((d) => d.map === wish.warmup) : (wish.fork ? await forksOf(player.steam_id) : await readCards(player.steam_id)).some((c) => c.analysis === wish.analysis && c.round === wish.round);
   if (!known) return "missing";
   const { online, instances, host } = await getServerState();
   const busy = hostBusy(host);
