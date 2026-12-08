@@ -55,7 +55,10 @@ export function createQuality({ stateDir, rc, log, now = Date.now }) {
     }
     if (now() - st.lossAt >= LOSS_EVERY_MS) {
       st.lossAt = now();
-      for (const p of parseLoss(await rc(inst, "status"))) st.loss.set(p.name, [...(st.loss.get(p.name) ?? []), p.loss]);
+      const now4 = parseLoss(await rc(inst, "status"));
+      for (const p of now4) st.loss.set(p.name, [...(st.loss.get(p.name) ?? []), p.loss]);
+      // для команды игрока !net: свои потери сервер плагину не говорит
+      if (now4.length) await rc(inst, `f16_loss ${Buffer.from(JSON.stringify(Object.fromEntries(now4.map((p) => [p.name, p.loss])))).toString("base64")}`);
     }
     if (now() - st.writeAt < WRITE_EVERY_MS) return;
     st.writeAt = now();

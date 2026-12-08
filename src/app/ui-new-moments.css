@@ -1,0 +1,320 @@
+/* «Переиграй свой момент»: карточки клатчей с куском радара, полоса запущенного сервера */
+.nx-mom-go {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 28px;
+  margin-top: 18px;
+  padding: 22px 26px;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #16171a;
+  color: #fff;
+}
+.nx-mom-go > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.32;
+}
+.nx-mom-go::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 1;
+  width: 6px;
+  background: #ff6a13;
+}
+.nx-mom-go[data-state="ready"]::before {
+  background: #35c46a;
+}
+.nx-mom-go > :not(img) {
+  position: relative;
+}
+.nx-mom-go > div:first-of-type {
+  flex: 1 1 320px;
+}
+.nx-mom-go small {
+  color: #ff9a5c;
+  font-size: 14px;
+  font-weight: 700;
+}
+.nx-mom-go strong {
+  display: block;
+  margin: 2px 0 4px;
+  font-family: var(--font-names);
+  font-size: clamp(22px, 2.4vw, 32px);
+  font-weight: 800;
+  line-height: 1.1;
+}
+.nx-mom-go p {
+  color: #e4e5e8;
+  font-size: 15px;
+}
+
+.nx-mom-tabs {
+  display: flex;
+  gap: 8px;
+  margin: 20px 0 14px;
+}
+.nx-mom-tabs button {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+  background: var(--nx-panel);
+  color: var(--color-fg);
+  font-family: var(--font-names);
+  font-size: 16px;
+  font-weight: 700;
+}
+.nx-mom-tabs button b {
+  margin-left: 6px;
+  color: var(--color-fg-2);
+}
+.nx-mom-tabs button[aria-pressed="true"] {
+  border-color: #ff6a13;
+  background: #ff6a13;
+  color: #16171a;
+}
+.nx-mom-tabs button[aria-pressed="true"] b {
+  color: #16171a;
+}
+
+.nx-moms {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr));
+  gap: 16px;
+}
+.nx-moms > article {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto auto 1fr auto;
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: 14px;
+  background: var(--nx-panel);
+}
+.nx-moms > article:hover {
+  border-color: #ff6a13;
+}
+.nx-mom-top {
+  position: relative;
+  height: 178px;
+  overflow: hidden;
+  background: #0f1012;
+  color: #fff;
+}
+.nx-mom-top > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.5;
+}
+/* радар квадратный: окно шире, чем выше, поэтому слой — квадрат по ширине карточки, по центру */
+.nx-mom-radar {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 100%;
+  aspect-ratio: 1;
+  transform: translateY(-50%);
+}
+.nx-mom-radar > img {
+  position: absolute;
+  max-width: none;
+  opacity: 0.85;
+}
+.nx-mom-radar > i,
+.nx-mom-radar > b {
+  position: absolute;
+  width: 15px;
+  height: 15px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #f0443a;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 0 3px rgb(0 0 0 / 0.45);
+}
+.nx-mom-radar > b {
+  width: 21px;
+  height: 21px;
+  background: #ff6a13;
+}
+.nx-mom-top > strong {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  padding: 4px 26px 4px 16px;
+  background: #16171a;
+  font-family: var(--font-names);
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 1.15;
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 100%, 0 100%);
+}
+.nx-mom-top > strong small {
+  margin: 0 7px;
+  color: #ff9a5c;
+  font-size: 17px;
+}
+.nx-mom-top > em {
+  position: absolute;
+  top: 0;
+  right: 0;
+  padding: 6px 14px 6px 24px;
+  background: #b3261e;
+  color: #fff;
+  font-family: var(--font-names);
+  font-size: 15px;
+  font-style: normal;
+  font-weight: 800;
+  clip-path: polygon(12px 0, 100% 0, 100% 100%, 0 100%);
+}
+.nx-moms > article[data-won] .nx-mom-top > em {
+  background: #1c7c41;
+}
+.nx-moms h3 {
+  padding: 14px 16px 2px;
+  font-family: var(--font-names);
+  font-size: 20px;
+  font-weight: 800;
+}
+.nx-moms h3 span {
+  color: var(--color-fg-2);
+  font-size: 16px;
+  font-weight: 700;
+}
+.nx-moms p {
+  padding: 0 16px;
+  color: var(--color-fg);
+  font-size: 15px;
+}
+.nx-moms .nx-mom-foes {
+  padding-top: 4px;
+  color: var(--color-fg-2);
+  overflow-wrap: anywhere;
+}
+.nx-mom-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 0 0 0 16px;
+}
+.nx-mom-foot > span {
+  white-space: nowrap;
+  color: var(--color-fg-2);
+  font-size: 14px;
+}
+.nx-mom-foot > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 16px 0 28px;
+  background: #ff6a13;
+  color: #16171a;
+  font-family: var(--font-names);
+  font-size: 17px;
+  font-weight: 800;
+  clip-path: polygon(16px 0, 100% 0, 100% 100%, 0 100%);
+}
+.nx-mom-foot > button:hover {
+  background: #ff8236;
+}
+.nx-mom-foot > button:disabled {
+  opacity: 0.55;
+}
+.nx-mom-foot svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* разминка: карты кнопками-плитками */
+.nx-mom-warm {
+  display: grid;
+  grid-template-columns: minmax(260px, 1fr) minmax(0, 2.4fr);
+  gap: 18px 28px;
+  align-items: center;
+  margin-top: 18px;
+  padding: 20px 22px;
+  border: 1px solid var(--color-line);
+  border-radius: 14px;
+  background: var(--nx-panel);
+}
+.nx-mom-warm h2 {
+  font-family: var(--font-names);
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.15;
+}
+.nx-mom-warm p {
+  margin-top: 6px;
+  color: var(--color-fg-2);
+  font-size: 15px;
+}
+.nx-mom-warm ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+}
+.nx-mom-warm button {
+  position: relative;
+  display: grid;
+  align-content: end;
+  width: 100%;
+  height: 96px;
+  padding: 10px 14px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #16171a;
+  color: #fff;
+  text-align: left;
+}
+.nx-mom-warm button img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.45;
+}
+.nx-mom-warm button > :not(img) {
+  position: relative;
+}
+.nx-mom-warm button svg {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 22px;
+  height: 22px;
+  color: #ff6a13;
+}
+.nx-mom-warm button strong {
+  font-family: var(--font-names);
+  font-size: 19px;
+  font-weight: 800;
+}
+.nx-mom-warm button small {
+  color: #e4e5e8;
+  font-size: 13px;
+}
+.nx-mom-warm button:hover {
+  outline: 2px solid #ff6a13;
+}
+.nx-mom-warm button:disabled {
+  opacity: 0.6;
+}
+@media (max-width: 860px) {
+  .nx-mom-warm {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .nx-mom-warm ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

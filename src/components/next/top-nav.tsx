@@ -14,6 +14,7 @@ const ITEMS: NavItem[] = [
   { href: "/lobbies", label: tr("Лобби"), match: ["/lobbies", "/lobby"] },
   { href: "/tournaments", label: tr("Турниры"), match: ["/tournaments"] },
   { href: "/matches", label: tr("Матчи"), match: ["/matches"] },
+  { href: "/moments", label: tr("Моменты"), match: ["/moments"] },
   { href: "/stats", label: tr("Рейтинг"), match: ["/stats", "/players", "/ranking"] },
   { href: "/teams", label: tr("Команды"), match: ["/teams", "/team", "/find", "/join"] },
   { href: "/chat", label: tr("Чат"), match: ["/chat"] },

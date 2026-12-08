@@ -46,7 +46,8 @@ export type AgentCommand = Narrow<
     | "prefetch_maps"
     | "self_check"
     | "replay_failed_events"
-    | "restore_round";
+    | "restore_round"
+    | "moment";
     payload: Record<string, unknown>;
     status: "pending" | "sent" | "done" | "error";
   }

@@ -11,6 +11,7 @@ import os from "node:os";
 import path from "node:path";
 import { createSkins } from "../server/agent/skins.mjs";
 import { createOwnMatchzy } from "../server/agent/own-matchzy.mjs";
+import { createMoments } from "../server/agent/moments.mjs";
 import { createQuality, parseLoss } from "../server/agent/quality.mjs";
 import { captureHang, staleDumps } from "../server/agent/hangdump.mjs";
 import { createAutostart, matchRosterCount, onlineRosterCount, rosterIds } from "../server/agent/autostart.mjs";
@@ -290,6 +291,45 @@ try {
     assert.equal(read(path.join(plugin, "MatchZy.dll")), "official");
     assert.equal(read(path.join(plugin, "matchzy.db")), "stats");
     assert.equal(await go(true), false, "the old logic takes over again");
+  });
+
+  await test("Момент: запасной сервер поднимается, помечен занятым, гаснет, когда игрок ушёл; ошибка его не оставляет", async () => {
+    const serverDir = path.join(dir, "moment-srv");
+    const marks = new Set();
+    const asked = [];
+    let running = false, humans = 0, t = 5_000_000, phase = "Off", broken = false;
+    const inst = { name: "CS2-04" };
+    const m = createMoments({
+      serverDir, log: () => {}, now: () => t, sleep: async (ms) => void (t += ms),
+      fetchMoment: async (p) => (p.round === 9 ? null : { map: "de_mirage", foes: [{}] }),
+      isRunning: () => running, start: async () => void (running = true), stop: async () => void (running = false),
+      mark: (n, on) => (on ? marks.add(n) : marks.delete(n)),
+      rc: async (_i, c) => {
+        asked.push(c);
+        if (c === "f16_parts") return "F16 MatchZy 1: menu";
+        if (c === "status") return `players  : ${humans} humans, 3 bots`;
+        if (c === "f16_moment") return `{"f16":"moment","phase":"${phase}"}`;
+        if (c.startsWith("f16_moment ")) return broken ? "момент не найден" : ((phase = "Live"), "moment de_mirage r5");
+        return "";
+      },
+    });
+    const wish = { analysis: "11111111-1111-4111-8111-111111111111", round: 5, steam_id: "76561198000000001", password: "12 34;quit" };
+    assert.equal((await m.run(inst, { ...wish, round: 9 })).ok, false);
+    assert.equal(running, false);
+    assert.equal((await m.run(inst, wish)).ok, true);
+    assert.ok(running && marks.has("CS2-04"));
+    assert.ok(asked.includes('sv_password "1234"'), "only digits reach the console");
+    humans = 1;
+    await m.watch(inst);
+    humans = 0;
+    await m.watch(inst);
+    assert.ok(running);
+    t += 4 * 60_000;
+    await m.watch(inst);
+    assert.ok(!running && !marks.has("CS2-04"));
+    broken = true;
+    assert.equal((await m.run(inst, wish)).ok, false);
+    assert.ok(!running && !marks.size);
   });
 
   await test("Снимок зависшего сервера: хранятся последние три, ошибка снимка не мешает перезапуску", async () => {

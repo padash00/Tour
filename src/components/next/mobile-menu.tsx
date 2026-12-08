@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { BarChart3, Crosshair, Crown, Home, LogOut, Mail, Medal, Menu as MenuIcon, MessagesSquare, Search, Settings, Shield, Trophy, User, Users, X } from "lucide-react";
+import { BarChart3, Crosshair, Crown, Home, LogOut, Mail, Medal, Menu as MenuIcon, MessagesSquare, RotateCcw, Search, Settings, Shield, Trophy, User, Users, X } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { createPortal } from "react-dom";
@@ -23,6 +23,7 @@ const TILES: Item[] = [
   { href: "/lobbies", label: tr("Лобби"), match: ["/lobbies", "/lobby"], Icon: Users },
   { href: "/tournaments", label: tr("Турниры"), match: ["/tournaments"], Icon: Trophy },
   { href: "/matches", label: tr("Матчи"), match: ["/matches"], Icon: Crosshair },
+  { href: "/moments", label: tr("Моменты"), match: ["/moments"], Icon: RotateCcw },
   { href: "/stats", label: tr("Рейтинг"), match: ["/stats", "/players"], Icon: BarChart3 },
   { href: "/teams", label: tr("Команды"), match: ["/teams", "/team"], Icon: Shield },
   { href: "/ranking", label: tr("Рейтинг команд"), match: ["/ranking"], Icon: Medal },

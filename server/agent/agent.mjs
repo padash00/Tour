@@ -49,6 +49,7 @@ import { createDropGuard } from "./dropguard.mjs";
 import { createHangGuard } from "./hangguard.mjs";
 import { captureHang } from "./hangdump.mjs";
 import { createQuality } from "./quality.mjs";
+import { createMoments } from "./moments.mjs";
 import { ensureUpnp } from "./upnp.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -492,7 +493,7 @@ function runHostCommand(cmd) {
     }).catch((e) => log("command journal failed", e.message));
 }
 
-const COMMAND_TIMEOUT_MS = { restart: 170_000 }; // перезапуск с матчем — подъём и загрузка бэкапа
+const COMMAND_TIMEOUT_MS = { restart: 170_000, moment: 110_000 }; // перезапуск с матчем — подъём и загрузка бэкапа
 const TIMED_OUT = Symbol("timeout");
 
 /** Команда инстанса — в его очередь. Тайм-аут отчитывается сразу, но очередь ждёт настоящего конца команды */
@@ -560,6 +561,9 @@ async function execute(cmd) {
       for (const id of humans) await rc(inst, `kickid ${id} "Матч окончен — спасибо за игру! F16 Arena"`).catch(() => {});
       return { ok: true, result: humans.length ? `${result} · выпущено игроков: ${humans.length}` : result };
     }
+    case "moment":
+      if (recovery.assignments[inst.name] || (laneActive.get(inst.name) !== "moment" && laneActive.has(inst.name))) return { ok: false, result: "сервер занят" };
+      return moments.run(inst, cmd.payload);
     case "rcon":
       return { ok: true, result: (await rc(inst, String(cmd.payload.command))).trim() };
     case "restore_round": {
@@ -770,6 +774,28 @@ const pluginCtx = {
 const skins = createSkins(pluginCtx);
 const ownMatchzy = createOwnMatchzy({ ...pluginCtx, tools: skins.tools });
 
+// «Переиграй свой момент» — на запасных серверах
+const moments = createMoments({
+  serverDir: SERVER_DIR,
+  fetchMoment: async (p) => {
+    const q = p.warmup ? new URLSearchParams({ warmup: String(p.warmup), steam: String(p.steam_id) }) : new URLSearchParams({ id: String(p.analysis), round: String(p.round), steam: String(p.steam_id) });
+    const res = await fetch(`${config.siteUrl}/api/agent/analysis/moments?${q}`, { headers: { Authorization: `Bearer ${config.token}` }, signal: AbortSignal.timeout(20_000) });
+    return res.ok ? res.json() : null;
+  },
+  rc,
+  start: (name) => runStartScript(name, false),
+  stop: (name) => runStartScript(name, true),
+  isRunning: (inst) => snapshots[inst.name]?.report?.running === true,
+  mark: (name, on) => (on ? busyInstances.set(name, "moment") : busyInstances.delete(name)),
+  log,
+});
+async function momentsLoop() {
+  for (;;) {
+    for (const inst of INSTANCES.filter((i) => i.role === "reserve")) if (!laneActive.has(inst.name) && !busy) await moments.watch(inst).catch((e) => log(`момент ${inst.name}: ${e?.message ?? e}`));
+    await sleep(15_000);
+  }
+}
+
 // Скины игроков: сайт ↔ база плагина. Отдельный цикл — не задерживает приём команд.
 const skinSync = createSkinSync({ serverDir: SERVER_DIR, f16Dir: F16_DIR, api, log });
 async function skinSyncLoop() {
@@ -795,5 +821,6 @@ log(`F16 Server Agent → ${config.siteUrl} · инстансов: ${INSTANCES.l
 await refreshHostInfo(true).catch(() => {});
 for (const inst of INSTANCES) probeLoop(inst);
 housekeepingLoop();
+momentsLoop();
 skinSyncLoop();
 await syncLoop();
