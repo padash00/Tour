@@ -9,7 +9,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
-import { onlineRosterCount, rosterIds } from "../server/agent/autostart.mjs";
+import { captureHang, staleDumps } from "../server/agent/hangdump.mjs";
+import { createAutostart, matchRosterCount, onlineRosterCount, rosterIds } from "../server/agent/autostart.mjs";
 import { installBundle, localBundleVersion, missingImports, rejectedBundleVersion, rollbackBundle } from "../server/agent/bundle.mjs";
 import { createRecorder, demoFileName } from "../server/agent/recorder.mjs";
 process.env.F16_STATE_POLL_MS = "5";
@@ -174,6 +175,43 @@ try {
     assert.deepEqual(onlineRosterCount({ cfg, statusJson: null, status, a2sPlayers: 9 }), { count: 2, source: "status" });
     // ни в одном ответе нет SteamID (неизвестный формат) — как раньше, A2S минус GOTV
     assert.deepEqual(onlineRosterCount({ cfg, statusJson: null, status: "Unknown command", a2sPlayers: 5 }), { count: 4, source: "a2s" });
+  });
+
+  await test("Автостарт: игрока нет в status_json, но матч видит весь состав — карта стартует; вышел — ждём", async () => {
+    const stateDir = path.join(dir, "autostart-blank");
+    mkdirSync(path.join(stateDir, "match-configs"), { recursive: true });
+    const ids = (from) => Object.fromEntries([0, 1, 2, 3, 4].map((i) => [`7656119800000000${from + i}`, "p"]));
+    const cfg = { players_per_team: 5, num_maps: 3, maplist: ["de_dust2", "de_mirage"], team1: { players: ids(0) }, team2: { players: ids(5) } };
+    writeFileSync(path.join(stateDir, "match-configs", "m1.json"), JSON.stringify(cfg));
+    assert.equal(matchRosterCount(cfg, { team1: { connected_clients: 4 }, team2: { connected_clients: 6 } }), 9);
+    assert.equal(matchRosterCount(cfg, null), 0);
+    const clients = [...rosterIds(cfg).slice(0, 9).map((steamid64) => ({ steamid64, bot: false })), { steamid64: "0", bot: false, name: "" }];
+    const run = async (n1, n2) => {
+      const sent = [];
+      const auto = createAutostart({ stateDir, log: () => {}, hud: { warmup: async () => {}, clear: async () => {} }, rc: async (_i, c) => (sent.push(c), c === "status_json" ? JSON.stringify({ server: { clients } }) : "") });
+      const get5 = { matchid: 7, map_number: 1, gamestate: "warmup", team1: { connected_clients: n1 }, team2: { connected_clients: n2 } };
+      const real = Date.now;
+      try {
+        for (const at of [0, 16_000]) {
+          Date.now = () => 1_000_000 + at;
+          await auto.tick({ name: "CS2-01" }, { matchid: 7, match_id: "m1", payload: { lobby: true } }, { players: 11 }, get5);
+        }
+      } finally {
+        Date.now = real;
+      }
+      return sent.includes("css_start");
+    };
+    assert.equal(await run(5, 5), true);
+    assert.equal(await run(5, 4), false);
+  });
+
+  await test("Снимок зависшего сервера: хранятся последние три, ошибка снимка не мешает перезапуску", async () => {
+    assert.deepEqual(staleDumps([{ name: "a", at: 1 }, { name: "c", at: 3 }, { name: "b", at: 2 }]), ["a"]);
+    const said = [];
+    const ctx = { stateDir: path.join(dir, "hang"), inst: { name: "CS2-02", port: 27115 }, log: (s) => said.push(s) };
+    assert.match(await captureHang({ ...ctx, run: async () => '{"cpu":0,"threads":90,"mb":12}' }), /CS2-02_.*\.dmp$/);
+    assert.equal(await captureHang({ ...ctx, run: async () => { throw new Error("нет"); } }), null);
+    assert.match(said[1], /не сделан: нет/);
   });
 
   await test("Command journal delivers every result past a failure and parks permanent 4xx rejections", async () => {
@@ -584,23 +622,23 @@ try {
     assert.match(r2.result, /карта 3, счёт серии 1:1.*Раунд восстановить не удалось/);
     assert.equal(server.map_number, 2);
   });
-  await test("Hung server: restarted after 150 s of silence, but not while starting up, busy with a command, or stopped", async () => {
+  await test("Hung server: restarted after 75 s of silence, but not while starting up, busy with a command, or stopped", async () => {
     let t = 0;
     const hung = [];
     const guard = createHangGuard({ onHang: (n) => hung.push(n), now: () => t });
     const tick = (name, o, ms = 5000) => ((t += ms), guard.observe(name, { running: true, ...o }));
-    // только что запущен и ещё ни разу не ответил — ждём шесть минут, а не две с половиной
+    // только что запущен и ещё ни разу не ответил — ждём шесть минут, а не 75 секунд
     for (let i = 0; i < 60; i++) tick("A", { answered: false });
     await Promise.resolve();
     assert.deepEqual(hung, []);
     tick("A", { answered: true });
     // молчит во время команды сайта — время не идёт
     for (let i = 0; i < 60; i++) tick("A", { answered: false, skip: true });
-    for (let i = 0; i < 29; i++) tick("A", { answered: false });
+    for (let i = 0; i < 14; i++) tick("A", { answered: false });
     await Promise.resolve();
-    assert.deepEqual(hung, [], "145 s of silence is not enough");
+    assert.deepEqual(hung, [], "70 s of silence is not enough");
     tick("A", { answered: true });
-    for (let i = 0; i < 31; i++) tick("A", { answered: false });
+    for (let i = 0; i < 16; i++) tick("A", { answered: false });
     await Promise.resolve();
     assert.deepEqual(hung, ["A"]);
     // после перезапуска счёт — с первого ответа нового процесса, второй раз подряд не стреляет

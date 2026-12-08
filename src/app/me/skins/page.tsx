@@ -7,7 +7,7 @@ import { requirePlayer } from "@/lib/auth";
 import { isPremium } from "@/lib/premium";
 import { getT } from "@/lib/i18n/server";
 import { isServerSkins } from "@/lib/settings";
-import { enforceSkinSubscription, getLoadout } from "@/lib/skins";
+import { getLoadout } from "@/lib/skins";
 import { Button, Container, Eyebrow, PageTitle } from "@/components/ds";
 import { SkinEditor } from "@/components/skins/editor";
 
@@ -20,8 +20,6 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function SkinsPage() {
   const t = await getT();
   const player = await requirePlayer("/me/skins");
-  // подписки нет — раскраски и перчатки снимаются сразу, не дожидаясь обхода
-  if (!isPremium(player.premium_until)) await enforceSkinSubscription([player.steam_id]).catch(() => {});
   const [view, enabled] = await Promise.all([getLoadout(player.steam_id), isServerSkins().catch(() => true)]);
   const upsell = !isPremium(player.premium_until) && (
     <div className="mb-6 flex flex-wrap items-center gap-4 rounded-surface border border-premium/45 bg-premium/[0.08] p-4">
@@ -30,7 +28,7 @@ export default async function SkinsPage() {
       </span>
       <div className="min-w-0 flex-1">
         <div className="text-[16px] font-bold text-fg">{t("Раскраски открываются с подпиской F16")}</div>
-        <p className="mt-0.5 text-[14px] leading-relaxed text-fg-2">{t("Без подписки можно выбрать любой нож без раскраски. Раскраски оружия и ножа и перчатки — с подпиской.")}</p>
+        <p className="mt-0.5 text-[14px] leading-relaxed text-fg-2">{view.saved > 0 ? t("Ваш прежний набор сохранён и вернётся сам, когда подписка снова заработает. А пока можно выбрать любой нож без раскраски.") : t("Без подписки можно выбрать любой нож без раскраски. Раскраски оружия и ножа и перчатки — с подпиской.")}</p>
       </div>
       <Button href="/me/settings/premium" size="sm" icon={<Crown />}>{t("Разблокировать с подпиской")}</Button>
     </div>

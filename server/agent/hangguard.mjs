@@ -6,7 +6,7 @@
 // (только что запущен, или агент сам перезапустился рядом с уже зависшим сервером) — ждём дольше: шесть минут.
 // Во время команды сайта, автоподъёма и обслуживания время не считаем: сервер занят по делу.
 
-export const HANG_AFTER_MS = 150_000;
+export const HANG_AFTER_MS = 75_000;
 export const HANG_AFTER_START_MS = 360_000;
 
 export function createHangGuard({ onHang, log = () => {}, now = Date.now, afterMs = HANG_AFTER_MS, afterStartMs = HANG_AFTER_START_MS }) {

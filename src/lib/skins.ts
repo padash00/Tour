@@ -1,7 +1,8 @@
 import "server-only";
 import { db } from "@/lib/supabase";
 import { isPremium } from "@/lib/premium";
-import { applyOp, parseLoadout, parseOp, type Loadout, type SkinOp } from "@/lib/skins-core";
+import { applyOp, parseLoadout, parseOp, restoreOps, savePaints, type Loadout, type SkinOp } from "@/lib/skins-core";
+import type { Json } from "@/lib/database.types";
 
 /** Сколько неприменённых изменений одного игрока держим в очереди (защита от накрутки) */
 export const PENDING_LIMIT = 300;
@@ -16,7 +17,13 @@ export type LoadoutView = {
   stale: boolean;
   /** когда набор последний раз пришёл с сервера; null — на сервере набора ещё нет */
   syncedAt: string | null;
+  /** сколько раскрасок снято без подписки и вернётся вместе с ней */
+  saved: number;
 };
+
+/** Набор, снятый без подписки (player_skins.data.saved) */
+const savedOf = (data: unknown) => parseLoadout((data as { saved?: unknown } | null)?.saved);
+const withSaved = (loadout: Loadout, saved: Loadout) => (saved.skins.length ? { ...loadout, saved } : loadout) as unknown as Json;
 
 /** Набор игрока: зеркало с сервера + изменения с сайта, которые агент ещё не перенёс */
 export async function getLoadout(steamId: string): Promise<LoadoutView> {
@@ -35,6 +42,7 @@ export async function getLoadout(steamId: string): Promise<LoadoutView> {
     pending: pending.length,
     stale: pending.length > 0 && Date.now() - Date.parse(pending[0].created_at) > STALE_MS,
     syncedAt: mirror.data?.synced_at ?? null,
+    saved: savedOf(mirror.data?.data).skins.length,
   };
 }
 
@@ -57,17 +65,19 @@ export function stripOps(loadout: Loadout): SkinOp[] {
 
 let lastSweep = 0;
 /**
- * Подписка кончилась (или её не было) — раскраски и перчатки снимаются сами.
- * steamIds — проверить этих игроков сейчас; без аргумента — все наборы, не чаще раза в 10 минут.
- * Игроков, у которых уже есть правки в очереди, не трогаем: снимем на следующем проходе.
+ * Подписка кончилась (или её не было) — раскраски и перчатки снимаются сами, но набор запоминается.
+ * Подписка снова есть — запомненный набор возвращается.
+ * steamIds — проверить этих игроков сейчас; без аргумента — все наборы, не чаще раза в 2 минуты.
+ * Игроков, у которых уже есть правки в очереди, не трогаем: следующий проход.
+ * Вызывать только из обмена с агентом: он один пишет player_skins, иначе две записи разом потеряли бы запомненное.
  */
 export async function enforceSkinSubscription(steamIds?: string[]) {
   if (!steamIds) {
-    if (Date.now() - lastSweep < 10 * 60_000) return;
+    if (Date.now() - lastSweep < 2 * 60_000) return;
     lastSweep = Date.now();
   } else if (!steamIds.length) return;
   // пока идёт игра, базу плагина не трогаем: 05.12.2026 два сервера подряд зависли, когда у игроков на сервере
-  // десятками снимались раскраски. Снимем после игры — общий проход раз в 10 минут это подхватит
+  // десятками снимались раскраски. Снимем и вернём после игры — общий проход это подхватит
   const [{ count: games }, { count: matches }] = await Promise.all([
     db().from("lobby_games").select("id", { count: "exact", head: true }).in("status", ["waiting", "live"]),
     db().from("matches").select("id", { count: "exact", head: true }).in("status", ["ready", "live"]),
@@ -79,17 +89,37 @@ export async function enforceSkinSubscription(steamIds?: string[]) {
   let q = db().from("player_skins").select("steam_id, data").limit(2000);
   if (steamIds) q = q.in("steam_id", steamIds);
   const { data: rows } = await q;
-  const painted = (rows ?? []).map((r) => ({ steam_id: r.steam_id, ops: stripOps(parseLoadout(r.data)) })).filter((r) => r.ops.length);
-  if (!painted.length) return;
-  const ids = painted.map((r) => r.steam_id);
+  const sets = (rows ?? [])
+    .map((r) => {
+      const loadout = parseLoadout(r.data);
+      return { steam_id: r.steam_id, loadout, saved: savedOf(r.data), strip: stripOps(loadout) };
+    })
+    .filter((r) => r.strip.length || r.saved.skins.length);
+  if (!sets.length) return;
+  const ids = sets.map((r) => r.steam_id);
   const [{ data: players }, { data: queued }] = await Promise.all([
-    db().from("players").select("steam_id, premium_until").in("steam_id", ids),
-    db().from("skin_ops").select("steam_id").in("steam_id", ids).is("applied_at", null),
+    db().from("players").select("steam_id, premium_until").in("steam_id", ids).throwOnError(),
+    db().from("skin_ops").select("steam_id").in("steam_id", ids).is("applied_at", null).throwOnError(),
   ]);
   const paid = new Set((players ?? []).filter((p) => isPremium(p.premium_until)).map((p) => p.steam_id));
   const busy = new Set((queued ?? []).map((r) => r.steam_id));
-  const insert = painted.filter((r) => !paid.has(r.steam_id) && !busy.has(r.steam_id)).flatMap((r) => r.ops.map((op) => ({ steam_id: r.steam_id, op })));
-  if (insert.length) await db().from("skin_ops").insert(insert);
+  const store = (steamId: string, loadout: Loadout, saved: Loadout) => db().from("player_skins").update({ data: withSaved(loadout, saved) }).eq("steam_id", steamId).throwOnError();
+  const queue = async (steamId: string, ops: SkinOp[]) => {
+    if (ops.length) await db().from("skin_ops").insert(ops.map((op) => ({ steam_id: steamId, op }))).throwOnError();
+  };
+  for (const r of sets) {
+    if (busy.has(r.steam_id)) continue;
+    if (paid.has(r.steam_id)) {
+      if (!r.saved.skins.length) continue;
+      // сначала очередь, потом забываем: обрыв посередине вернёт набор ещё раз, а не потеряет его
+      await queue(r.steam_id, restoreOps(r.saved, r.loadout));
+      await store(r.steam_id, r.loadout, parseLoadout(null));
+    } else if (r.strip.length) {
+      // сначала запоминаем, потом снимаем
+      await store(r.steam_id, r.loadout, savePaints(r.saved, r.loadout));
+      await queue(r.steam_id, r.strip);
+    }
+  }
 }
 
 export type AgentSkinState = { steam_id: string; data: unknown };
@@ -103,7 +133,13 @@ export type AgentSkinAck = { id: number; error?: string | null };
 export async function exchangeWithAgent(state: AgentSkinState[], acks: AgentSkinAck[]) {
   const now = new Date().toISOString();
   if (state.length) {
-    const rows = state.map((s) => ({ steam_id: s.steam_id, data: parseLoadout(s.data), synced_at: now }));
+    // с сервера приходит только то, что надето; запомненный набор переносим из прежней записи
+    const kept = new Map<string, Loadout>();
+    for (let i = 0; i < state.length; i += 200) {
+      const { data } = await db().from("player_skins").select("steam_id, data").in("steam_id", state.slice(i, i + 200).map((s) => s.steam_id)).throwOnError();
+      for (const r of data ?? []) kept.set(r.steam_id, savedOf(r.data));
+    }
+    const rows = state.map((s) => ({ steam_id: s.steam_id, data: withSaved(parseLoadout(s.data), kept.get(s.steam_id) ?? parseLoadout(null)), synced_at: now }));
     await db().from("player_skins").upsert(rows).throwOnError();
   }
   for (const ack of acks) {

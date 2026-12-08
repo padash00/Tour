@@ -30,6 +30,16 @@ export function onlineRosterCount({ cfg, statusJson, status, a2sPlayers }) {
   return { count: Math.max(0, (a2sPlayers ?? 0) - 1), source: "a2s" };
 }
 
+/**
+ * Сколько игроков состава видит сам матч (get5_status MatchZy). Не больше состава каждой команды:
+ * в момент смены карты MatchZy на секунды показывает 4+6.
+ * Нужен, потому что status_json CS2 после смены карты иногда отдаёт игрока пустой строкой без SteamID
+ * (08.12.2026: все десять на сервере, а автостарт три минуты ждал «9/10»).
+ */
+export function matchRosterCount(cfg, get5) {
+  return ["team1", "team2"].reduce((n, t) => n + Math.min(Number(get5?.[t]?.connected_clients) || 0, Object.keys(cfg?.[t]?.players ?? {}).length), 0);
+}
+
 /** ctx: { stateDir, rc(inst, command), log, hud } */
 export function createAutostart({ stateDir, rc, log, hud }) {
   const state = {}; // { [instance]: { key, since, announced, done } }
@@ -69,7 +79,9 @@ export function createAutostart({ stateDir, rc, log, hud }) {
     let st = state[inst.name];
     if (!st || st.key !== key) st = state[inst.name] = { key, since: null, announced: false, done: false };
     if (st.done) return;
-    const { count, source } = await countOnline(inst, cfg, info);
+    const seen = await countOnline(inst, cfg, info);
+    const inMatch = matchRosterCount(cfg, get5);
+    const { count, source } = inMatch > seen.count ? { count: inMatch, source: "get5_status" } : seen;
     if (!st.announced) {
       st.announced = true;
       const total = cfg?.num_maps ? ` из ${cfg.num_maps}` : "";

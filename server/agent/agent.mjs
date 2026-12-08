@@ -46,6 +46,7 @@ import { createSkinSync } from "./skin-sync.mjs";
 import { createTechPause } from "./techpause.mjs";
 import { createDropGuard } from "./dropguard.mjs";
 import { createHangGuard } from "./hangguard.mjs";
+import { captureHang } from "./hangdump.mjs";
 import { ensureUpnp } from "./upnp.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -306,6 +307,7 @@ const hangGuard = createHangGuard({
     inLane(name, async () => {
       const inst = INSTANCES.find((i) => i.name === name);
       if (!inst || busy) return;
+      await captureHang({ stateDir: STATE_DIR, inst, log });
       if (recovery.assignments[name]) return recovery.recoverNow(inst, { reason: "hang" });
       openJoinApplied.delete(name);
       autostart.forget(name);

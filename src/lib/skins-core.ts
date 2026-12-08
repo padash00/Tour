@@ -127,6 +127,35 @@ export function applyOp(loadout: Loadout, op: SkinOp): Loadout {
   return { ...loadout, gloves, skins };
 }
 
+/**
+ * Снятый без подписки набор, который вернётся вместе с ней. Лежит рядом с зеркалом: player_skins.data.saved.
+ * Уже сохранённое главнее: то, что игрок без подписки примерил в игре, не затирает его прежний набор.
+ */
+export function savePaints(saved: Loadout, current: Loadout): Loadout {
+  const out: Loadout = { skins: [...saved.skins], knife: {}, gloves: { ...saved.gloves } };
+  const gloveIds = new Set(Object.values(current.gloves));
+  for (const t of SKIN_TEAMS) {
+    const d = current.gloves[t];
+    if (!d || out.gloves[t]) continue;
+    out.gloves[t] = d;
+    out.skins.push(...current.skins.filter((x) => x.t === t && x.d === d));
+  }
+  for (const x of current.skins) if (!gloveIds.has(x.d) && !out.skins.some((y) => y.t === x.t && y.d === x.d)) out.skins.push(x);
+  return out;
+}
+
+/** Правки, которые возвращают сохранённый набор. Что игрок уже выбрал заново — не трогаем */
+export function restoreOps(saved: Loadout, current: Loadout): SkinOp[] {
+  const ops: SkinOp[] = [];
+  const gloveIds = new Set(Object.values(saved.gloves));
+  for (const t of SKIN_TEAMS) {
+    const g = saved.skins.find((x) => x.t === t && x.d === saved.gloves[t]);
+    if (g && !current.gloves[t]) ops.push({ k: "glove", t, d: g.d, p: g.p, w: g.w, s: g.s });
+  }
+  for (const x of saved.skins) if (!gloveIds.has(x.d) && !current.skins.some((y) => y.t === x.t && y.d === x.d)) ops.push({ k: "skin", ...x });
+  return ops;
+}
+
 /** Название износа по float — как в игре */
 export function wearName(w: number): string {
   if (w < 0.07) return "Прямо с завода";

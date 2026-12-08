@@ -97,6 +97,31 @@ try {
   assert.equal(freeView.loadout.knife[2], "weapon_knife_butterfly");
   ok("No subscription: paints and gloves are taken off by themselves, the knife model stays");
 
+  // ── подписка вернулась — возвращается и набор; примеренное без подписки и выбранное заново его не портит
+  const realNow = Date.now;
+  const later = async (min: number) => { const at = realNow() + min * 60_000; Date.now = () => at; try { return (await S.exchangeWithAgent([], [])).filter((o) => o.steam_id === FREE); } finally { Date.now = realNow; } };
+  assert.equal(freeView.saved, 2, "the set taken off is remembered");
+  const tried = { skins: [{ t: 3, d: 7, p: 1, w: 0.5, s: 0, n: null, st: 0 }, { t: 2, d: 9, p: 344, w: 0.2, s: 3, n: "x", st: 1 }], knife: painted.knife, gloves: {} };
+  const strip2 = (await S.exchangeWithAgent([{ steam_id: FREE, data: tried }], [])).filter((o) => o.steam_id === FREE);
+  assert.equal(strip2.length, 2);
+  await S.exchangeWithAgent([{ steam_id: FREE, data: { skins: [], knife: painted.knife, gloves: {} } }], strip2.map((o) => ({ id: o.id })));
+  assert.equal((await later(5)).length, 0, "still no subscription: nothing comes back");
+  await sql.query("update players set premium_until = now() + interval '30 days' where steam_id = $1", [FREE]);
+  await sql.query("insert into player_skins(steam_id, data) values($1, '{}') on conflict do nothing", [ME]);
+  const back = await later(10);
+  assert.deepEqual(back.map((o) => o.op), [
+    { k: "glove", t: 2, d: 5030, p: 10038, w: 0.1, s: 0 },
+    { k: "skin", t: 3, d: 7, p: 1449, w: 0.01, s: 0, n: null, st: 0 },
+    { k: "skin", t: 2, d: 9, p: 344, w: 0.2, s: 3, n: "x", st: 1 },
+  ]);
+  for (const o of back) assert.ok(agent.opSql(FREE, o.op), "the server PC understands every restoring edit");
+  await S.exchangeWithAgent([{ steam_id: FREE, data: painted }], back.map((o) => ({ id: o.id })));
+  assert.equal((await S.getLoadout(FREE)).saved, 0);
+  assert.equal((await later(15)).length, 0, "restored once");
+  const own = core.parseLoadout({ skins: [{ t: 3, d: 7, p: 2, w: 0, s: 0 }], knife: {}, gloves: {} });
+  assert.deepEqual(core.restoreOps(core.parseLoadout(painted), own).map((o) => o.k), ["glove"], "a paint chosen anew is kept");
+  ok("Subscription is back: the remembered paints and gloves return once; trying skins without it does not spoil them");
+
   // ── SQL для базы плагина
   assert.equal(agent.opSql("7656119800000000x", { k: "reset", t: 3, d: 7 }), null, "steam id must be 17 digits");
   assert.equal(agent.opSql(ME, { k: "knife", t: 2, v: "weapon_knife'; x" }), null);
