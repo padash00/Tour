@@ -17,6 +17,16 @@ export function readMatchConfig(stateDir, matchId) {
   }
 }
 
+/** Что уже встроено в наш MatchZy: plugins/MatchZy/f16.json { "parts": ["hud", …] }; обычный MatchZy — пусто */
+export function matchzyParts(serverDir) {
+  try {
+    const { parts } = JSON.parse(readFileSync(path.join(serverDir, "game", "csgo", "addons", "counterstrikesharp", "plugins", "MatchZy", "f16.json"), "utf8"));
+    return Array.isArray(parts) ? parts : [];
+  } catch {
+    return [];
+  }
+}
+
 /** ctx: { serverDir, stateDir, siteUrl, instances, rc(inst, command), log } */
 export function createHud({ serverDir, stateDir, siteUrl, instances, rc, log }) {
   const hudDir = path.join(serverDir, "game", "csgo", "addons", "counterstrikesharp", "plugins", "F16Hud");
@@ -28,6 +38,8 @@ export function createHud({ serverDir, stateDir, siteUrl, instances, rc, log }) 
     if (Date.now() - checkedAt < 10 * 60_000) return;
     if (hasAssignments) return;
     checkedAt = Date.now();
+    // табло уже внутри нашего MatchZy (f16.json кладётся вместе со сборкой) — отдельный плагин не ставим
+    if (matchzyParts(serverDir).includes("hud")) return;
     const res = await fetch(`${siteUrl}/agent/F16Hud.dll`, { signal: AbortSignal.timeout(20_000) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const buf = Buffer.from(await res.arrayBuffer());

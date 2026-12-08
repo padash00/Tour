@@ -42,11 +42,13 @@ import { createMatchLoader } from "./match-load.mjs";
 import { createRecovery, latestBackup } from "./recovery.mjs";
 import { createRelay } from "./relay.mjs";
 import { createSkins } from "./skins.mjs";
+import { createOwnMatchzy } from "./own-matchzy.mjs";
 import { createSkinSync } from "./skin-sync.mjs";
 import { createTechPause } from "./techpause.mjs";
 import { createDropGuard } from "./dropguard.mjs";
 import { createHangGuard } from "./hangguard.mjs";
 import { captureHang } from "./hangdump.mjs";
+import { createQuality } from "./quality.mjs";
 import { ensureUpnp } from "./upnp.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -129,6 +131,7 @@ const recovery = createRecovery({
 });
 const hud = createHud({ serverDir: SERVER_DIR, stateDir: STATE_DIR, siteUrl: config.siteUrl, instances: INSTANCES, rc, log });
 const autostart = createAutostart({ stateDir: STATE_DIR, rc, log, hud });
+const quality = createQuality({ stateDir: STATE_DIR, rc, log });
 // банк техпаузы: 2 минуты на команду на карту (techpause.mjs)
 const findByMatch = (matchid, token) => INSTANCES.find((i) => {
   const a = recovery.assignments[i.name];
@@ -282,6 +285,7 @@ async function probeInstance(inst) {
   // матч возвращается на сервер (подъём после падения или обслуживания): для сайта он не «пропал с сервера»
   const held = recovery.holding(inst.name) ?? (restarting ? (recovery.assignments[inst.name]?.matchid ?? null) : null);
   if (!quiet) await autostart.tick(inst, recovery.assignments[inst.name], info, get5).catch((e) => log(`автостарт ${inst.name}: ${e.message}`));
+  if (!quiet) await quality.tick(inst, recovery.assignments[inst.name], get5).catch(() => {});
   if (!quiet && recorder) await recorder.tick(inst, recovery.assignments[inst.name], get5, info).catch((e) => log(`демо ${inst.name}: ${e.message}`));
   snapshots[inst.name] = {
     at: Date.now(),
@@ -741,7 +745,9 @@ async function housekeepingLoop() {
       log(`язык сервера: ${e.message}`);
     }
     await hud.ensurePlugin(Object.keys(recovery.assignments).length > 0).catch((e) => log(`F16Hud: ${e.message}`));
-    await skins.ensure(skinsWanted, skinParts, skinsMenu, uiAddon).catch((e) => log(`скины: ${e.message}`));
+    // есть своя сборка MatchZy — скины внутри неё; нет — прежние отдельные плагины
+    const own = await ownMatchzy.ensure(skinsWanted, skinParts, skinsMenu, uiAddon).catch((e) => (log(`MatchZy F16: ${e.message}`), true));
+    if (!own) await skins.ensure(skinsWanted, skinParts, skinsMenu, uiAddon).catch((e) => log(`скины: ${e.message}`));
     await refreshUpnp().catch(() => {});
     await housekeeping.ensureFirewall(demos ? DEMO_PORT : null).catch((e) => log(`брандмауэр: ${e.message}`));
     await housekeeping.ensureHiddenTasks().catch((e) => log(`планировщик: ${e.message}`));
@@ -751,7 +757,7 @@ async function housekeepingLoop() {
   }
 }
 
-const skins = createSkins({
+const pluginCtx = {
   f16Dir: F16_DIR,
   serverDir: SERVER_DIR,
   instances: INSTANCES,
@@ -760,7 +766,9 @@ const skins = createSkins({
   // матч на сервере или идёт обслуживание (обновление, прогрев) — плагины не трогаем
   hasMatches: () => Object.keys(recovery.assignments).length > 0 || laneActive.size > 0,
   log,
-});
+};
+const skins = createSkins(pluginCtx);
+const ownMatchzy = createOwnMatchzy({ ...pluginCtx, tools: skins.tools });
 
 // Скины игроков: сайт ↔ база плагина. Отдельный цикл — не задерживает приём команд.
 const skinSync = createSkinSync({ serverDir: SERVER_DIR, f16Dir: F16_DIR, api, log });

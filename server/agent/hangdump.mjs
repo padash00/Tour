@@ -17,14 +17,16 @@ export function staleDumps(files, keep = KEEP_DUMPS) {
 // 0x1A26: рабочая память, описатели, выгруженные модули, карта памяти, сведения о потоках
 const SCRIPT = `
 $ErrorActionPreference = 'Stop'
-Add-Type -Namespace F16 -Name Dbg -MemberDefinition '[DllImport("dbghelp.dll", SetLastError=true)] public static extern bool MiniDumpWriteDump(IntPtr p, int id, Microsoft.Win32.SafeHandles.SafeFileHandle f, int t, IntPtr e, IntPtr u, IntPtr c);'
+Add-Type -Namespace F16 -Name Dbg -MemberDefinition '[DllImport("dbghelp.dll", SetLastError=true)] public static extern bool MiniDumpWriteDump(IntPtr p, int id, Microsoft.Win32.SafeHandles.SafeFileHandle f, int t, IntPtr e, IntPtr u, IntPtr c); [DllImport("kernel32.dll")] public static extern bool QueryProcessCycleTime(IntPtr h, out ulong c);'
 $w = Get-CimInstance Win32_Process -Filter "Name='cs2.exe'" | Where-Object { $_.CommandLine -match ('-port\\s+' + $env:F16_PORT + '(\\s|$)') } | Select-Object -First 1
 if (-not $w) { throw 'process not found' }
 $p = Get-Process -Id $w.ProcessId
-$a = $p.TotalProcessorTime.TotalMilliseconds
+# по тактам: обычный счётчик времени показывает у CS2 почти ноль даже под нагрузкой (замер 09.12.2026)
+$a = [uint64]0; $b = [uint64]0
+[void][F16.Dbg]::QueryProcessCycleTime($p.Handle, [ref]$a)
 Start-Sleep -Milliseconds 1000
-$p.Refresh()
-$cpu = [math]::Round(($p.TotalProcessorTime.TotalMilliseconds - $a) / 10)
+[void][F16.Dbg]::QueryProcessCycleTime($p.Handle, [ref]$b)
+$cpu = [math]::Round(($b - $a) / ((Get-CimInstance Win32_Processor | Select-Object -First 1).MaxClockSpeed * 1e6) * 100)
 $f = [IO.File]::Create($env:F16_DUMP)
 try { $ok = [F16.Dbg]::MiniDumpWriteDump($p.Handle, $p.Id, $f.SafeFileHandle, 0x1A26, [IntPtr]::Zero, [IntPtr]::Zero, [IntPtr]::Zero); $err = [Runtime.InteropServices.Marshal]::GetLastWin32Error() } finally { $f.Close() }
 if (-not $ok) { Remove-Item -LiteralPath $env:F16_DUMP; throw "MiniDumpWriteDump $err" }

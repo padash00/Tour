@@ -24,6 +24,13 @@ foreach ($pkg in "mms", "css", "matchzy") {
   Write-Host "OK  $pkg"
 }
 
+# Своя сборка MatchZy — поверх официальной: иначе обновление CS2 вернуло бы обычный MatchZy без наших частей
+$own = Join-Path $repo "matchzy-f16"
+if (Test-Path (Join-Path $own "addons\counterstrikesharp\plugins\MatchZy\MatchZy.dll")) {
+  Copy-Item -Path (Join-Path $own "*") -Destination $csgo -Recurse -Force
+  Write-Host "OK  MatchZy F16"
+}
+
 # 2. gameinfo.gi: Metamod должен грузиться первым
 $gi = Join-Path $csgo "gameinfo.gi"
 $text = [IO.File]::ReadAllText($gi)

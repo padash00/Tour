@@ -152,5 +152,7 @@ export function createSkins({ f16Dir, serverDir, instances, isRunning, restart, 
     log(`скины: ${enabled ? `включены (${on}; ${mode})` : "выключены"} (перезапущено серверов: ${running.length})`);
   }
 
-  return { ensure, installed: () => installed() && guidelinesOff() };
+  // своя сборка MatchZy (own-matchzy.mjs) пользуется теми же помощниками
+  const tools = { guidelinesOff, setGuidelines, syncParts, partsDiffer, currentAddon, setAddon };
+  return { ensure, installed: () => installed() && guidelinesOff(), tools };
 }
