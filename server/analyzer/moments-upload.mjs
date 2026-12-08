@@ -2,12 +2,16 @@
 //   node moments-upload.mjs            — проход раз в 2 минуты
 //   node moments-upload.mjs --once     — один проход
 // Папка разборов — та же, что у watch.mjs; можно указать F16_ANALYZER_CACHE.
+import os from "node:os";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import zlib from "node:zlib";
 import { analyze } from "./analyze.mjs";
 import { duels, moments } from "./moments.mjs";
+
+// серверам CS2 не мешаем
+os.setPriority(0, os.constants.priority.PRIORITY_LOW);
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CACHE = process.env.F16_ANALYZER_CACHE ?? path.join(HERE, "cache");
@@ -20,7 +24,8 @@ const log = (s) => console.log(`[${new Date().toLocaleTimeString("ru-RU")}] ${s}
 async function pass() {
   const index = JSON.parse(readFileSync(path.join(CACHE, "index.json"), "utf8"));
   const done = new Set(existsSync(DONE) ? JSON.parse(readFileSync(DONE, "utf8")) : []);
-  for (const [id, x] of Object.entries(index)) {
+  // свежие игры первыми
+  for (const [id, x] of Object.entries(index).sort((a, b) => String(b[1].source).localeCompare(String(a[1].source)))) {
     if (x.kind !== "match" || done.has(id)) continue;
     const file = path.join(DEMOS, path.basename(String(x.source)));
     if (!existsSync(file)) continue;

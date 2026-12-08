@@ -30,10 +30,11 @@ export function createMoments({ serverDir, fetchMoment, rc, start, stop, isRunni
     const until = now() + ms;
     while (now() < until) {
       const out = await rc(inst, "f16_parts").catch(() => null);
-      if (out != null) return out;
+      // консоль отвечает раньше, чем загрузился MatchZy: ждём именно его
+      if (/F16 MatchZy/.test(out ?? "")) return true;
       await sleep(2000);
     }
-    return null;
+    return false;
   }
 
   async function run(inst, payload) {
@@ -43,8 +44,7 @@ export function createMoments({ serverDir, fetchMoment, rc, start, stop, isRunni
     live.set(inst.name, { since: now(), seen: false, emptyAt: null });
     try {
       if (!isRunning(inst)) await start(inst.name);
-      const parts = await waitAnswer(inst, 70_000);
-      if (!parts || !/F16 MatchZy/.test(parts)) throw new Error("сервер не ответил или на нём нет MatchZy F16");
+      if (!(await waitAnswer(inst, 80_000))) throw new Error("сервер не ответил или на нём нет MatchZy F16");
       mkdirSync(dir, { recursive: true });
       for (const f of readdirSync(dir)) if (now() - statSync(path.join(dir, f)).mtimeMs > 86_400_000) unlinkSync(path.join(dir, f));
       const file = `${String(payload.warmup ?? payload.analysis).replace(/[^\w-]/g, "")}_${Number(payload.round) || 0}_${String(payload.steam_id).replace(/\D/g, "")}.json`;

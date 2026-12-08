@@ -306,7 +306,7 @@ try {
       mark: (n, on) => (on ? marks.add(n) : marks.delete(n)),
       rc: async (_i, c) => {
         asked.push(c);
-        if (c === "f16_parts") return "F16 MatchZy 1: menu";
+        if (c === "f16_parts") return asked.filter((x) => x === c).length < 3 ? "" : "F16 MatchZy 1: menu"; // плагин грузится не сразу
         if (c === "status") return `players  : ${humans} humans, 3 bots`;
         if (c === "f16_moment") return `{"f16":"moment","phase":"${phase}"}`;
         if (c.startsWith("f16_moment ")) return broken ? "момент не найден" : ((phase = "Live"), "moment de_mirage r5");
