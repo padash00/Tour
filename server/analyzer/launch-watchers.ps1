@@ -1,7 +1,8 @@
-# Starts the two demo watchers of F16 Arena if they are not running yet:
+# Starts the demo watchers of F16 Arena if they are not running yet:
 #   watch.mjs        - replay + per-player analysis of every club map (site: /analysis)
 #   check-watch.mjs  - frame-by-frame player check (tab "Proverka" in Mix)
-# Both only read finished .dem files. Low priority, cores 0-1 (the CS2 servers are pinned to other cores).
+#   moments-upload.mjs - clutches, duels and forks of every analysed map (site: /moments)
+# They only read finished .dem files. Low priority, cores 0-1 (the CS2 servers are pinned to other cores).
 # Run by the scheduled task "F16 Analyzer" at logon; safe to run again by hand (no duplicates).
 # ASCII only on purpose: Windows PowerShell 5.1 reads a file without BOM in the ANSI code page.
 $ErrorActionPreference = 'Stop'
@@ -26,3 +27,4 @@ function Start-Watcher([string]$script, [string]$pattern, [string]$log, [string[
 
 Start-Watcher 'watch.mjs' '(?<!check-)watch\.mjs' 'watch.log'
 Start-Watcher 'check-watch.mjs' 'check-watch\.mjs' 'check-watch-auto.log' @('check-watch.log', 'check-watch2.log')
+Start-Watcher 'moments-upload.mjs' 'moments-upload\.mjs' 'moments-upload.log'
