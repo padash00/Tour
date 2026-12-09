@@ -5,6 +5,7 @@ import { mapLabel } from "@/lib/maps";
 import type { T } from "@/lib/i18n/core";
 import { seasonMinMaps, type getTwentyProfile } from "@/lib/twenty";
 import { ROLES } from "@/lib/twenty-core";
+import { mixTierTitle } from "@/components/twenty/bits";
 import { PlayerCard } from "./player-card";
 import { Skills } from "./skills";
 
@@ -56,7 +57,7 @@ export function ProfileHero({
         )}
         <div className="nx-prof-card">
           {row ? (
-            <PlayerCard still p={{ steam_id: player.steam_id, nickname: player.nickname, avatar_url: face, rating: row.rating, maps: row.maps, adr: row.adr, role: row.role ? t(ROLES[row.role].label) : null }} place={0} labels={{ adr: "ADR", maps: t("карт") }} />
+            <PlayerCard still p={{ steam_id: player.steam_id, nickname: player.nickname, avatar_url: face, rating: row.rating, maps: row.maps, adr: row.adr, role: row.role ? t(ROLES[row.role].label) : null, tier: { ...row.tier, title: mixTierTitle(row.tier, t) } }} place={0} labels={{ adr: "ADR", maps: t("карт") }} />
           ) : face ? (
             // eslint-disable-next-line @next/next/no-img-element -- аватар Steam
             <img src={face} alt="" className="nx-cut" />

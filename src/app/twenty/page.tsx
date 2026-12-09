@@ -192,7 +192,7 @@ export default async function TwentyPage(props: PageProps<"/twenty">) {
             startTable={!!str(sp.sort)}
             players={rows.map((r) => {
               const p = who(r.steam_id, r.name);
-              return { steam_id: r.steam_id, nickname: p.nickname, avatar_url: p.avatar_url, rating: r.rating, maps: r.maps, matches: r.matches, wins: r.wins, kd: r.kd, adr: r.adr, hsPct: r.hsPct, clutches: r.clutches, role: r.role, radar: r.radar, qualified: r.qualified };
+              return { steam_id: r.steam_id, nickname: p.nickname, avatar_url: p.avatar_url, rating: r.rating, maps: r.maps, matches: r.matches, wins: r.wins, kd: r.kd, adr: r.adr, hsPct: r.hsPct, clutches: r.clutches, role: r.role, tier: r.tier, radar: r.radar, qualified: r.qualified };
             })}
             table={<MixTable rows={rows} who={who} me={me} sort={sort} sortHref={(key) => href("rating", { sort: key })} season={!!season} need={need} t={t} />}
           />

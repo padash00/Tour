@@ -9,6 +9,7 @@ import { Countdown } from "@/components/lobby/countdown";
 import { CaptainsButton } from "@/components/lobby/cup";
 import { PaidChip, TierBadge, money } from "@/components/lobby/pot";
 import { PlayerMenu } from "@/components/lobby/team-card";
+import { MixTierChip } from "@/components/twenty/bits";
 import { Icon } from "@/components/lobby/ui";
 import { phaseOf, type Run } from "@/components/lobby/use-lobby-view";
 import { useT } from "@/lib/i18n/client";
@@ -341,7 +342,7 @@ export function RoomTeams({ ctx, onSeat }: { ctx: Ctx; /** свободный в
                     <span>
                       <strong>{m.nickname}</strong>
                       <small>
-                        {m.id === captain && <mark>{t("Капитан")}</mark>} <span title={m.mix ? t("Рейтинг в Миксе: {n}", { n: m.mix.rating.toFixed(2) }) : "FACEIT ELO"}>{m.mix?.rating.toFixed(2) ?? m.faceit_elo ?? "—"}</span>
+                        {m.id === captain && <mark>{t("Капитан")}</mark>} <MixTierChip tier={m.mix?.tier} t={t} className="h-[16px] align-middle" /> <span title={m.mix ? t("Рейтинг в Миксе: {n}", { n: m.mix.rating.toFixed(2) }) : "FACEIT ELO"}>{m.mix?.rating.toFixed(2) ?? m.faceit_elo ?? "—"}</span>
                       </small>
                     </span>
                   </Link>

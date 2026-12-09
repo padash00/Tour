@@ -1195,6 +1195,8 @@ export function buildTwenty(games: CoreGame[], stats: CoreStat[], opts: TwentySc
     champions: tally(done.flatMap((x) => x.podium.slice(0, 1).map((p) => p.steam_id))),
   };
   const byId = new Map(all.map((p) => [p.steam_id, p]));
+  // тир — по последним картам за всё время: у сезона или вечера своя таблица, но тир игрока один на всём сайте
+  if (evening || season) for (const r of rows) { const p = byId.get(r.steam_id); if (p) r.tier = tierOfPlayer(p); }
   const earned = new Map(all.map((p) => [p.steam_id, achievementsOf(p, context)]));
 
   const twenty: Twenty = {

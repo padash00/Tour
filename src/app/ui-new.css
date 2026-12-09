@@ -1162,3 +1162,21 @@ a.nx-line:hover strong,
     transform: none !important;
   }
 }
+
+/* тир в «Миксе» на карточке — под рейтингом, слева от лица; пунктир — предварительный */
+.nx-card-tier {
+  left: 8cqw;
+  top: 34cqw;
+  min-width: 11cqw;
+  padding: 1.6cqw 1.8cqw;
+  border: 0.8cqw solid var(--tier);
+  background: #16171a;
+  color: var(--tier);
+  font-size: 7cqw;
+  font-weight: 800;
+  line-height: 1;
+  text-align: center;
+}
+.nx-card-tier-soon {
+  border-style: dashed;
+}

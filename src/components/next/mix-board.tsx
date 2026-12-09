@@ -5,7 +5,8 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Search, X } from "lucide-react";
 import { buttonClass, cn } from "@/components/ds";
 import { useT } from "@/lib/i18n/client";
-import { ROLES, type RadarKey, type RoleKey } from "@/lib/twenty-core";
+import { ROLES, type MixTierInfo, type RadarKey, type RoleKey } from "@/lib/twenty-core";
+import { mixTierTitle } from "@/components/twenty/bits";
 import { PlayerCard } from "./player-card";
 import { SkillsDuel } from "./skills";
 
@@ -22,6 +23,7 @@ export type BoardPlayer = {
   hsPct: number;
   clutches: number;
   role: RoleKey | null;
+  tier: MixTierInfo;
   radar: Record<RadarKey, number> | null;
   qualified: boolean;
 };
@@ -59,7 +61,7 @@ export function MixBoard({ season, players, need, startTable, table }: { season:
     if (picked.length === 2 && !dialog.current?.open) dialog.current?.showModal();
   }, [picked]);
 
-  const card = (p: BoardPlayer, place: number) => <PlayerCard p={{ ...p, role: p.role ? t(ROLES[p.role].label) : null }} place={place} labels={{ adr: "ADR", maps: t("карт") }} />;
+  const card = (p: BoardPlayer, place: number) => <PlayerCard p={{ ...p, role: p.role ? t(ROLES[p.role].label) : null, tier: { ...p.tier, title: mixTierTitle(p.tier, t) } }} place={place} labels={{ adr: "ADR", maps: t("карт") }} />;
   const compare = (p: BoardPlayer) => (
     <button type="button" aria-pressed={picked.includes(p.steam_id)} aria-label={`${t("Сравнить")}: ${p.nickname}`} onClick={() => toggle(p.steam_id)}>
       {picked.includes(p.steam_id) ? t("Выбран") : t("Сравнить")}
@@ -209,7 +211,7 @@ function Versus({ a, b, onClose }: { a: BoardPlayer; b: BoardPlayer; onClose: ()
       </button>
       {[a, b].map((p, i) => (
         <div key={p.steam_id} className="nx-side">
-          <PlayerCard p={{ ...p, role: p.role ? t(ROLES[p.role].label) : null }} place={i} labels={{ adr: "ADR", maps: t("карт") }} />
+          <PlayerCard p={{ ...p, role: p.role ? t(ROLES[p.role].label) : null, tier: { ...p.tier, title: mixTierTitle(p.tier, t) } }} place={i} labels={{ adr: "ADR", maps: t("карт") }} />
         </div>
       ))}
       <div className="nx-middle">

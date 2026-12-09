@@ -74,15 +74,20 @@ export function DayStreak({ n, t }: { n: number | undefined; t: T }) {
   );
 }
 
-const MIX_TIER_COLOR: Record<MixTier, string> = { S: "#ff5a1f", A: "#ff8a3d", B: "#e3b465", B1: "#6cc59a", C: "#a7b2c3" };
+export const MIX_TIER_COLOR: Record<MixTier, string> = { S: "#ff5a1f", A: "#ff8a3d", B: "#e3b465", B1: "#6cc59a", C: "#a7b2c3" };
+
+/** Подсказка к тиру: откуда он взялся и окончательный ли */
+export function mixTierTitle(tier: MixTierInfo, t: T) {
+  return tier.provisional
+    ? t("Тир {tier} — предварительный: сыграно карт {maps}, нужно {need}. Рейтинг за эти карты {rating}", { tier: tier.tier, maps: tier.maps, need: MIX_TIER_MIN_MAPS, rating: tier.rating.toFixed(2) })
+    : t("Тир {tier} — рейтинг {rating} за последние карты: {maps}", { tier: tier.tier, rating: tier.rating.toFixed(2), maps: tier.maps });
+}
 
 /** Тир игрока по игре в «Миксе». Пунктирная рамка — предварительный: сыграно мало карт */
 export function MixTierChip({ tier, t, className }: { tier: MixTierInfo | null | undefined; t: T; className?: string }) {
   if (!tier) return null;
   const color = MIX_TIER_COLOR[tier.tier];
-  const title = tier.provisional
-    ? t("Тир {tier} — предварительный: сыграно карт {maps}, нужно {need}. Рейтинг за эти карты {rating}", { tier: tier.tier, maps: tier.maps, need: MIX_TIER_MIN_MAPS, rating: tier.rating.toFixed(2) })
-    : t("Тир {tier} — рейтинг {rating} за последние карты: {maps}", { tier: tier.tier, rating: tier.rating.toFixed(2), maps: tier.maps });
+  const title = mixTierTitle(tier, t);
   return (
     <span
       title={title}
