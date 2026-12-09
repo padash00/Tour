@@ -10,8 +10,9 @@ namespace F16Guard;
 internal sealed record RegisterIn(string publicKey, string fingerprint, string version);
 internal sealed record RegisterOut(string? deviceId, string? error);
 internal sealed record BeatIn(string deviceId, string? nonce, string? payload, string? sig);
-internal sealed record BeatOut(string? nonce, int? every, string? status, string? ban, string? error);
-internal sealed record Payload(string? steam, bool cs2, string v, List<string> lan, List<string> flags);
+internal sealed record Account(string nickname, string? avatar, string? since, string steam);
+internal sealed record BeatOut(string? nonce, int? every, string? status, string? ban, string? error, string? login, Account? account);
+internal sealed record Payload(string? steam, bool cs2, string v, List<string> lan, List<string> flags, string? act);
 internal sealed record Saved(string deviceId, string key);
 
 [JsonSerializable(typeof(RegisterIn))]
@@ -20,6 +21,7 @@ internal sealed record Saved(string deviceId, string key);
 [JsonSerializable(typeof(BeatOut))]
 [JsonSerializable(typeof(Payload))]
 [JsonSerializable(typeof(Saved))]
+[JsonSerializable(typeof(Account))]
 [JsonSourceGenerationOptions(DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 internal partial class Json : JsonSerializerContext;
 
@@ -29,9 +31,9 @@ internal partial class Json : JsonSerializerContext;
 /// </summary>
 internal sealed class Site
 {
-    /// <summary>адрес сайта; F16GUARD_URL — только для проверки на тестовом сервере</summary>
     /// <summary>сайт для игрока — кнопки «Открыть F16 Arena» (всегда настоящий, даже при проверке на тестовом сервере)</summary>
     public const string Home = "https://tournament.f16-arena.kz";
+    /// <summary>адрес сайта для отметок; F16GUARD_URL — только для проверки на тестовом сервере</summary>
     public static readonly string Url = Environment.GetEnvironmentVariable("F16GUARD_URL") is { Length: > 0 } u ? u.TrimEnd('/') : "https://tournament.f16-arena.kz";
     public static readonly string Version = typeof(Site).Assembly.GetName().Version is { } v ? $"{v.Major}.{v.Minor}.{v.Build}" : "1.0.0";
 
@@ -45,6 +47,12 @@ internal sealed class Site
     public string? Ban { get; private set; }
     public int Every { get; private set; } = 10;
     public bool Registered => deviceId != null;
+    /// <summary>аккаунт сайта, в который вошёл Guard; null — не вошёл</summary>
+    public Account? Account { get; private set; }
+    /// <summary>код входа от сайта: открыть /guard/login?code=…</summary>
+    public string? LoginCode { get; set; }
+    /// <summary>что попросить в следующей отметке: login — код входа, logout — выйти из аккаунта</summary>
+    public volatile string? Pending;
 
     private void LoadOrCreateKey()
     {
@@ -95,21 +103,29 @@ internal sealed class Site
         string? payload = null, sig = null;
         if (nonce != null)
         {
-            var p = new Payload(Probe.SteamId(), Probe.Cs2Running(), Version, Probe.LanAddresses(), Checks.Flags());
+            var p = new Payload(Probe.SteamId(), Probe.Cs2Running(), Version, Probe.LanAddresses(), Checks.Flags(), Pending);
             payload = JsonSerializer.Serialize(p, Json.Default.Payload);
             sig = Convert.ToBase64String(key!.SignData(Encoding.UTF8.GetBytes($"{nonce}.{payload}"), HashAlgorithmName.SHA256));
         }
         using var res = await http.PostAsJsonAsync("/api/guard/beat", new BeatIn(deviceId!, nonce, payload, sig), Json.Default.BeatIn);
-        if (res.StatusCode == HttpStatusCode.NotFound)
+        var r = await res.Content.ReadFromJsonAsync(Json.Default.BeatOut);
+        if (res.StatusCode == HttpStatusCode.NotFound || r?.error == "device")
         {
             // устройство удалили на сайте — регистрируемся заново с тем же ключом
             deviceId = null;
             nonce = null;
             return await Register();
         }
-        var r = await res.Content.ReadFromJsonAsync(Json.Default.BeatOut);
         if (r == null) return false;
         nonce = r.nonce;
+        if (payload != null && r.error == null)
+        {
+            // просьба дошла с подписанной отметкой
+            if (Pending == "logout") Account = null;
+            Pending = null;
+            LoginCode = r.login;
+            if (r.status != null) Account = r.account;
+        }
         if (r.every is > 2 and < 120) Every = r.every.Value;
         if (r.status != null) Status = r.status;
         Ban = r.ban;

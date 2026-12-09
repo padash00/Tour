@@ -65,6 +65,48 @@ internal static class Probe
         return name;
     }
 
+    public sealed record Feature(string name, bool ok);
+    private static (long at, List<Feature> list)? security;
+
+    /// <summary>
+    /// Рекомендуемая защита Windows, как в клиенте FACEIT: Secure Boot, TPM 2.0, «Целостность памяти» (HVCI).
+    /// Читается без прав администратора; раз в 10 минут.
+    /// </summary>
+    public static List<Feature> Security()
+    {
+        if (security is { } c && Environment.TickCount64 - c.at < 600_000) return c.list;
+        var list = new List<Feature>
+        {
+            new("Secure Boot", RegDword(@"SYSTEM\CurrentControlSet\Control\SecureBoot\State", "UEFISecureBootEnabled") == 1),
+            new("TPM 2.0", Tpm2()),
+            new("Целостность памяти", RegDword(@"SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity", "Enabled") == 1),
+        };
+        security = (Environment.TickCount64, list);
+        return list;
+    }
+
+    private static int? RegDword(string path, string name)
+    {
+        try
+        {
+            using var k = Registry.LocalMachine.OpenSubKey(path);
+            return k?.GetValue(name) is int v ? v : null;
+        }
+        catch { return null; }
+    }
+
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct TpmDeviceInfo { public uint structVersion, tpmVersion, tpmInterfaceType, tpmImpRevision; }
+
+    [System.Runtime.InteropServices.DllImport("tbs.dll")]
+    private static extern uint Tbsi_GetDeviceInfo(uint size, out TpmDeviceInfo info);
+
+    private static bool Tpm2()
+    {
+        try { return Tbsi_GetDeviceInfo(16, out var i) == 0 && i.tpmVersion == 2; }
+        catch { return false; }
+    }
+
     public static bool Cs2Running()
     {
         var list = Process.GetProcessesByName("cs2");

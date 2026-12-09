@@ -133,16 +133,45 @@ internal static unsafe class Program
         }
     }
 
+    /// <summary>связь с сайтом — общая для цикла отметок и окна (кнопки «Войти» и «Выйти из аккаунта»)</summary>
+    public static readonly Site Site = new();
+    private static readonly AutoResetEvent wake = new(false);
+    private static long loginWaitUntil;
+
+    /// <summary>«Войти через F16 Arena»: следующая отметка просит код входа, сайт откроется с ним</summary>
+    public static void Login()
+    {
+        Site.Pending = "login";
+        loginWaitUntil = Environment.TickCount64 + 10 * 60_000;
+        wake.Set();
+    }
+
+    /// <summary>«Выйти из аккаунта»: Guard остаётся работать, но без аккаунта сервер с античитом не пустит</summary>
+    public static void Logout()
+    {
+        Site.Pending = "logout";
+        wake.Set();
+    }
+
+    public static bool WaitingLogin => Site.Account == null && Environment.TickCount64 < loginWaitUntil;
+
     private static void BeatLoop()
     {
-        var site = new Site();
+        var site = Site;
         int fails = 0;
         while (true)
         {
             bool ok;
             try { ok = site.Beat().GetAwaiter().GetResult(); }
-            catch { ok = false; }
+            catch (Exception e) { ok = false; if (fails < 3) Log($"отметка: {e.GetType().Name}: {e.Message}"); }
             fails = ok ? 0 : fails + 1;
+            if (site.LoginCode is { } code)
+            {
+                site.LoginCode = null; // код одноразовый: сайт открываем один раз
+                Process.Start(new ProcessStartInfo($"{Site.Url}/guard/login?code={code}") { UseShellExecute = true })?.Dispose();
+                Log("вход: открыт сайт");
+            }
+            if (site.Account != null) loginWaitUntil = 0;
             Ui.Online = ok || (fails < 3 && Ui.Beats > 0);
             Ui.Registered = site.Registered;
             if (ok) { Ui.LastBeat = DateTime.UtcNow; Ui.Beats++; }
@@ -164,7 +193,12 @@ internal static unsafe class Program
             else if (lastShown != null && text == "работает") balloon = tip;
             PostMessageW(window, WM_APP_UPDATE, 0, 0);
             // первая отметка после запуска — только вызов; вторая с подписью сразу, чтобы статус появился без ожидания
-            Thread.Sleep(ok && site.Status == null ? TimeSpan.FromMilliseconds(300) : TimeSpan.FromSeconds(ok ? site.Every : Math.Min(5 * (fails + 1), 30)));
+            // первая отметка после запуска — только вызов, вторая с подписью сразу; ждём подтверждения входа — чаще
+            var pause = ok && site.Status == null ? TimeSpan.FromMilliseconds(300)
+                : !ok ? TimeSpan.FromSeconds(Math.Min(5 * (fails + 1), 30))
+                : WaitingLogin ? TimeSpan.FromSeconds(2)
+                : TimeSpan.FromSeconds(site.Every);
+            wake.WaitOne(pause);
         }
     }
 

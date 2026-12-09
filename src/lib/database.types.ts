@@ -511,6 +511,39 @@ export type Database = {
           },
         ]
       }
+      guard_events: {
+        Row: {
+          created_at: string
+          detail: Json
+          device_id: string | null
+          id: number
+          ip: string | null
+          kind: string
+          player_id: string | null
+          steam_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          detail?: Json
+          device_id?: string | null
+          id?: number
+          ip?: string | null
+          kind: string
+          player_id?: string | null
+          steam_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          detail?: Json
+          device_id?: string | null
+          id?: number
+          ip?: string | null
+          kind?: string
+          player_id?: string | null
+          steam_id?: string | null
+        }
+        Relationships: []
+      }
       guard_devices: {
         Row: {
           ban_reason: string | null
@@ -520,6 +553,10 @@ export type Database = {
           id: string
           last_seen_at: string | null
           last_steam_id: string | null
+          linked_at: string | null
+          login_code: string | null
+          login_expires: string | null
+          player_id: string | null
           public_key: string
           version: string | null
         }
@@ -531,6 +568,10 @@ export type Database = {
           id?: string
           last_seen_at?: string | null
           last_steam_id?: string | null
+          linked_at?: string | null
+          login_code?: string | null
+          login_expires?: string | null
+          player_id?: string | null
           public_key: string
           version?: string | null
         }
@@ -542,6 +583,10 @@ export type Database = {
           id?: string
           last_seen_at?: string | null
           last_steam_id?: string | null
+          linked_at?: string | null
+          login_code?: string | null
+          login_expires?: string | null
+          player_id?: string | null
           public_key?: string
           version?: string | null
         }

@@ -18,172 +18,173 @@
   --night: #0f1012; --night-2: #1b1d21;
   --orange: #ff6a13; --orange-2: #ff8a42;
   --bad: #e5322d; --warn: #f2a516;
-  --cut: 14px;
 }
 * { box-sizing: border-box; margin: 0; }
 html, body { height: 100%; }
 body { font: 15px/1.4 "Golos", system-ui, sans-serif; color: var(--ink); background: var(--paper); display: flex; flex-direction: column; user-select: none; overflow: hidden; }
+[hidden] { display: none !important; }
 .digits { font-family: "Tektur", "Exo 2", sans-serif; font-variant-numeric: tabular-nums; }
 
-/* шапка как на сайте: чёрная полоса, логотип, оранжевая скошенная вкладка */
-header { background: var(--night); display: flex; align-items: stretch; height: 56px; padding-left: 18px; border-bottom: 3px solid var(--orange); }
-header img { height: 20px; align-self: center; }
+/* шапка как на сайте */
+header { background: var(--night); display: flex; align-items: stretch; height: 56px; padding-left: 18px; border-bottom: 3px solid var(--orange); flex: none; }
+header img { height: 20px; align-self: center; cursor: pointer; }
 header .tab { margin-left: 14px; display: flex; align-items: center; padding: 0 22px 0 18px; background: var(--orange); color: #111; font: 800 15px "Exo 2"; letter-spacing: .06em; text-transform: uppercase; clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%); }
-header .ver { margin-left: auto; align-self: center; padding-right: 12px; color: #8a8f98; font-size: 12px; }
-/* выход: первое нажатие переспрашивает, второе выключает Guard */
-header .quit { margin-left: auto; align-self: center; margin-right: 14px; height: 32px; flex: none; display: flex; align-items: center; gap: 7px; padding: 0 16px 0 14px; background: rgba(229,50,45,.14); color: #ff7a74; border: 0; box-shadow: inset 0 0 0 1.5px #e5322d; font: 800 14px "Exo 2"; clip-path: none; }
-header .quit svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 2.4; stroke-linecap: round; }
-header .quit:hover { background: rgba(229,50,45,.28); color: #fff; }
-header .quit.sure { background: var(--bad); color: #fff; }
+.quit { margin-left: auto; align-self: center; margin-right: 14px; height: 32px; display: flex; align-items: center; gap: 7px; padding: 0 14px 0 12px; background: rgba(229,50,45,.14); color: #ff7a74; border: 0; box-shadow: inset 0 0 0 1.5px var(--bad); font: 800 13px "Exo 2"; cursor: pointer; }
+.quit svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 2.4; stroke-linecap: round; }
+.quit:hover { background: rgba(229,50,45,.28); color: #fff; }
+.quit.sure { background: var(--bad); color: #fff; }
 
 main { flex: 1; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
 
-/* статус: большая скошенная плита, цвет — состояние защиты */
-.state { position: relative; overflow: hidden; color: #fff; background: var(--night); padding: 18px 20px 18px 92px; min-height: 104px; display: flex; flex-direction: column; justify-content: center;
-  clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%); }
-.state::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 6px; background: var(--c, var(--orange)); }
-.state h1 { font: 800 24px/1.1 "Exo 2"; letter-spacing: .01em; }
-.state p { margin-top: 4px; color: #b9bec6; font-size: 14px; }
-.shield { position: absolute; left: 22px; top: 50%; translate: 0 -50%; width: 52px; height: 60px; }
-.shield path { fill: var(--c, var(--orange)); }
-.shield .tick { fill: none; stroke: #111; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
-/* отличительный жест: полоса проверки проходит по плите при каждой отметке */
-.state .sweep { position: absolute; inset: 0; background: linear-gradient(100deg, transparent 0%, rgba(255,106,19,.0) 40%, rgba(255,106,19,.22) 50%, rgba(255,106,19,0) 60%, transparent 100%); translate: -100% 0; pointer-events: none; }
-.state.pulse .sweep { animation: sweep .9s ease-out; }
-@keyframes sweep { to { translate: 100% 0; } }
-.state[data-s="ok"] { --c: var(--orange); }
-.state[data-s="warn"] { --c: var(--warn); }
-.state[data-s="bad"] { --c: var(--bad); }
+/* вход: щит и большая кнопка */
+.login { background: var(--night); color: #fff; padding: 22px 20px 20px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%); position: relative; overflow: hidden; }
+.login svg.shield { width: 44px; height: 50px; }
+.login h1 { font: 800 22px/1.15 "Exo 2"; }
+.login p { color: #b9bec6; font-size: 14px; max-width: 340px; }
+.big { margin-top: 6px; height: 48px; padding: 0 34px; border: 0; cursor: pointer; font: 800 16px "Exo 2"; color: #111; background: linear-gradient(160deg, var(--orange-2), var(--orange) 70%); clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%); transition: filter .15s; }
+.big:hover { filter: brightness(1.07); }
+.big:disabled { filter: grayscale(.3) brightness(.85); cursor: default; }
+.again { background: none; border: 0; color: var(--orange-2); font: 600 13px "Golos"; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+/* ожидание подтверждения на сайте: полоса бежит по низу плиты */
+.login.waiting::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: linear-gradient(90deg, transparent, var(--orange), transparent); animation: run 1.4s linear infinite; }
+@keyframes run { from { translate: -100% 0; } to { translate: 100% 0; } }
 
-/* игрок */
-.player { display: flex; align-items: center; gap: 14px; background: var(--card); border: 1px solid var(--line); padding: 12px 14px; }
-.avatar { width: 52px; height: 52px; object-fit: cover; background: var(--night-2); clip-path: polygon(0 0, 100% 0, 100% 75%, 75% 100%, 0 100%); flex: none; }
-.player .name { font: 800 18px/1.15 "Exo 2"; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.player .sub { color: var(--ink-3); font-size: 13px; }
-.player .who { min-width: 0; }
+/* аккаунт */
+.account { display: flex; align-items: center; gap: 14px; background: var(--card); border: 1px solid var(--line); padding: 14px; }
+.avatar { width: 56px; height: 56px; object-fit: cover; background: var(--night-2); clip-path: polygon(0 0, 100% 0, 100% 75%, 75% 100%, 0 100%); flex: none; }
+.account .who { min-width: 0; flex: 1; }
+.account .name { font: 800 19px/1.15 "Exo 2"; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.account .sub { color: var(--ink-3); font-size: 13px; margin-top: 2px; }
+.logout { flex: none; background: none; border: 1px solid var(--line); color: var(--ink-2); font: 700 13px "Exo 2"; height: 32px; padding: 0 12px; cursor: pointer; }
+.logout:hover { border-color: var(--ink-3); color: var(--ink); }
 
-/* проверки */
-.checks { background: var(--card); border: 1px solid var(--line); }
-.checks h2 .ver { float: right; text-transform: none; letter-spacing: 0; font: 500 12px "Golos"; }
-.checks h2 { font: 800 13px "Exo 2"; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-3); padding: 12px 14px 6px; }
-.row { display: grid; grid-template-columns: 22px 1fr auto; align-items: center; gap: 10px; padding: 9px 14px; border-top: 1px solid var(--line); }
-.row:first-of-type { border-top: 0; }
-.row .mark { width: 14px; height: 14px; background: var(--ink-3); clip-path: polygon(30% 0, 100% 0, 70% 100%, 0 100%); }
-.row[data-s="ok"] .mark { background: var(--orange); }
-.row[data-s="warn"] .mark { background: var(--warn); }
-.row[data-s="bad"] .mark { background: var(--bad); }
-.row b { font-weight: 600; }
-.row span { color: var(--ink-3); font-size: 13px; text-align: right; }
+/* предупреждение под аккаунтом */
+.alert { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; background: #fff4e5; border-left: 4px solid var(--warn); font-size: 14px; color: #5a3d00; }
+.alert.bad { background: #fdecec; border-color: var(--bad); color: #7a1512; }
+.alert b { display: block; font-weight: 700; }
 
-/* нагрузка: цифры Tektur */
-.load { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--night); color: #fff; }
-.load > div { padding: 12px 14px; border-left: 1px solid #2a2d33; }
-.load > div:first-child { border-left: 0; }
-.load .v { font-size: 22px; line-height: 1; }
-.load .v small { font-size: 13px; color: #8a8f98; margin-left: 2px; }
-.load .k { margin-top: 5px; color: #8a8f98; font-size: 12px; }
+/* рекомендуемая защита Windows */
+.sec h2 { font: 800 13px "Exo 2"; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-3); margin-bottom: 8px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px 0 8px; background: var(--card); border: 1px solid var(--line); font-size: 13px; font-weight: 600; }
+.chip svg { width: 16px; height: 16px; flex: none; }
+.chip.on svg circle { fill: var(--orange); }
+.chip.off { color: var(--ink-3); }
+.chip.off svg circle { fill: #c5c8ce; }
 
-footer { display: flex; gap: 10px; padding: 0 16px 16px; }
-button { flex: 1; height: 44px; border: 0; cursor: pointer; font: 800 15px "Exo 2"; clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); transition: filter .15s, transform .15s; }
-button:active { transform: translateY(1px); }
-.primary { background: linear-gradient(160deg, var(--orange-2), var(--orange) 70%); color: #111; }
-.primary:hover { filter: brightness(1.06); }
-.secondary { background: var(--night); color: #fff; }
-.secondary:hover { background: var(--night-2); }
+/* строка состояния, как у FACEIT: точка, «Подключено», что сейчас ждём */
+.bar { flex: none; display: flex; align-items: center; gap: 10px; background: var(--night); color: #d7dade; padding: 0 16px; height: 44px; font-size: 13px; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--orange); box-shadow: 0 0 0 3px rgba(255,106,19,.25); flex: none; }
+.bar[data-s="bad"] .dot { background: var(--bad); box-shadow: 0 0 0 3px rgba(229,50,45,.25); }
+.bar[data-s="warn"] .dot { background: var(--warn); box-shadow: 0 0 0 3px rgba(242,165,22,.25); }
+.bar b { font-weight: 700; color: #fff; }
+.bar .sep { width: 1px; height: 16px; background: #3a3d44; }
+.bar .load { margin-left: auto; color: #8a8f98; font-size: 12px; white-space: nowrap; }
+.bar #what { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 </style>
 </head>
 <body>
 <header>
-  <img src="logo.svg" alt="F16 Arena">
+  <img src="logo.svg" alt="F16 Arena" id="logo" title="Открыть F16 Arena">
   <div class="tab">Guard</div>
   <button class="quit" id="quit" title="Выключить F16 Guard"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg><span id="quitText">Выключить</span></button>
 </header>
 <main>
-  <section class="state" id="state" data-s="warn">
-    <div class="sweep"></div>
-    <svg class="shield" viewBox="0 0 52 60" aria-hidden="true"><path d="M26 0 52 9v20c0 15-11 26-26 31C11 55 0 44 0 29V9Z"/><path class="tick" id="tick" d="M15 30l8 8 14-16"/></svg>
-    <h1 id="title">Запуск…</h1>
-    <p id="hint"></p>
+  <section class="login" id="login" hidden>
+    <svg class="shield" viewBox="0 0 52 60" aria-hidden="true"><path fill="#ff6a13" d="M26 0 52 9v20c0 15-11 26-26 31C11 55 0 44 0 29V9Z"/></svg>
+    <h1>Войдите в F16 Guard</h1>
+    <p>Аккаунтом F16 Arena — тем же, что на сайте. Без входа сервер с античитом не пустит в матч.</p>
+    <button class="big" id="loginBtn">Войти через F16 Arena</button>
+    <button class="again" id="again" hidden>Открыть страницу входа ещё раз</button>
   </section>
 
-  <section class="player" id="player" hidden>
+  <section class="account" id="account" hidden>
     <img class="avatar" id="avatar" alt="">
     <div class="who">
-      <div class="name" id="pname"></div>
-      <div class="sub digits" id="psteam"></div>
+      <div class="name" id="aname"></div>
+      <div class="sub" id="asince"></div>
     </div>
+    <button class="logout" id="logout">Выйти из аккаунта</button>
   </section>
 
-  <section class="checks">
-    <h2>Проверки <span class="ver" id="ver"></span></h2>
-    <div class="row" id="r-steam"><i class="mark"></i><b>Steam</b><span></span></div>
-    <div class="row" id="r-cs2"><i class="mark"></i><b>Counter-Strike 2</b><span></span></div>
-    <div class="row" id="r-site"><i class="mark"></i><b>Связь с F16 Arena</b><span></span></div>
-    <div class="row" id="r-key"><i class="mark"></i><b>Подпись проверок</b><span></span></div>
-  </section>
+  <div class="alert" id="alert" hidden><div><b id="alertTitle"></b><span id="alertText"></span></div></div>
 
-  <section class="load">
-    <div><div class="v digits" id="cpu">—</div><div class="k">процессор</div></div>
-    <div><div class="v digits" id="mem">—</div><div class="k">память</div></div>
-    <div><div class="v digits" id="beats">—</div><div class="k">проверок</div></div>
+  <section class="sec">
+    <h2>Рекомендуемая защита Windows</h2>
+    <div class="chips" id="chips"></div>
   </section>
 </main>
-<footer>
-  <button class="primary" id="site">Открыть F16 Arena</button>
-  <button class="secondary" id="hide">Свернуть</button>
-</footer>
+<div class="bar" id="bar" data-s="warn">
+  <i class="dot"></i><b id="conn">Подключение…</b><i class="sep"></i><span id="what"></span>
+  <span class="load digits" id="load"></span>
+</div>
 <script>
 const $ = (id) => document.getElementById(id);
-const TEXT = {
-  ok: ["Защита работает", "Можно заходить на сервер F16 Arena", "ok"],
-  no_steam: ["Запустите Steam", "Guard проверяет, под каким аккаунтом вы играете", "warn"],
+const post = (path) => fetch(path, { method: "POST" });
+const MONTHS = ["янв","фев","мар","апр","мая","июн","июл","авг","сен","окт","ноя","дек"];
+const since = (iso) => { const d = new Date(iso); return `на F16 Arena с ${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`; };
+const ALERTS = {
+  wrong_steam: ["В Steam другой аккаунт", "Запустите Steam под аккаунтом, которым вошли в Guard, или выйдите и войдите заново.", ""],
+  no_steam: ["Запустите Steam", "Guard проверяет, что вы играете под своим аккаунтом.", ""],
   banned: ["Компьютер заблокирован", "", "bad"],
-  outdated: ["Guard устарел", "Скачайте новую версию на сайте F16 Arena", "bad"],
-  offline: ["Нет связи с сайтом", "Проверьте интернет — Guard подключится сам", "warn"],
-  connecting: ["Подключение…", "", "warn"],
+  outdated: ["F16 Guard устарел", "Скачайте новую версию на сайте F16 Arena.", "bad"],
 };
-const row = (id, s, text) => { $(id).dataset.s = s; $(id).querySelector("span").textContent = text; };
-const ago = (s) => s == null ? "" : s < 2 ? "только что" : s < 60 ? `${s} с назад` : `${Math.floor(s / 60)} мин назад`;
-let lastBeats = -1;
+const CHECK = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8"/><path d="M4.5 8.2 7 10.6l4.6-5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const CROSS = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8"/><path d="M5.5 5.5l5 5M10.5 5.5l-5 5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>';
+let chipsKey = "";
 
 async function tick() {
   let d;
   try { d = await (await fetch("state", { cache: "no-store" })).json(); } catch { return; }
-  const [title, hint, s] = TEXT[d.status] ?? TEXT.connecting;
-  $("state").dataset.s = s;
-  $("title").textContent = title;
-  $("hint").textContent = d.status === "banned" ? (d.ban ? `Причина: ${d.ban}` : "") : hint;
-  $("tick").style.display = s === "ok" ? "" : "none";
-  $("ver").textContent = `F16 Guard ${d.version}`;
-  if (d.steam) {
-    $("player").hidden = false;
-    $("pname").textContent = d.steam.name || "Игрок Steam";
-    $("psteam").textContent = d.steam.id;
-    if (d.steam.avatar && !$("avatar").src) $("avatar").src = "avatar";
-  } else $("player").hidden = true;
-  row("r-steam", d.steam ? "ok" : "warn", d.steam ? "запущен" : "не запущен");
-  row("r-cs2", d.cs2 ? "ok" : "idle", d.cs2 ? "запущена" : "не запущена");
-  row("r-site", d.online ? "ok" : "warn", d.online ? ago(d.lastBeat) : "нет связи");
-  row("r-key", d.registered ? "ok" : "warn", d.registered ? "ключ этого ПК" : "создаётся");
-  $("cpu").innerHTML = d.cpu == null ? "—" : `${d.cpu < 0.01 ? "&lt;0.01" : d.cpu.toFixed(2)}<small>%</small>`;
-  $("mem").innerHTML = `${Math.round(d.mem)}<small>МБ</small>`;
-  $("beats").textContent = d.beats;
-  if (d.beats !== lastBeats && lastBeats !== -1) { const el = $("state"); el.classList.remove("pulse"); void el.offsetWidth; el.classList.add("pulse"); }
-  lastBeats = d.beats;
+  const acc = d.account;
+  $("login").hidden = !!acc;
+  $("account").hidden = !acc;
+  if (acc) {
+    $("aname").textContent = acc.nickname;
+    $("asince").textContent = acc.since ? since(acc.since) : "";
+    if (acc.avatar && $("avatar").dataset.src !== acc.avatar) { $("avatar").src = acc.avatar; $("avatar").dataset.src = acc.avatar; }
+  } else {
+    $("login").classList.toggle("waiting", d.waitingLogin);
+    $("loginBtn").disabled = d.waitingLogin;
+    $("loginBtn").textContent = d.waitingLogin ? "Подтвердите вход на сайте…" : "Войти через F16 Arena";
+    $("again").hidden = !d.waitingLogin;
+  }
+  const a = acc ? ALERTS[d.status] : null;
+  $("alert").hidden = !a;
+  if (a) {
+    $("alert").className = `alert ${a[2]}`;
+    $("alertTitle").textContent = a[0];
+    $("alertText").textContent = d.status === "banned" && d.ban ? `Причина: ${d.ban}` : a[1];
+  }
+  const key = JSON.stringify(d.security);
+  if (key !== chipsKey) {
+    chipsKey = key;
+    $("chips").innerHTML = d.security.map((f) => `<span class="chip ${f.ok ? "on" : "off"}">${f.ok ? CHECK : CROSS}${f.name}</span>`).join("");
+  }
+  // строка состояния
+  const good = d.online && acc && d.status === "ok";
+  $("bar").dataset.s = !d.online ? "bad" : good ? "ok" : "warn";
+  $("conn").textContent = !d.online ? "Нет связи" : "Подключено";
+  $("what").textContent = !d.online ? "Проверьте интернет"
+    : !acc ? "Войдите в аккаунт"
+    : d.status !== "ok" ? "Защита не активна"
+    : d.cs2 ? "CS2 под защитой" : "Ждём запуска CS2…";
+  $("load").innerHTML = d.cpu == null ? "" : `${d.cpu < 0.01 ? "&lt;0.01" : d.cpu.toFixed(2)}% · ${Math.round(d.mem)} МБ`;
 }
-$("site").onclick = () => fetch("open-site", { method: "POST" });
+$("loginBtn").onclick = () => post("login").then(tick);
+$("again").onclick = () => post("login");
+$("logout").onclick = () => post("logout").then(() => setTimeout(tick, 600));
+$("logo").onclick = () => post("open-site");
 let sure = 0;
 $("quit").onclick = () => {
   if (!sure) {
     sure = setTimeout(() => { sure = 0; $("quit").classList.remove("sure"); $("quitText").textContent = "Выключить"; }, 4000);
     $("quit").classList.add("sure");
     $("quitText").textContent = "Точно выключить?";
-    $("hint").textContent = "Без Guard сервер с античитом не пустит в матч";
     return;
   }
-  fetch("quit", { method: "POST" });
+  post("quit");
 };
-$("hide").onclick = () => fetch("close", { method: "POST" });
 tick();
 setInterval(tick, 1000);
 </script>
