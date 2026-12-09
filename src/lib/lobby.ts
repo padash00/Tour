@@ -781,6 +781,35 @@ export async function assignLobbyServers(opts: { workshopBusy: (maps: string[], 
   }
 }
 
+/**
+ * Тёплый запасной: вне турниров один свободный сервер лобби держим запущенным, чтобы новая игра получала сервер сразу,
+ * а не ждала холодный старт CS2 (замер 09.12.2026: ~8 с до готовности MatchZy, плюс круг назначения).
+ * Заняли его — поднимаем следующий. Цена: ~1,3 ГБ памяти и 0,3% одного ядра на сервер в простое.
+ * Проверяем не чаще раза в 30 с; серверы не гасим — как и раньше.
+ */
+const WARM_EVERY_MS = 30_000;
+let warmCheckedAt = 0;
+export async function keepWarmLobbyServer() {
+  if (Date.now() - warmCheckedAt < WARM_EVERY_MS) return;
+  warmCheckedAt = Date.now();
+  const [{ isTournamentTime }, { hostBusy }] = await Promise.all([import("./server/server-balance"), import("./server/state")]);
+  if (await isTournamentTime()) return; // в турнирное время серверы раздаёт server-balance
+  const { data: host } = await db().from("server_host").select("info").eq("id", "main").maybeSingle();
+  if (hostBusy(host as Parameters<typeof hostBusy>[0]).host) return; // обновление или обслуживание ПК
+  const { inst, stopped, reason } = await pickLobbyInstance();
+  if (inst || reason || !stopped.length) return; // свободный уже есть, агент не на связи или запускать нечего
+  const since = new Date(Date.now() - 3 * 60_000).toISOString();
+  const { count } = await db()
+    .from("agent_commands")
+    .select("id", { count: "exact", head: true })
+    .eq("type", "start")
+    .eq("instance", stopped[0])
+    .gte("created_at", since);
+  if (count) return;
+  await db().from("agent_commands").insert({ instance: stopped[0], type: "start", payload: { lobby: true, warm: true } });
+  wakeAgent();
+}
+
 async function setNote(g: LobbyGame, note: string) {
   if (g.note !== note) await db().from("lobby_games").update({ note }).eq("id", g.id);
 }

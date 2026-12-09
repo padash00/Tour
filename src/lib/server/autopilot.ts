@@ -3,7 +3,7 @@ import { revalidatePath, revalidateTag } from "next/cache";
 import { AWARDS_TAG } from "../awards";
 import { FORMATS, type FormatKind } from "../formats";
 import { notify } from "../audit";
-import { assignLobbyServers } from "../lobby";
+import { assignLobbyServers, keepWarmLobbyServer } from "../lobby";
 import { getMaxParallelMatches, getPlayInFirst, getRoundStrict } from "../settings";
 import { db } from "../supabase";
 import type { Match } from "../types";
@@ -247,6 +247,7 @@ export async function workshopBusyFor(mapNames: string[], selfId: string) {
 /** Игры лобби, ждущие сервер, → на свободные серверы лобби (на каждой синхронизации агента) */
 export async function lobbyServersTick() {
   await assignLobbyServers({ workshopBusy: workshopBusyFor });
+  await keepWarmLobbyServer();
 }
 
 // ───────────────────────── автозавершение турнира
