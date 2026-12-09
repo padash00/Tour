@@ -62,10 +62,20 @@ export function createMatchLoader({ rc, relay, enforce }) {
     // на случай, если на сервере остался старый (другой) матч; состояние неизвестно — тоже снимаем, как раньше
     if (!current || current.gamestate !== "none") await rc(inst, "get5_endmatch").catch(() => {});
     await rc(inst, `${AUTO_HALFTIME_VOICE} 0`).catch(() => {});
-    const out = await rc(inst, `matchzy_loadmatch_url ${q(url)} ${q(header_key)} ${q(header_value)}`);
-    await sleep(2500);
+    // Наш MatchZy берёт адреса событий для нового матча из настроек сервера — выставляем их ещё до загрузки.
     await remoteLogging(inst, payload);
-    return { ok: true, result: `${out.trim() || "loadmatch sent"} · ${relayNote}` };
+    // Загрузка синхронная: конфиг скачивается внутри команды, ответ RCON приходит, когда матч уже загружен.
+    // Раньше здесь стояла пауза 2,5 с «на всякий случай»; теперь сверяем номер матча и ждём, только если нужно.
+    const t0 = Date.now();
+    const out = await rc(inst, `matchzy_loadmatch_url ${q(url)} ${q(header_key)} ${q(header_value)}`);
+    let loaded = false;
+    while (Date.now() - t0 < 3000) {
+      const now = parseGet5(await rc(inst, "get5_status").catch(() => null));
+      if (now && now.gamestate !== "none" && Number(now.matchid) === Number(payload.matchzy_id)) { loaded = true; break; }
+      await sleep(100);
+    }
+    await remoteLogging(inst, payload);
+    return { ok: true, result: `${out.trim() || "loadmatch sent"} · ${loaded ? `загружен за ${Date.now() - t0} мс` : "номер матча не подтвердился за 3 с"} · ${relayNote}` };
   }
 
   return { loadMatch, viaRelay };
