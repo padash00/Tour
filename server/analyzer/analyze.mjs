@@ -54,6 +54,9 @@ export function analyze(file) {
     }
     return idOf.get(key);
   };
+  // строки «по всем на сервере» (вспышки, инвентарь) содержат и наблюдателей: их только ищем среди игроков, но не заводим —
+  // иначе зритель попадал в список игроков и получал свой разбор
+  const known = (steamid, name) => idOf.get(steamid && steamid !== "0" ? `s${steamid}` : `n${name}`) ?? null;
   const teamNames = { T: new Map(), CT: new Map() };
 
   // названия мест на карте (Palace, BombsiteA…) — список, в кадрах только номер; центр места — для подписей на радаре
@@ -197,11 +200,11 @@ export function analyze(file) {
       const nade = r.nades.find((n) => n.type === "flash" && n.p === thrower && Math.abs(n.t1 - e.tick) <= 16) ?? r.nades.find((n) => n.type === "flash" && Math.abs(n.t1 - e.tick) <= 8);
       if (!nade) continue;
       const rows = byTick.get(e.tick + 6) ?? [];
-      const before = new Map((byTick.get(e.tick - 2) ?? []).map((x) => [pid(x.steamid, x.name), x.flash_duration ?? 0]));
-      const me = rows.find((x) => pid(x.steamid, x.name) === thrower);
+      const before = new Map((byTick.get(e.tick - 2) ?? []).map((x) => [known(x.steamid, x.name), x.flash_duration ?? 0]));
+      const me = rows.find((x) => known(x.steamid, x.name) === thrower);
       const blinded = rows
-        .filter((x) => x.is_alive && (x.flash_duration ?? 0) > 0.7 && Math.abs((x.flash_duration ?? 0) - (before.get(pid(x.steamid, x.name)) ?? 0)) > 0.01)
-        .map((x) => [pid(x.steamid, x.name), Math.round(x.flash_duration * 10) / 10, me && x.team_num === me.team_num ? 1 : 0]);
+        .filter((x) => x.is_alive && (x.team_num === 2 || x.team_num === 3) && known(x.steamid, x.name) !== null && (x.flash_duration ?? 0) > 0.7 && Math.abs((x.flash_duration ?? 0) - (before.get(known(x.steamid, x.name)) ?? 0)) > 0.01)
+        .map((x) => [known(x.steamid, x.name), Math.round(x.flash_duration * 10) / 10, me && x.team_num === me.team_num ? 1 : 0]);
       nade.blind = blinded; // [игрок, секунд, 1 — свой]
     }
   }
@@ -290,7 +293,7 @@ export function analyze(file) {
     const deathTicks = rounds.flatMap((r) => r.kills.map((k) => k.t - 1));
     if (deathTicks.length) {
       const inv = new Map();
-      for (const row of P.parseTicks(file, ["inventory"], deathTicks)) inv.set(`${row.tick}-${pid(row.steamid, row.name)}`, row.inventory ?? []);
+      for (const row of P.parseTicks(file, ["inventory"], deathTicks)) { const i = known(row.steamid, row.name); if (i !== null) inv.set(`${row.tick}-${i}`, row.inventory ?? []); }
       for (const r of rounds) for (const k of r.kills) {
         const items = inv.get(`${k.t - 1}-${k.v}`);
         if (items) k.util = items.reduce((s, it) => s + (PRICE[it] ?? 0), 0);
