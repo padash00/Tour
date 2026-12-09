@@ -110,7 +110,21 @@ function inLane(name, fn) {
 // ───────────────────────── модули
 
 const enforce = createEnforce({ stateDir: STATE_DIR, instances: INSTANCES, rc, log });
-const relay = createRelay({ port: Number(config.relayPort ?? 27099), dir: STATE_DIR, siteUrl: config.siteUrl, log, onMatchzyEvent: async (ev, token) => {
+// F16 Guard: MatchZy раз в несколько секунд спрашивает про игроков сервера; одинаковые запросы разных серверов — из кэша
+const guardCache = new Map();
+async function guardCheck(ids) {
+  const key = [...ids].sort().join(",");
+  const hit = guardCache.get(key);
+  if (hit && Date.now() - hit.at < 3000) return hit.r;
+  const res = await fetch(`${config.siteUrl}/api/agent/guard?steam=${key}`, { headers: { Authorization: `Bearer ${config.token}` }, signal: AbortSignal.timeout(4000) });
+  if (!res.ok) return null;
+  const r = await res.json();
+  guardCache.set(key, { at: Date.now(), r });
+  if (guardCache.size > 200) guardCache.clear();
+  return r;
+}
+
+const relay = createRelay({ port: Number(config.relayPort ?? 27099), dir: STATE_DIR, siteUrl: config.siteUrl, log, onGuard: guardCheck, onMatchzyEvent: async (ev, token) => {
     await enforce.onMatchzyEvent(ev, token);
     await techPause.onMatchzyEvent(ev, token);
     await dropGuard.onMatchzyEvent(ev, token);

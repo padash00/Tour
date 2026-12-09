@@ -1,0 +1,196 @@
+using System.Diagnostics;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using Microsoft.Win32;
+using static F16Guard.Native;
+
+namespace F16Guard;
+
+/// <summary>
+/// F16 Guard. Скачанный exe при запуске сам ставит себя в профиль пользователя (%LOCALAPPDATA%\F16Guard), в автозапуск
+/// и запускает установленную копию — без прав администратора и без перезагрузки. Установленная копия живёт в трее и
+/// каждые несколько секунд шлёт на сайт подписанную отметку. Новая версия ставится поверх: старая копия закрывается сама.
+/// </summary>
+internal static unsafe class Program
+{
+    public static readonly string Home = Environment.GetEnvironmentVariable("F16GUARD_HOME") is { Length: > 0 } h ? h : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "F16Guard");
+    private static readonly string Installed = Path.Combine(Home, "F16Guard.exe");
+    private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    private const string MutexName = @"Local\F16Guard.Running";
+    private const string QuitName = @"Local\F16Guard.Quit";
+    private const uint WM_APP_UPDATE = WM_USER + 2;
+    private const int CmdSite = 1, CmdQuit = 2;
+
+    private static nint window;
+    private static NOTIFYICONDATA icon;
+    private static volatile string tip = "F16 Guard — запуск";
+    private static string? balloon;
+    private static string? lastShown;
+
+    [STAThread]
+    private static int Main(string[] args)
+    {
+        // проверка на тестовом сервере (F16GUARD_URL, F16GUARD_HOME): три отметки без установки, итог в selftest.txt
+        if (args.Contains("--selftest")) return SelfTest();
+        string self = Environment.ProcessPath ?? "";
+        if (!string.Equals(Path.GetFullPath(self), Path.GetFullPath(Installed), StringComparison.OrdinalIgnoreCase)) return Install(self);
+
+        using var mutex = new Mutex(true, MutexName, out bool first);
+        if (!first) return 0; // уже работает
+        using var quit = new EventWaitHandle(false, EventResetMode.AutoReset, QuitName);
+        CreateTray();
+        new Thread(() => { quit.WaitOne(); PostMessageW(window, WM_DESTROY, 0, 0); }) { IsBackground = true }.Start();
+        new Thread(BeatLoop) { IsBackground = true }.Start();
+        while (GetMessageW(out var msg, 0, 0, 0) > 0)
+        {
+            TranslateMessage(ref msg);
+            DispatchMessageW(ref msg);
+        }
+        Shell_NotifyIconW(NIM_DELETE, ref icon);
+        return 0;
+    }
+
+    private static int SelfTest()
+    {
+        var site = new Site();
+        var log = new List<string>();
+        for (int i = 0; i < 3; i++)
+        {
+            bool ok;
+            try { ok = site.Beat().GetAwaiter().GetResult(); }
+            catch (Exception e) { ok = false; log.Add(e.Message); }
+            log.Add($"beat {i}: {(ok ? "ok" : "fail")} status={site.Status}");
+        }
+        Directory.CreateDirectory(Home);
+        File.WriteAllLines(Path.Combine(Home, "selftest.txt"), log);
+        return site.Status is "ok" or "no_steam" ? 0 : 1;
+    }
+
+    /// <summary>Установка или обновление: закрыть старую копию, положить себя в профиль, автозапуск, запустить</summary>
+    private static int Install(string self)
+    {
+        try
+        {
+            Directory.CreateDirectory(Home);
+            if (EventWaitHandle.TryOpenExisting(QuitName, out var running))
+            {
+                running.Set();
+                running.Dispose();
+            }
+            for (int i = 0; ; i++)
+            {
+                try
+                {
+                    File.Copy(self, Installed, true);
+                    break;
+                }
+                catch (IOException) when (i < 20)
+                {
+                    Thread.Sleep(250); // старая копия ещё закрывается
+                }
+            }
+            using (var run = Registry.CurrentUser.CreateSubKey(RunKey)) run.SetValue("F16 Guard", $"\"{Installed}\"");
+            Process.Start(new ProcessStartInfo(Installed) { UseShellExecute = false })?.Dispose();
+            MessageBoxW(0, "F16 Guard установлен и уже работает.\n\nОн живёт в фоне — значок щита рядом с часами — и сам запускается вместе с Windows. Перезагрузка не нужна.\n\nТеперь можно заходить на сервер F16 Arena.", "F16 Guard", MB_OK | MB_ICONINFORMATION);
+            return 0;
+        }
+        catch (Exception e)
+        {
+            MessageBoxW(0, $"Не удалось установить F16 Guard: {e.Message}", "F16 Guard", MB_OK | MB_ICONWARNING);
+            return 1;
+        }
+    }
+
+    private static void BeatLoop()
+    {
+        var site = new Site();
+        int fails = 0;
+        while (true)
+        {
+            bool ok;
+            try { ok = site.Beat().GetAwaiter().GetResult(); }
+            catch { ok = false; }
+            fails = ok ? 0 : fails + 1;
+            string text = !ok ? (fails >= 3 ? "нет связи с сайтом F16 Arena" : tip.Replace("F16 Guard — ", ""))
+                : site.Status switch
+                {
+                    "ok" => "работает",
+                    "no_steam" => "запустите Steam",
+                    "banned" => $"ПК заблокирован{(site.Ban != null ? $": {site.Ban}" : "")}",
+                    "outdated" => "устарел — скачайте новую версию на сайте",
+                    null => "подключение…",
+                    _ => site.Status,
+                };
+            tip = $"F16 Guard — {text}";
+            // всплывающее сообщение — только когда состояние стало плохим или снова хорошим
+            if (site.Status is "banned" or "outdated" or "no_steam" || (fails >= 3)) balloon = tip;
+            else if (lastShown != null && text == "работает") balloon = tip;
+            PostMessageW(window, WM_APP_UPDATE, 0, 0);
+            Thread.Sleep(TimeSpan.FromSeconds(ok ? site.Every : Math.Min(5 * (fails + 1), 30)));
+        }
+    }
+
+    private static void CreateTray()
+    {
+        var hinst = GetModuleHandleW(0);
+        fixed (char* cls = "F16GuardTray")
+        {
+            var wc = new WNDCLASSEX { cbSize = (uint)sizeof(WNDCLASSEX), lpfnWndProc = &WndProc, hInstance = hinst, lpszClassName = cls };
+            RegisterClassExW(ref wc);
+        }
+        window = CreateWindowExW(0, "F16GuardTray", "F16 Guard", 0, 0, 0, 0, 0, 0, 0, hinst, 0);
+        icon = new NOTIFYICONDATA { cbSize = (uint)sizeof(NOTIFYICONDATA), hWnd = window, uID = 1, uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP, uCallbackMessage = WM_APP_TRAY, hIcon = LoadIconW(0, IDI_SHIELD) };
+        fixed (char* t = icon.szTip) SetFixed(t, 128, tip);
+        Shell_NotifyIconW(NIM_ADD, ref icon);
+    }
+
+    private static void UpdateTray()
+    {
+        icon.uFlags = NIF_TIP;
+        fixed (char* t = icon.szTip) SetFixed(t, 128, tip);
+        string? b = balloon;
+        balloon = null;
+        if (b != null && b != lastShown)
+        {
+            icon.uFlags |= NIF_INFO;
+            fixed (char* i = icon.szInfo) SetFixed(i, 256, b.Replace("F16 Guard — ", ""));
+            fixed (char* it = icon.szInfoTitle) SetFixed(it, 64, "F16 Guard");
+            icon.dwInfoFlags = b.EndsWith("работает") ? NIIF_INFO : NIIF_WARNING;
+            lastShown = b.EndsWith("работает") ? null : b;
+        }
+        Shell_NotifyIconW(NIM_MODIFY, ref icon);
+    }
+
+    private static void ShowMenu()
+    {
+        var menu = CreatePopupMenu();
+        AppendMenuW(menu, MF_STRING | MF_GRAYED, 0, tip);
+        AppendMenuW(menu, MF_SEPARATOR, 0, null);
+        AppendMenuW(menu, MF_STRING, CmdSite, "Открыть сайт F16 Arena");
+        AppendMenuW(menu, MF_STRING, CmdQuit, "Выйти (на сервер с античитом не пустит)");
+        GetCursorPos(out var p);
+        SetForegroundWindow(window);
+        int cmd = TrackPopupMenu(menu, TPM_RIGHTBUTTON | TPM_RETURNCMD, p.x, p.y, 0, window, 0);
+        DestroyMenu(menu);
+        if (cmd == CmdSite) Process.Start(new ProcessStartInfo(Site.Url) { UseShellExecute = true })?.Dispose();
+        if (cmd == CmdQuit) PostMessageW(window, WM_DESTROY, 0, 0);
+    }
+
+    [UnmanagedCallersOnly]
+    private static nint WndProc(nint h, uint m, nint w, nint l)
+    {
+        switch (m)
+        {
+            case WM_APP_UPDATE:
+                UpdateTray();
+                return 0;
+            case WM_APP_TRAY:
+                if ((int)l is WM_RBUTTONUP or WM_LBUTTONUP) ShowMenu();
+                return 0;
+            case WM_DESTROY:
+                PostQuitMessage(0);
+                return 0;
+        }
+        return DefWindowProcW(h, m, w, l);
+    }
+}

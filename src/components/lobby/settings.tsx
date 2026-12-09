@@ -287,6 +287,9 @@ export function AdvancedSettings({
           <Row icon={Icon.tv()} label="GOTV" hint={t("Зрители смотрят матч через GOTV (порт сервера + 5)")}>
             <Toggle on={s.gotv} disabled={ro} onChange={(v) => patch({ gotv: v })} />
           </Row>
+          <Row icon={Icon.shield()} label={t("Только с F16 Guard")} hint={t("Античит: без запущенного F16 Guard сервер не пустит игрока в матч")}>
+            <Toggle on={s.guard} disabled={ro} onChange={(v) => patch({ guard: v })} />
+          </Row>
         </Section>
 
         <Section title={t("Карты")}>

@@ -53,6 +53,8 @@ export function createRelay({
   log = () => {},
   onMatchzyEvent = null,
   onCs2Log = null,
+  /** F16 Guard: (steamIds[]) → { [steam]: { ok, reason, ips } } или null, если сайт недоступен */
+  onGuard = null,
   parkAfterMs = PARK_AFTER_MS,
   parkAfterAttempts = PARK_AFTER_ATTEMPTS,
   retryMaxMs = RETRY_MAX_MS,
@@ -131,6 +133,12 @@ export function createRelay({
         const f = path.join(configDir, `${id.replace(/[^\w-]/g, "")}.json`);
         if (!existsSync(f)) return send(404, { error: "no cached config" });
         return send(200, readFileSync(f, "utf8"));
+      }
+      // MatchZy спрашивает, у кого из игроков запущен F16 Guard. Сайт недоступен — { unavailable: true }: сервер никого не кикает
+      if (req.method === "GET" && url.pathname === "/guard") {
+        const ids = (url.searchParams.get("steam") ?? "").split(",").filter((x) => /^7656\d{13}$/.test(x)).slice(0, 64);
+        const r = onGuard && ids.length ? await onGuard(ids).catch(() => null) : null;
+        return send(200, r ?? { unavailable: true });
       }
       if (req.method === "GET" && url.pathname === "/health") return send(200, stats());
       send(404, { error: "not found" });

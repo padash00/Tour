@@ -511,6 +511,42 @@ export type Database = {
           },
         ]
       }
+      guard_devices: {
+        Row: {
+          ban_reason: string | null
+          banned: boolean
+          created_at: string
+          fingerprint: string | null
+          id: string
+          last_seen_at: string | null
+          last_steam_id: string | null
+          public_key: string
+          version: string | null
+        }
+        Insert: {
+          ban_reason?: string | null
+          banned?: boolean
+          created_at?: string
+          fingerprint?: string | null
+          id?: string
+          last_seen_at?: string | null
+          last_steam_id?: string | null
+          public_key: string
+          version?: string | null
+        }
+        Update: {
+          ban_reason?: string | null
+          banned?: boolean
+          created_at?: string
+          fingerprint?: string | null
+          id?: string
+          last_seen_at?: string | null
+          last_steam_id?: string | null
+          public_key?: string
+          version?: string | null
+        }
+        Relationships: []
+      }
       ingest_dedupe: {
         Row: {
           completed_at: string | null

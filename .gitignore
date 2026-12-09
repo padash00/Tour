@@ -45,3 +45,7 @@ next-env.d.ts
 # программа разбора демок — свои зависимости
 /server/analyzer/node_modules
 /server/analyzer/cache
+
+# F16 Guard build output
+/server/guard/bin/
+/server/guard/obj/

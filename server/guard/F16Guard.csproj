@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- F16 Guard: античит на ПК игрока. Один exe без .NET у игрока (NativeAOT), без драйвера и без перезагрузки -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <PublishAot>true</PublishAot>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <OptimizationPreference>Size</OptimizationPreference>
+    <StackTraceSupport>false</StackTraceSupport>
+    <UseSystemResourceKeys>true</UseSystemResourceKeys>
+    <AssemblyName>F16Guard</AssemblyName>
+    <RootNamespace>F16Guard</RootNamespace>
+    <Version>1.0.0</Version>
+    <Product>F16 Guard</Product>
+    <Company>F16 Arena</Company>
+    <Description>F16 Guard — античит F16 Arena</Description>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+</Project>
