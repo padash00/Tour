@@ -55,6 +55,8 @@ export function createRelay({
   onCs2Log = null,
   /** F16 Guard: (steamIds[]) → { [steam]: { ok, reason, ips } } или null, если сайт недоступен */
   onGuard = null,
+  /** токен агента для запросов к сайту из буфера (кики F16 Guard) */
+  agentToken = "",
   parkAfterMs = PARK_AFTER_MS,
   parkAfterAttempts = PARK_AFTER_ATTEMPTS,
   retryMaxMs = RETRY_MAX_MS,
@@ -135,6 +137,12 @@ export function createRelay({
         return send(200, readFileSync(f, "utf8"));
       }
       // MatchZy спрашивает, у кого из игроков запущен F16 Guard. Сайт недоступен — { unavailable: true }: сервер никого не кикает
+      // MatchZy отключил игрока без Guard — в журнал античита на сайте (через буфер: дойдёт и после обрыва связи)
+      if (req.method === "POST" && url.pathname === "/guard/kick") {
+        const body = await readBody(req);
+        enqueue({ path: "/api/agent/guard", headers: { "Content-Type": "application/json", Authorization: `Bearer ${agentToken}` }, body });
+        return send(200, { ok: true, queued: true });
+      }
       if (req.method === "GET" && url.pathname === "/guard") {
         const ids = (url.searchParams.get("steam") ?? "").split(",").filter((x) => /^7656\d{13}$/.test(x)).slice(0, 64);
         const r = onGuard && ids.length ? await onGuard(ids).catch(() => null) : null;

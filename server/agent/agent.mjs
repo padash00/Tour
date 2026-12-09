@@ -124,7 +124,7 @@ async function guardCheck(ids) {
   return r;
 }
 
-const relay = createRelay({ port: Number(config.relayPort ?? 27099), dir: STATE_DIR, siteUrl: config.siteUrl, log, onGuard: guardCheck, onMatchzyEvent: async (ev, token) => {
+const relay = createRelay({ port: Number(config.relayPort ?? 27099), dir: STATE_DIR, siteUrl: config.siteUrl, log, onGuard: guardCheck, agentToken: config.token, onMatchzyEvent: async (ev, token) => {
     await enforce.onMatchzyEvent(ev, token);
     await techPause.onMatchzyEvent(ev, token);
     await dropGuard.onMatchzyEvent(ev, token);

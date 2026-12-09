@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { guardState } from "@/lib/guard";
+import { guardEvent, guardState } from "@/lib/guard";
+import { db } from "@/lib/supabase";
 import { checkBearer } from "@/lib/server/state";
 
 /** Сервер матча (MatchZy через агента): у этих Steam живой чистый F16 Guard и с каких адресов. ?steam=a,b,c */
@@ -9,4 +10,21 @@ export async function GET(request: NextRequest) {
   if (!checkBearer(request, "AGENT_TOKEN")) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const ids = (request.nextUrl.searchParams.get("steam") ?? "").split(",").filter((s) => /^7656\d{13}$/.test(s)).slice(0, 64);
   return NextResponse.json(guardState(ids));
+}
+
+/** Сервер матча отключил игрока без Guard — запись в журнал античита игрока (пульт → «Античит») */
+export async function POST(request: NextRequest) {
+  if (!checkBearer(request, "AGENT_TOKEN")) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  let body: { steam?: unknown; reason?: unknown; server?: unknown; match?: unknown };
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "body" }, { status: 400 });
+  }
+  const steam = String(body.steam ?? "");
+  if (!/^7656\d{13}$/.test(steam)) return NextResponse.json({ error: "steam" }, { status: 400 });
+  const { data: p } = await db().from("players").select("id").eq("steam_id", steam).maybeSingle();
+  const { data: d } = p ? await db().from("guard_devices").select("id").eq("player_id", p.id).order("last_seen_at", { ascending: false }).limit(1).maybeSingle() : { data: null };
+  await guardEvent({ device: d?.id ?? null, player: p?.id ?? null, steam, kind: "kick", detail: { reason: String(body.reason ?? "").slice(0, 200), server: String(body.server ?? "").slice(0, 20), match: String(body.match ?? "").slice(0, 20) } });
+  return NextResponse.json({ ok: true });
 }
