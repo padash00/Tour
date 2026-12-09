@@ -25,6 +25,46 @@ internal static class Probe
         return null;
     }
 
+    /// <summary>Папка Steam (там кэш аватаров и список аккаунтов)</summary>
+    public static string? SteamDir()
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(@"Software\Valve\Steam");
+            if (key?.GetValue("SteamPath") is string p && Directory.Exists(p)) return p.Replace('/', '\\');
+        }
+        catch { }
+        return null;
+    }
+
+    private static (string id, string? name)? nameCache;
+
+    /// <summary>Ник аккаунта Steam из config\loginusers.vdf — для окна Guard</summary>
+    public static string? SteamName(string steamId)
+    {
+        if (nameCache is { } c && c.id == steamId) return c.name;
+        string? name = null;
+        try
+        {
+            string? dir = SteamDir();
+            string f = dir == null ? "" : Path.Combine(dir, "config", "loginusers.vdf");
+            if (File.Exists(f))
+            {
+                string text = File.ReadAllText(f);
+                int at = text.IndexOf($"\"{steamId}\"", StringComparison.Ordinal);
+                if (at >= 0)
+                {
+                    int end = text.IndexOf('}', at);
+                    var m = System.Text.RegularExpressions.Regex.Match(text[at..(end > at ? end : text.Length)], @"""PersonaName""\s+""([^""]*)""");
+                    if (m.Success) name = m.Groups[1].Value;
+                }
+            }
+        }
+        catch { }
+        nameCache = (steamId, name);
+        return name;
+    }
+
     public static bool Cs2Running()
     {
         var list = Process.GetProcessesByName("cs2");

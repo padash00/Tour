@@ -1,0 +1,180 @@
+using System.Diagnostics;
+using System.Net;
+using System.Net.Sockets;
+using System.Reflection;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Microsoft.Win32;
+
+namespace F16Guard;
+
+internal sealed record UiSteam(string id, string? name, bool avatar);
+internal sealed record UiState(string status, string? ban, UiSteam? steam, bool cs2, bool online, int? lastBeat, int beats, bool registered, double? cpu, double mem, string version);
+
+[JsonSerializable(typeof(UiState))]
+internal partial class UiJson : JsonSerializerContext;
+
+/// <summary>
+/// Окно Guard. Страница в стиле сайта лежит внутри exe; Guard отдаёт её с 127.0.0.1 на случайном порту по случайному
+/// пути, окно рисует Edge, который есть в каждой Windows 10/11 (режим приложения — без адресной строки, свой профиль).
+/// Пока окно закрыто, ничего из этого не работает: сервер окна только ждёт подключения.
+/// </summary>
+internal static class Ui
+{
+    private static readonly string Token = Convert.ToHexString(RandomNumberGenerator.GetBytes(12)).ToLowerInvariant();
+    private static readonly Dictionary<string, string> Files = Assembly.GetExecutingAssembly().GetManifestResourceNames()
+        .ToDictionary(n => n.Replace('\\', '/').Substring("ui/".Length), n => n, StringComparer.OrdinalIgnoreCase);
+    private static int port;
+    private static Process? window;
+
+    // состояние для окна — пишет цикл отметок
+    public static volatile string Status = "connecting";
+    public static volatile string? Ban;
+    public static volatile bool Online, Registered;
+    public static DateTime? LastBeat;
+    public static int Beats;
+
+    private static double lastCpuMs, lastCpuAt;
+    private static double? cpu;
+
+    public static void Start()
+    {
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        new Thread(() =>
+        {
+            while (true)
+            {
+                try
+                {
+                    var client = listener.AcceptTcpClient();
+                    ThreadPool.QueueUserWorkItem(_ => Serve(client));
+                }
+                catch { Thread.Sleep(200); }
+            }
+        }) { IsBackground = true }.Start();
+    }
+
+    /// <summary>Открыть окно; уже открыто — ничего не делаем</summary>
+    public static void Show()
+    {
+        try
+        {
+            if (window is { HasExited: false }) return;
+            string url = $"http://127.0.0.1:{port}/{Token}/";
+            string? edge = EdgePath();
+            if (edge == null)
+            {
+                Process.Start(new ProcessStartInfo(url) { UseShellExecute = true })?.Dispose();
+                return;
+            }
+            var psi = new ProcessStartInfo(edge) { UseShellExecute = false };
+            foreach (var a in new[] { $"--app={url}", "--window-size=470,668", $"--user-data-dir={Path.Combine(Program.Home, "ui")}", "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--disable-features=Translate,msEdgeSidebarV2" })
+                psi.ArgumentList.Add(a);
+            window = Process.Start(psi);
+        }
+        catch { }
+    }
+
+    public static void Close()
+    {
+        try { if (window is { HasExited: false }) window.Kill(true); } catch { }
+        window = null;
+    }
+
+    private static string? EdgePath()
+    {
+        try
+        {
+            using var k = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\msedge.exe");
+            if (k?.GetValue(null) is string p && File.Exists(p)) return p;
+        }
+        catch { }
+        foreach (var root in new[] { Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles) })
+        {
+            string p = Path.Combine(root, @"Microsoft\Edge\Application\msedge.exe");
+            if (File.Exists(p)) return p;
+        }
+        return null;
+    }
+
+    private static void Serve(TcpClient client)
+    {
+        using (client)
+        {
+            try
+            {
+                client.ReceiveTimeout = 3000;
+                var stream = client.GetStream();
+                var buf = new byte[4096];
+                int n = stream.Read(buf, 0, buf.Length);
+                if (n <= 0) return;
+                string head = Encoding.ASCII.GetString(buf, 0, n);
+                string[] first = head.Split("\r\n")[0].Split(' ');
+                if (first.Length < 2) return;
+                string method = first[0], path = first[1].Split('?')[0];
+                string prefix = $"/{Token}/";
+                if (!path.StartsWith(prefix)) { Send(stream, 404, "text/plain", "nf"u8.ToArray()); return; }
+                string rel = Uri.UnescapeDataString(path[prefix.Length..]);
+                if (rel == "") rel = "index.html";
+                if (rel == "state") { Send(stream, 200, "application/json", JsonSerializer.SerializeToUtf8Bytes(State(), UiJson.Default.UiState)); return; }
+                if (rel == "avatar") { var a = AvatarFile(); Send(stream, a != null ? 200 : 404, "image/png", a != null ? File.ReadAllBytes(a) : []); return; }
+                if (rel == "open-site" && method == "POST") { Process.Start(new ProcessStartInfo(Site.Home) { UseShellExecute = true })?.Dispose(); Send(stream, 200, "text/plain", []); return; }
+                if (rel == "close" && method == "POST") { Send(stream, 200, "text/plain", []); Close(); return; }
+                if (Files.TryGetValue(rel, out var res))
+                {
+                    using var s = Assembly.GetExecutingAssembly().GetManifestResourceStream(res)!;
+                    using var ms = new MemoryStream();
+                    s.CopyTo(ms);
+                    Send(stream, 200, Mime(rel), ms.ToArray());
+                    return;
+                }
+                Send(stream, 404, "text/plain", "nf"u8.ToArray());
+            }
+            catch { }
+        }
+    }
+
+    private static string Mime(string f) => Path.GetExtension(f).ToLowerInvariant() switch
+    {
+        ".html" => "text/html; charset=utf-8",
+        ".svg" => "image/svg+xml",
+        ".woff2" => "font/woff2",
+        _ => "application/octet-stream",
+    };
+
+    private static void Send(NetworkStream s, int code, string type, byte[] body)
+    {
+        string head = $"HTTP/1.1 {code} OK\r\nContent-Type: {type}\r\nContent-Length: {body.Length}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n";
+        s.Write(Encoding.ASCII.GetBytes(head));
+        s.Write(body);
+    }
+
+    private static UiState State()
+    {
+        var me = Process.GetCurrentProcess();
+        double now = Environment.TickCount64, used = me.TotalProcessorTime.TotalMilliseconds;
+        if (lastCpuAt > 0 && now - lastCpuAt >= 4000)
+        {
+            cpu = (used - lastCpuMs) / ((now - lastCpuAt) * Environment.ProcessorCount) * 100;
+            lastCpuMs = used; lastCpuAt = now;
+        }
+        else if (lastCpuAt == 0) { lastCpuMs = used; lastCpuAt = now; }
+        string? id = Probe.SteamId();
+        var steam = id == null ? null : new UiSteam(id, Probe.SteamName(id), AvatarFile() != null);
+        int? ago = LastBeat is { } t ? (int)(DateTime.UtcNow - t).TotalSeconds : null;
+        return new UiState(Online || Status != "connecting" ? Status : "connecting", Ban, steam, Probe.Cs2Running(), Online, ago, Beats, Registered, cpu, me.WorkingSet64 / 1048576.0, Site.Version);
+    }
+
+    private static string? AvatarFile()
+    {
+        string? id = Probe.SteamId();
+        string? dir = Probe.SteamDir();
+        if (id == null || dir == null) return null;
+        string f = Path.Combine(dir, "config", "avatarcache", $"{id}.png");
+        return File.Exists(f) ? f : null;
+    }
+}

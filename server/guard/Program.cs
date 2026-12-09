@@ -18,8 +18,9 @@ internal static unsafe class Program
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string MutexName = @"Local\F16Guard.Running";
     private const string QuitName = @"Local\F16Guard.Quit";
+    private const string ShowName = @"Local\F16Guard.Show";
     private const uint WM_APP_UPDATE = WM_USER + 2;
-    private const int CmdSite = 1, CmdQuit = 2;
+    private const int CmdSite = 1, CmdQuit = 2, CmdOpen = 3;
 
     private static nint window;
     private static NOTIFYICONDATA icon;
@@ -36,9 +37,18 @@ internal static unsafe class Program
         if (!string.Equals(Path.GetFullPath(self), Path.GetFullPath(Installed), StringComparison.OrdinalIgnoreCase)) return Install(self);
 
         using var mutex = new Mutex(true, MutexName, out bool first);
-        if (!first) return 0; // уже работает
+        if (!first)
+        {
+            // уже работает: попросить его открыть окно
+            if (args.Contains("--show") && EventWaitHandle.TryOpenExisting(ShowName, out var show)) { show.Set(); show.Dispose(); }
+            return 0;
+        }
         using var quit = new EventWaitHandle(false, EventResetMode.AutoReset, QuitName);
+        using var showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ShowName);
         CreateTray();
+        Ui.Start();
+        new Thread(() => { while (true) { showEvent.WaitOne(); Ui.Show(); } }) { IsBackground = true }.Start();
+        if (args.Contains("--show")) Ui.Show();
         new Thread(() => { quit.WaitOne(); PostMessageW(window, WM_DESTROY, 0, 0); }) { IsBackground = true }.Start();
         new Thread(BeatLoop) { IsBackground = true }.Start();
         while (GetMessageW(out var msg, 0, 0, 0) > 0)
@@ -47,6 +57,7 @@ internal static unsafe class Program
             DispatchMessageW(ref msg);
         }
         Shell_NotifyIconW(NIM_DELETE, ref icon);
+        Ui.Close();
         return 0;
     }
 
@@ -90,8 +101,10 @@ internal static unsafe class Program
                 }
             }
             using (var run = Registry.CurrentUser.CreateSubKey(RunKey)) run.SetValue("F16 Guard", $"\"{Installed}\"");
-            Process.Start(new ProcessStartInfo(Installed) { UseShellExecute = false })?.Dispose();
-            MessageBoxW(0, "F16 Guard установлен и уже работает.\n\nОн живёт в фоне — значок щита рядом с часами — и сам запускается вместе с Windows. Перезагрузка не нужна.\n\nТеперь можно заходить на сервер F16 Arena.", "F16 Guard", MB_OK | MB_ICONINFORMATION);
+            // установленная копия сразу открывает своё окно — оно и показывает, что всё готово
+            var start = new ProcessStartInfo(Installed) { UseShellExecute = false };
+            start.ArgumentList.Add("--show");
+            Process.Start(start)?.Dispose();
             return 0;
         }
         catch (Exception e)
@@ -111,6 +124,11 @@ internal static unsafe class Program
             try { ok = site.Beat().GetAwaiter().GetResult(); }
             catch { ok = false; }
             fails = ok ? 0 : fails + 1;
+            Ui.Online = ok || (fails < 3 && Ui.Beats > 0);
+            Ui.Registered = site.Registered;
+            if (ok) { Ui.LastBeat = DateTime.UtcNow; Ui.Beats++; }
+            Ui.Status = fails >= 3 ? "offline" : site.Status ?? "connecting";
+            Ui.Ban = site.Ban;
             string text = !ok ? (fails >= 3 ? "нет связи с сайтом F16 Arena" : tip.Replace("F16 Guard — ", ""))
                 : site.Status switch
                 {
@@ -126,7 +144,8 @@ internal static unsafe class Program
             if (site.Status is "banned" or "outdated" or "no_steam" || (fails >= 3)) balloon = tip;
             else if (lastShown != null && text == "работает") balloon = tip;
             PostMessageW(window, WM_APP_UPDATE, 0, 0);
-            Thread.Sleep(TimeSpan.FromSeconds(ok ? site.Every : Math.Min(5 * (fails + 1), 30)));
+            // первая отметка после запуска — только вызов; вторая с подписью сразу, чтобы статус появился без ожидания
+            Thread.Sleep(ok && site.Status == null ? TimeSpan.FromMilliseconds(300) : TimeSpan.FromSeconds(ok ? site.Every : Math.Min(5 * (fails + 1), 30)));
         }
     }
 
@@ -166,13 +185,15 @@ internal static unsafe class Program
         var menu = CreatePopupMenu();
         AppendMenuW(menu, MF_STRING | MF_GRAYED, 0, tip);
         AppendMenuW(menu, MF_SEPARATOR, 0, null);
+        AppendMenuW(menu, MF_STRING, CmdOpen, "Открыть окно F16 Guard");
         AppendMenuW(menu, MF_STRING, CmdSite, "Открыть сайт F16 Arena");
         AppendMenuW(menu, MF_STRING, CmdQuit, "Выйти (на сервер с античитом не пустит)");
         GetCursorPos(out var p);
         SetForegroundWindow(window);
         int cmd = TrackPopupMenu(menu, TPM_RIGHTBUTTON | TPM_RETURNCMD, p.x, p.y, 0, window, 0);
         DestroyMenu(menu);
-        if (cmd == CmdSite) Process.Start(new ProcessStartInfo(Site.Url) { UseShellExecute = true })?.Dispose();
+        if (cmd == CmdOpen) Ui.Show();
+        if (cmd == CmdSite) Process.Start(new ProcessStartInfo(Site.Home) { UseShellExecute = true })?.Dispose();
         if (cmd == CmdQuit) PostMessageW(window, WM_DESTROY, 0, 0);
     }
 
@@ -185,7 +206,8 @@ internal static unsafe class Program
                 UpdateTray();
                 return 0;
             case WM_APP_TRAY:
-                if ((int)l is WM_RBUTTONUP or WM_LBUTTONUP) ShowMenu();
+                if ((int)l == WM_LBUTTONUP) Ui.Show();
+                if ((int)l == WM_RBUTTONUP) ShowMenu();
                 return 0;
             case WM_DESTROY:
                 PostQuitMessage(0);
