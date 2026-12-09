@@ -246,9 +246,53 @@ export function mixGames(data: TwentyData, opts: TwentyScope = {}): MixGame[] {
   });
 }
 
+/*
+ * Данные «Микса» в памяти процесса сайта: раньше каждый заход на страницу выкачивал из базы все игры и статистику
+ * (~1 МБ, 0,2–0,4 с) ради расчёта за 25 мс. Теперь — два крошечных запроса «что нового» (последняя доигранная игра
+ * и последняя запись статистики); перекачиваем, только если изменилось, и не реже раза в 5 минут (ники, аватары, ELO).
+ */
+type TwentyMemo = { key: string; at: number; data: TwentyData | null; loading: Promise<TwentyData> | null };
+const memoHolder = globalThis as { __f16TwentyMemo?: TwentyMemo };
+const twentyMemo = (memoHolder.__f16TwentyMemo ??= { key: "", at: 0, data: null, loading: null });
+const TWENTY_MEMO_MS = 5 * 60_000;
+
+async function twentyVersion() {
+  const [{ data: last, count }, { data: stat }] = await Promise.all([
+    db()
+      .from("lobby_games")
+      .select("finished_at", { count: "exact" })
+      .eq("status", "finished")
+      .or("settings->>pot.eq.true,settings->>cup_of.not.is.null")
+      .order("finished_at", { ascending: false })
+      .limit(1),
+    db().from("lobby_player_stats").select("updated_at").order("updated_at", { ascending: false }).limit(1),
+  ]);
+  return `${count ?? 0}:${last?.[0]?.finished_at ?? ""}:${stat?.[0]?.updated_at ?? ""}`;
+}
+
+async function loadTwentyDataFresh(): Promise<TwentyData> {
+  const key = await twentyVersion();
+  if (twentyMemo.data && twentyMemo.key === key && Date.now() - twentyMemo.at < TWENTY_MEMO_MS) return twentyMemo.data;
+  // несколько заходов разом — одна загрузка на всех
+  if (twentyMemo.loading && twentyMemo.key === key) return twentyMemo.loading;
+  twentyMemo.key = key;
+  const loading = loadTwentyData().then(
+    (data) => {
+      if (twentyMemo.loading === loading) Object.assign(twentyMemo, { data, at: Date.now(), loading: null });
+      return data;
+    },
+    (e) => {
+      if (twentyMemo.loading === loading) Object.assign(twentyMemo, { loading: null, key: "" });
+      throw e;
+    },
+  );
+  twentyMemo.loading = loading;
+  return loading;
+}
+
 /** Рейтинг и всё остальное для страницы «Микс»: за сезон, за один вечер (код лобби) или за всё время */
 export async function getTwenty(opts: TwentyScope = {}) {
-  const data = await loadTwentyData();
+  const data = await loadTwentyDataFresh();
   let twenty = buildTwenty(data.games, data.stats, { ...opts, fixed: data.fixed });
   // месяц закончился, а его итоги ещё не записаны — записываем один раз: дальше тройка от истории игр не зависит
   const fresh = data.fixed ? twenty.seasons.filter((s) => s.finished && !s.fixed && s.podium.length > 0) : [];
@@ -259,7 +303,10 @@ export async function getTwenty(opts: TwentyScope = {}) {
     else {
       // запись могла уже существовать (два открытия разом) — показываем то, что реально лежит в базе
       const fixed = await loadFixedSeasons();
-      if (fixed) twenty = buildTwenty(data.games, data.stats, { ...opts, fixed });
+      if (fixed) {
+        data.fixed = fixed; // в памяти — тоже, иначе следующий заход записывал бы итоги снова
+        twenty = buildTwenty(data.games, data.stats, { ...opts, fixed });
+      }
     }
   }
   return { ...twenty, players: data.players, evenings: eveningsOf(data.games), games: mixGames(data, opts) };
