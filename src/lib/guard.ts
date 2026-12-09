@@ -59,6 +59,8 @@ const newNonce = (deviceId: string) => {
 const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/;
 const CODE_ABC = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const forget = (id: string) => hub.devices.delete(id);
+/** Бан или снятие бана из пульта — устройство перечитывается на следующей же отметке, а не через минуту */
+export const forgetDevice = forget;
 
 async function device(id: string): Promise<Device | null> {
   const c = hub.devices.get(id);
@@ -135,7 +137,9 @@ type Payload = { steam?: string; cs2?: boolean; v?: string; flags?: string[]; la
  * Подпись: ECDSA P-256 SHA-256 в формате IEEE P1363 (r||s) над строкой `${nonce}.${payload}`.
  * act в отметке: login — выдать код входа, logout — выйти из аккаунта. ip — внешний адрес отметки (из прокси).
  */
-export async function beat(input: BeatIn, ip: string | null) {
+export async function beat(input: BeatIn, rawIp: string | null) {
+  // адрес из прокси бывает в виде IPv6 для IPv4 (::ffff:1.2.3.4) — приводим к обычному
+  const ip = rawIp ? rawIp.replace(/^::ffff:/i, "") : null;
   const id = String(input.deviceId ?? "");
   if (!/^[0-9a-f-]{36}$/.test(id)) return { error: "device" as const };
   let d = await device(id);

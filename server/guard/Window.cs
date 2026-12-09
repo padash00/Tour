@@ -21,6 +21,8 @@ internal static unsafe class GuardWindow
     private static nint controller, webview;
     private static string url = "";
     private static int lastHeight;
+    /// <summary>высота, которую попросила страница окна под своё содержимое; 0 — ещё не сообщила</summary>
+    public static volatile int WantHeight;
 
     /// <summary>Открыть окно (или вывести вперёд). false — WebView2 недоступен, пусть открывает Edge</summary>
     public static bool Open(string pageUrl)
@@ -60,7 +62,7 @@ internal static unsafe class GuardWindow
         }
         ShowWindow(Hwnd, 5); // SW_SHOW
         SetForegroundWindow(Hwnd);
-        SetTimer(Hwnd, 1, 400, 0);
+        SetTimer(Hwnd, 1, 200, 0);
         return true;
     }
 
@@ -69,7 +71,7 @@ internal static unsafe class GuardWindow
         if (Hwnd != 0) DestroyWindow(Hwnd);
     }
 
-    private static int TargetHeight() => Program.Site.Account != null ? HeightLoggedIn : HeightLoggedOut;
+    private static int TargetHeight() => WantHeight > 0 ? WantHeight : Program.Site.Account != null ? HeightLoggedIn : HeightLoggedOut;
 
     private static (int w, int h) Outer(int cw, int ch)
     {

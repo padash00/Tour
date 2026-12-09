@@ -34,7 +34,7 @@ export function TelegramChatGate() {
   const toast = useToast();
   const playerId = player?.id ?? null;
   // страницы, где окна не показываем: служебные экраны, правила, вход, профиль (там своя кнопка подтверждения Telegram)
-  const skip = noChrome(pathname) || ["/tg", "/privacy", "/rules", "/login", "/me/profile"].some((p) => pathname === p || pathname.startsWith(p + "/"));
+  const skip = noChrome(pathname) || ["/tg", "/privacy", "/rules", "/login", "/me/profile", "/guard"].some((p) => pathname === p || pathname.startsWith(p + "/"));
   const [tick, setTick] = useState(0);
 
   // пока висит «Подтвердите Telegram» — перепроверяем, когда игрок вернулся во вкладку из Telegram

@@ -49,6 +49,8 @@ internal static class Ui
         port = ((IPEndPoint)listener.LocalEndpoint).Port;
         Program.Log($"запуск {Site.Version}, окно на порту {port}");
         new Thread(HoldSize) { IsBackground = true }.Start();
+        // только для проверки на стенде: адрес окна в журнал, чтобы проверка могла нажимать кнопки окна
+        if (Environment.GetEnvironmentVariable("F16GUARD_DEBUG") == "1") Program.Log($"окно (отладка): {Url}");
         new Thread(() =>
         {
             while (true)
@@ -201,6 +203,14 @@ internal static class Ui
                 if (rel == "avatar") { var a = AvatarFile(); Send(stream, a != null ? 200 : 404, "image/png", a != null ? File.ReadAllBytes(a) : []); return; }
                 if (rel == "open-site" && method == "POST") { Process.Start(new ProcessStartInfo(Site.Home) { UseShellExecute = true })?.Dispose(); Send(stream, 200, "text/plain", []); return; }
                 if (rel == "close" && method == "POST") { Send(stream, 200, "text/plain", []); Close(); return; }
+                if (rel == "size" && method == "POST")
+                {
+                    // страница окна сообщает нужную высоту — окно подстраивается (в разумных пределах)
+                    var q = first[1].Split('?').ElementAtOrDefault(1) ?? "";
+                    if (q.StartsWith("h=") && int.TryParse(q[2..], out int ch)) GuardWindow.WantHeight = Math.Clamp(ch, 200, 640);
+                    Send(stream, 200, "text/plain", []);
+                    return;
+                }
                 if (rel == "login" && method == "POST") { Send(stream, 200, "text/plain", []); Program.Login(); return; }
                 if (rel == "logout" && method == "POST") { Send(stream, 200, "text/plain", []); Program.Logout(); return; }
                 if (rel == "quit" && method == "POST") { Send(stream, 200, "text/plain", []); Program.Quit(); return; }

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Activity, Armchair, Gamepad2, ArrowLeft, Flag, Gem, Radio, Gauge, LayoutGrid, MonitorPlay, ScrollText, Search, Send, Server, Settings, Shield, Swords, Trophy, User, type LucideIcon } from "lucide-react";
+import { Activity, Armchair, Gamepad2, ArrowLeft, Flag, Gem, Radio, Gauge, LayoutGrid, MonitorPlay, ScrollText, Search, Send, Server, Settings, Shield, ShieldCheck, Swords, Trophy, User, type LucideIcon } from "lucide-react";
 import { cn } from "@/components/ui";
 
 
@@ -25,6 +25,7 @@ const ICONS: Record<string, LucideIcon> = {
   servers: Server,
   teams: Shield,
   players: User,
+  guard: ShieldCheck,
   premium: Gem,
   logs: ScrollText,
   settings: Settings,
@@ -41,6 +42,7 @@ export const ADMIN_SECTIONS = [
   { href: "/admin/tournaments", label: "Турниры", short: "Турниры", icon: "tournaments", hint: "создать, заявки, сетка", group: "Подготовка" },
   { href: "/admin/teams", label: "Команды", short: "Команды", icon: "teams", hint: "составы и капитаны", group: "Подготовка" },
   { href: "/admin/players", label: "Игроки", short: "Игроки", icon: "players", hint: "поиск, права, баны", group: "Подготовка" },
+  { href: "/admin/guard", label: "Античит", short: "Античит", icon: "guard", hint: "F16 Guard: компьютеры, журнал", group: "Подготовка" },
   { href: "/admin/premium", label: "Подписки", short: "Подписки", icon: "premium", hint: "выдать, продлить, снять", group: "Подготовка" },
   { href: "/admin/telegram", label: "Telegram", short: "Telegram", icon: "telegram", hint: "бот и рассылка", group: "Подготовка" },
   { href: "/admin/messages", label: "Жалобы", short: "Жалобы", icon: "messages", hint: "на личные сообщения", group: "Подготовка" },
@@ -162,6 +164,7 @@ const SEGMENT_LABEL: Record<string, string> = {
   servers: "Серверы",
   teams: "Команды",
   players: "Игроки",
+  guard: "Античит",
   premium: "Подписки",
   telegram: "Telegram",
   messages: "Жалобы",
@@ -177,7 +180,9 @@ export function AdminCrumbs({ names }: { names: Record<string, string> }) {
   let acc = "/admin";
   for (const p of parts) {
     acc += `/${p}`;
-    crumbs.push({ href: acc, label: SEGMENT_LABEL[p] ?? names[p] ?? (p.length > 12 ? `${p.slice(0, 8)}…` : p) });
+    // журнал античита игрока: вместо номера игрока — что это за страница
+    const guardPlayer = acc === `/admin/guard/${p}` && /^[0-9a-f-]{36}$/.test(p) ? "Журнал игрока" : null;
+    crumbs.push({ href: acc, label: SEGMENT_LABEL[p] ?? names[p] ?? guardPlayer ?? (p.length > 12 ? `${p.slice(0, 8)}…` : p) });
   }
   return (
     <nav aria-label="Путь" className="flex min-w-0 items-center gap-2 text-[14.5px]">

@@ -34,7 +34,7 @@ header .tab { margin-left: 14px; display: flex; align-items: center; padding: 0 
 .quit:hover { background: rgba(229,50,45,.28); color: #fff; }
 .quit.sure { background: var(--bad); color: #fff; }
 
-main { flex: 1; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+main { flex: none; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
 
 /* вход: щит и большая кнопка */
 .login { background: var(--night); color: #fff; padding: 22px 20px 20px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%); position: relative; overflow: hidden; }
@@ -163,10 +163,14 @@ async function tick() {
   }
   // строка состояния
   const good = d.online && acc && d.status === "ok";
-  $("bar").dataset.s = !d.online ? "bad" : good ? "ok" : "warn";
+  $("bar").dataset.s = !d.online || (acc && (d.status === "banned" || d.status === "outdated")) ? "bad" : good ? "ok" : "warn";
   $("conn").textContent = !d.online ? "Нет связи" : "Подключено";
   $("what").textContent = !d.online ? "Проверьте интернет"
     : !acc ? "Войдите в аккаунт"
+    : d.status === "banned" ? "ПК заблокирован"
+    : d.status === "outdated" ? "Обновите F16 Guard"
+    : d.status === "wrong_steam" ? "В Steam другой аккаунт"
+    : d.status === "no_steam" ? "Запустите Steam"
     : d.status !== "ok" ? "Защита не активна"
     : d.cs2 ? "CS2 под защитой" : "Ждём запуска CS2…";
   $("load").innerHTML = d.cpu == null ? "" : `${d.cpu < 0.01 ? "&lt;0.01" : d.cpu.toFixed(2)}% · ${Math.round(d.mem)} МБ`;
@@ -185,8 +189,15 @@ $("quit").onclick = () => {
   }
   post("quit");
 };
+// окно подстраивает высоту под содержимое (плашка бана, вход): сообщаем Guard, сколько нужно
+let sentH = 0;
+const fit = () => {
+  const h = Math.ceil(document.querySelector("header").offsetHeight + document.querySelector("main").scrollHeight + document.getElementById("bar").offsetHeight);
+  if (Math.abs(h - sentH) > 2) { sentH = h; fetch(`size?h=${h}`, { method: "POST" }); }
+};
+new ResizeObserver(fit).observe(document.querySelector("main"));
 tick();
-setInterval(tick, 1000);
+setInterval(() => { tick(); fit(); }, 1000);
 </script>
 </body>
 </html>
