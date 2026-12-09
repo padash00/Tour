@@ -19,7 +19,23 @@ internal static unsafe class Program
     private const string MutexName = @"Local\F16Guard.Running";
     private const string QuitName = @"Local\F16Guard.Quit";
     private const string ShowName = @"Local\F16Guard.Show";
-    private const uint WM_APP_UPDATE = WM_USER + 2;
+    private const uint WM_APP_UPDATE = WM_USER + 2, WM_APP_SHOW = WM_USER + 3, WM_APP_CLOSEWIN = WM_USER + 4;
+
+    /// <summary>окно Guard создаётся и закрывается только в потоке значка (там цикл сообщений для WebView2)</summary>
+    public static void PostShow() => PostMessageW(window, WM_APP_SHOW, 0, 0);
+    public static void PostCloseWindow() => PostMessageW(window, WM_APP_CLOSEWIN, 0, 0);
+    public static nint TrayIconSmall() => TrayIcon("ok");
+    public static nint TrayIconLarge()
+    {
+        try
+        {
+            string f = Path.Combine(Home, "guard-ok.ico");
+            int size = GetSystemMetrics(11); // SM_CXICON
+            nint h = LoadImageW(0, f, 1, size, size, 0x10);
+            return h != 0 ? h : TrayIcon("ok");
+        }
+        catch { return TrayIcon("ok"); }
+    }
     private const int CmdSite = 1, CmdQuit = 2, CmdOpen = 3;
 
     private static nint window;
@@ -57,7 +73,8 @@ internal static unsafe class Program
             DispatchMessageW(ref msg);
         }
         Shell_NotifyIconW(NIM_DELETE, ref icon);
-        Ui.Close();
+        GuardWindow.Close();
+        Ui.CloseEdge();
         return 0;
     }
 
@@ -278,6 +295,13 @@ internal static unsafe class Program
         {
             case WM_APP_UPDATE:
                 UpdateTray();
+                return 0;
+            case WM_APP_SHOW:
+                if (!GuardWindow.Open(Ui.Url)) Ui.ShowEdge();
+                return 0;
+            case WM_APP_CLOSEWIN:
+                GuardWindow.Close();
+                Ui.CloseEdge();
                 return 0;
             case WM_APP_TRAY:
                 if ((int)l == WM_LBUTTONUP) Ui.Show();

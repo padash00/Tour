@@ -98,8 +98,16 @@ internal static class Ui
     [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool GetWindowRect(nint h, out RECT r);
     [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool SetWindowPos(nint h, nint after, int x, int y, int cx, int cy, uint flags);
 
-    /// <summary>Открыть окно; уже открыто — ничего не делаем</summary>
-    public static void Show()
+    public static string Url => $"http://127.0.0.1:{port}/{Token}/";
+
+    /// <summary>Открыть окно Guard: своё окно с WebView2 (из потока значка), без WebView2 — в Edge</summary>
+    public static void Show() => Program.PostShow();
+
+    /// <summary>Закрыть окно Guard (Guard остаётся в трее)</summary>
+    public static void Close() => Program.PostCloseWindow();
+
+    /// <summary>Запасной путь без WebView2: окно Edge в режиме приложения; уже открыто — выводим вперёд</summary>
+    public static void ShowEdge()
     {
         try
         {
@@ -134,8 +142,8 @@ internal static class Ui
         catch { }
     }
 
-    /// <summary>Закрыть окно: ищем его по заголовку — процесс, который мы запускали, мог уже передать окно другому процессу Edge</summary>
-    public static void Close()
+    /// <summary>Закрыть окно Edge: ищем его по заголовку — процесс, который мы запускали, мог уже передать окно другому процессу Edge</summary>
+    public static void CloseEdge()
     {
         Program.Log($"окно: закрыть, найдено {FindWindowW("Chrome_WidgetWin_1", "F16 Guard") != 0}");
         for (int i = 0; i < 5; i++)

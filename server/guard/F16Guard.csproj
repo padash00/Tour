@@ -25,4 +25,12 @@
     <EmbeddedResource Include="guard-ok.ico;guard-bad.ico" LogicalName="icon/%(Filename)%(Extension)" />
     <EmbeddedResource Include="ui\**\*" LogicalName="ui/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
+  <!-- окно Guard: своё окно Windows со встроенным WebView2 (движок Edge, есть в Windows 10/11). Загрузчик WebView2
+       линкуется статически — exe остаётся одним файлом. Пакет — официальный Microsoft, лицензия BSD -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3240.44" ExcludeAssets="all" GeneratePathProperty="true" />
+    <DirectPInvoke Include="WebView2Loader" />
+    <NativeLibrary Include="$(PkgMicrosoft_Web_WebView2)\build\native\x64\WebView2LoaderStatic.lib" />
+    <NativeLibrary Include="version.lib;shlwapi.lib" />
+  </ItemGroup>
 </Project>
