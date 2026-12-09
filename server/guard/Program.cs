@@ -49,6 +49,14 @@ internal static unsafe class Program
     {
         // проверка на тестовом сервере (F16GUARD_URL, F16GUARD_HOME): три отметки без установки, итог в selftest.txt
         if (args.Contains("--selftest")) return SelfTest();
+        if (args.Contains("--selftest-checks"))
+        {
+            var sw = Stopwatch.StartNew();
+            var found = Checks.ScanNow();
+            Directory.CreateDirectory(Home);
+            File.WriteAllLines(Path.Combine(Home, "selftest-checks.txt"), [$"игра: {Checks.GamePid()}", $"время: {sw.ElapsedMilliseconds} мс", .. found]);
+            return 0;
+        }
         string self = Environment.ProcessPath ?? "";
         if (!string.Equals(Path.GetFullPath(self), Path.GetFullPath(Installed), StringComparison.OrdinalIgnoreCase)) return Install(self);
 

@@ -1,10 +1,255 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Text;
+
 namespace F16Guard;
 
 /// <summary>
-/// Проверки ПК. Первый этап: пусто — Guard только подтверждает, что запущен на этом ПК под этим Steam.
-/// Следующие этапы: процессы и модули CS2, доступ к памяти игры, оверлеи, сеть, файлы. Каждая находка — флаг в отметке.
+/// Проверки ПК, пока запущена CS2 (игра, не выделенный сервер). Без драйвера и без прав администратора, с малой
+/// нагрузкой: модули игры — раз в 30 секунд, окна — раз в 10, подпись неизвестной DLL проверяется один раз.
+/// Находка — флаг в отметке («dll:имя», «overlay:процесс», «hidden:процесс», «tool:имя»). Флаги — повод для
+/// администратора посмотреть, Guard за них сам не кикает: у честного игрока бывают необычные программы.
 /// </summary>
-internal static class Checks
+internal static unsafe class Checks
 {
-    public static List<string> Flags() => new();
+    private static readonly object gate = new();
+    private static List<string> flags = new();
+    private static long modulesAt, windowsAt;
+    private static List<string> moduleFlags = new(), windowFlags = new();
+    private static readonly Dictionary<string, bool> signedCache = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Проверка на стенде: проверки сразу, без расписания</summary>
+    public static List<string> ScanNow()
+    {
+        lock (gate) { modulesAt = windowsAt = 0; }
+        return Flags();
+    }
+
+    /// <summary>Текущие находки — для отметки. Сами проверки идут по своему расписанию</summary>
+    public static List<string> Flags()
+    {
+        lock (gate)
+        {
+            int? game = GamePid();
+            if (game == null)
+            {
+                moduleFlags.Clear();
+                windowFlags.Clear();
+                flags = new();
+                return flags;
+            }
+            long now = Environment.TickCount64;
+            if (now - modulesAt > 30_000) { modulesAt = now; moduleFlags = ScanModules(game.Value); }
+            if (now - windowsAt > 10_000) { windowsAt = now; windowFlags = ScanWindows(game.Value); }
+            flags = moduleFlags.Concat(windowFlags).Distinct().Take(20).ToList();
+            return flags;
+        }
+    }
+
+    // ── игра: cs2.exe без -dedicated (на ПК могут быть и выделенные серверы с тем же именем) ──
+
+    public static int? GamePid()
+    {
+        // только для проверки на этом ПК: процесс с этим номером считается игрой
+        if (int.TryParse(Environment.GetEnvironmentVariable("F16GUARD_TESTGAME"), out int test)) return test;
+        foreach (var p in Process.GetProcessesByName("cs2"))
+        {
+            using (p)
+            {
+                string? cmd = CommandLine(p.Id);
+                if (cmd != null && cmd.Contains("-dedicated", StringComparison.OrdinalIgnoreCase)) continue;
+                return p.Id;
+            }
+        }
+        return null;
+    }
+
+    /// <summary>Командная строка чужого процесса своего пользователя (ProcessCommandLineInformation, Windows 8.1+)</summary>
+    public static string? CommandLine(int pid)
+    {
+        nint h = OpenProcess(0x1000, false, pid); // PROCESS_QUERY_LIMITED_INFORMATION
+        if (h == 0) return null;
+        try
+        {
+            var buf = new byte[8192];
+            fixed (byte* b = buf)
+            {
+                if (NtQueryInformationProcess(h, 60, b, buf.Length, out int len) != 0) return null;
+                var us = (UNICODE_STRING*)b;
+                return new string((char*)us->Buffer, 0, us->Length / 2);
+            }
+        }
+        finally { CloseHandle(h); }
+    }
+
+    // ── модули внутри игры ──
+
+    private static readonly string[] TrustedDirs = BuildTrustedDirs();
+
+    private static string[] BuildTrustedDirs()
+    {
+        var list = new List<string> { Environment.GetFolderPath(Environment.SpecialFolder.Windows) };
+        string? steam = Probe.SteamDir();
+        if (steam != null) list.Add(steam);
+        return list.Select(d => d.TrimEnd('\\') + "\\").ToArray();
+    }
+
+    /// <summary>Известные программы, которые законно встраиваются в игры (оверлеи, запись, видеодрайверы)</summary>
+    private static readonly string[] KnownVendors =
+    [
+        "nvidia", "amd", "ati technologies", "intel", "discord", "obs-studio", "obs ", "rivatuner", "rtss", "msi afterburner",
+        "overwolf", "medal", "steelseries", "razer", "logitech", "nahimic", "sonic studio", "wallpaper engine", "geforce",
+    ];
+
+    private static List<string> ScanModules(int pid)
+    {
+        var outp = new List<string>();
+        nint snap = CreateToolhelp32Snapshot(0x8 | 0x10, (uint)pid); // TH32CS_SNAPMODULE | SNAPMODULE32
+        if (snap == -1) return outp;
+        try
+        {
+            var me = new MODULEENTRY32W { dwSize = (uint)sizeof(MODULEENTRY32W) };
+            for (bool ok = Module32FirstW(snap, ref me); ok; ok = Module32NextW(snap, ref me))
+            {
+                string path = new string(me.szExePath);
+                if (IsTrustedModule(path)) continue;
+                if (!SignedOnce(path)) outp.Add($"dll:{Path.GetFileName(path)}");
+            }
+        }
+        finally { CloseHandle(snap); }
+        return outp;
+    }
+
+    public static bool IsTrustedModule(string path)
+    {
+        if (string.IsNullOrEmpty(path)) return true;
+        foreach (var d in TrustedDirs) if (path.StartsWith(d, StringComparison.OrdinalIgnoreCase)) return true;
+        string low = path.ToLowerInvariant();
+        if (low.Contains("\\steamapps\\common\\counter-strike global offensive\\")) return true; // сама игра
+        foreach (var v in KnownVendors) if (low.Contains(v)) return true;
+        return false;
+    }
+
+    private static bool SignedOnce(string path)
+    {
+        if (signedCache.TryGetValue(path, out bool v)) return v;
+        v = Authenticode.IsSigned(path);
+        signedCache[path] = v;
+        return v;
+    }
+
+    // ── окна поверх игры и окна, скрытые от записи экрана ──
+
+    /// <summary>Программы, чьи прозрачные окна поверх игры — норма (оверлеи, запись, уведомления)</summary>
+    private static readonly HashSet<string> OverlayAllowed = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "discord", "steam", "steamwebhelper", "obs64", "obs32", "nvidia share", "nvcontainer", "nvidia overlay", "gamebar", "gamebarftserver",
+        "rtss", "msiafterburner", "overwolf", "medal", "f16guard", "explorer", "shellexperiencehost", "startmenuexperiencehost", "textinputhost",
+        "searchhost", "msedgewebview2", "teamspeak", "ts3client_win64", "radeonsoftware", "amdrsserv", "widgets",
+    };
+
+    /// <summary>Инструменты, с которыми рядом с игрой делать нечего: память, отладчики, инжекторы</summary>
+    private static readonly string[] Tools = ["cheatengine", "cheat engine", "x64dbg", "x32dbg", "reclass", "extreme injector", "xenos", "processhacker", "systeminformer", "ida64", "ollydbg"];
+    private static readonly string[] CheatWords = ["aimbot", "wallhack", "triggerbot", "injector", "cheat menu", "esp hack"];
+
+    private static List<string> ScanWindows(int gamePid)
+    {
+        var outp = new List<string>();
+        nint game = 0;
+        RECT gameRect = default;
+        var windows = new List<(nint h, int pid)>();
+        EnumWindowsCollect(windows);
+        foreach (var (h, pid) in windows)
+            if (pid == gamePid && IsWindowVisible(h) && GetWindowRect(h, out var r) && r.Right - r.Left > 300) { game = h; gameRect = r; break; }
+        var names = new Dictionary<int, string>();
+        string Name(int pid)
+        {
+            if (names.TryGetValue(pid, out var n)) return n;
+            try { using var p = Process.GetProcessById(pid); n = p.ProcessName; } catch { n = "?"; }
+            names[pid] = n;
+            return n;
+        }
+        int self = Environment.ProcessId;
+        foreach (var (h, pid) in windows)
+        {
+            if (pid == gamePid || pid == self || !IsWindowVisible(h)) continue;
+            string name = Name(pid);
+            string low = name.ToLowerInvariant();
+            // окно, скрытое от записи экрана (WDA_EXCLUDEFROMCAPTURE) — так прячут меню читов от стримов и скриншотов
+            if (GetWindowDisplayAffinity(h, out uint aff) && aff == 0x11 && !OverlayAllowed.Contains(name)) outp.Add($"hidden:{name}");
+            // прозрачное окно «сквозь которое проходит мышь» поверх окна игры — так рисуют ESP
+            if (game != 0 && !OverlayAllowed.Contains(name))
+            {
+                long ex = GetWindowLongPtrW(h, -20);
+                bool clickThrough = (ex & 0x20) != 0 && (ex & 0x80000) != 0; // WS_EX_TRANSPARENT | WS_EX_LAYERED
+                if (clickThrough && GetWindowRect(h, out var r) && Overlap(r, gameRect) > 0.5) outp.Add($"overlay:{name}");
+            }
+            foreach (var t in Tools) if (low.Contains(t.Replace(" ", ""))) outp.Add($"tool:{name}");
+            string title = Title(h).ToLowerInvariant();
+            foreach (var w in CheatWords) if (title.Contains(w)) outp.Add($"title:{name}");
+            foreach (var t in Tools) if (title.Contains(t)) outp.Add($"tool:{name}");
+        }
+        return outp.Distinct().ToList();
+    }
+
+    private static double Overlap(RECT a, RECT b)
+    {
+        int w = Math.Min(a.Right, b.Right) - Math.Max(a.Left, b.Left), h = Math.Min(a.Bottom, b.Bottom) - Math.Max(a.Top, b.Top);
+        if (w <= 0 || h <= 0) return 0;
+        double game = (double)(b.Right - b.Left) * (b.Bottom - b.Top);
+        return game <= 0 ? 0 : w * (double)h / game;
+    }
+
+    private static string Title(nint h)
+    {
+        char* buf = stackalloc char[256];
+        int n = GetWindowTextW(h, buf, 256);
+        return n > 0 ? new string(buf, 0, n) : "";
+    }
+
+    private static List<(nint, int)>? collecting;
+
+    private static void EnumWindowsCollect(List<(nint, int)> list)
+    {
+        collecting = list;
+        EnumWindows(&OnWindow, 0);
+        collecting = null;
+    }
+
+    [UnmanagedCallersOnly]
+    private static int OnWindow(nint h, nint l)
+    {
+        GetWindowThreadProcessId(h, out uint pid);
+        collecting?.Add((h, (int)pid));
+        return 1;
+    }
+
+    // ── Windows ──
+    [StructLayout(LayoutKind.Sequential)] private struct RECT { public int Left, Top, Right, Bottom; }
+    [StructLayout(LayoutKind.Sequential)] private struct UNICODE_STRING { public ushort Length, MaximumLength; public nint Buffer; }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct MODULEENTRY32W
+    {
+        public uint dwSize, th32ModuleID, th32ProcessID, GlblcntUsage, ProccntUsage;
+        public nint modBaseAddr;
+        public uint modBaseSize;
+        public nint hModule;
+        public fixed char szModule[256];
+        public fixed char szExePath[260];
+    }
+
+    [DllImport("kernel32.dll")] private static extern nint OpenProcess(uint access, bool inherit, int pid);
+    [DllImport("kernel32.dll")] private static extern bool CloseHandle(nint h);
+    [DllImport("ntdll.dll")] private static extern int NtQueryInformationProcess(nint h, int cls, void* info, int len, out int ret);
+    [DllImport("kernel32.dll", SetLastError = true)] private static extern nint CreateToolhelp32Snapshot(uint flags, uint pid);
+    [DllImport("kernel32.dll")] private static extern bool Module32FirstW(nint snap, ref MODULEENTRY32W me);
+    [DllImport("kernel32.dll")] private static extern bool Module32NextW(nint snap, ref MODULEENTRY32W me);
+    [DllImport("user32.dll")] private static extern bool EnumWindows(delegate* unmanaged<nint, nint, int> cb, nint l);
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint h, out uint pid);
+    [DllImport("user32.dll")] private static extern bool IsWindowVisible(nint h);
+    [DllImport("user32.dll")] private static extern bool GetWindowRect(nint h, out RECT r);
+    [DllImport("user32.dll")] private static extern long GetWindowLongPtrW(nint h, int i);
+    [DllImport("user32.dll")] private static extern bool GetWindowDisplayAffinity(nint h, out uint affinity);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowTextW(nint h, char* buf, int max);
 }

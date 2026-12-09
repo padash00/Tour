@@ -107,12 +107,8 @@ internal static class Probe
         catch { return false; }
     }
 
-    public static bool Cs2Running()
-    {
-        var list = Process.GetProcessesByName("cs2");
-        foreach (var p in list) p.Dispose();
-        return list.Length > 0;
-    }
+    /// <summary>Запущена ли игра CS2 — выделенные серверы с тем же именем (-dedicated) не считаем</summary>
+    public static bool Cs2Running() => Checks.GamePid() != null;
 
     /// <summary>IPv4 этого ПК в локальных сетях: игрок в зале заходит на сервер по такому адресу</summary>
     public static List<string> LanAddresses()
