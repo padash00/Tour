@@ -44,6 +44,7 @@ internal static class Ui
         var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
         port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        Program.Log($"запуск {Site.Version}, окно на порту {port}");
         new Thread(() =>
         {
             while (true)
@@ -63,7 +64,14 @@ internal static class Ui
     {
         try
         {
-            if (window is { HasExited: false }) return;
+            // окно уже открыто (даже если Edge передал его другому своему процессу) — вывести вперёд
+            nint open = FindWindowW("Chrome_WidgetWin_1", "F16 Guard");
+            if (open != 0)
+            {
+                ShowWindow(open, 9); // SW_RESTORE
+                SetForegroundWindow(open);
+                return;
+            }
             string url = $"http://127.0.0.1:{port}/{Token}/";
             string? edge = EdgePath();
             if (edge == null)
@@ -79,11 +87,24 @@ internal static class Ui
         catch { }
     }
 
+    /// <summary>Закрыть окно: ищем его по заголовку — процесс, который мы запускали, мог уже передать окно другому процессу Edge</summary>
     public static void Close()
     {
-        try { if (window is { HasExited: false }) window.Kill(true); } catch { }
+        Program.Log($"окно: закрыть, найдено {FindWindowW("Chrome_WidgetWin_1", "F16 Guard") != 0}");
+        for (int i = 0; i < 5; i++)
+        {
+            nint h = FindWindowW("Chrome_WidgetWin_1", "F16 Guard");
+            if (h == 0) break;
+            PostMessageW(h, 0x0010, 0, 0); // WM_CLOSE
+            Thread.Sleep(100);
+        }
         window = null;
     }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] private static extern nint FindWindowW(string? cls, string? title);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool ShowWindow(nint h, int cmd);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool SetForegroundWindow(nint h);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool PostMessageW(nint h, uint m, nint w, nint l);
 
     private static string? EdgePath()
     {
@@ -116,6 +137,7 @@ internal static class Ui
                 string[] first = head.Split("\r\n")[0].Split(' ');
                 if (first.Length < 2) return;
                 string method = first[0], path = first[1].Split('?')[0];
+                if (method == "POST") Program.Log($"окно: {path[(path.LastIndexOf('/') + 1)..]}");
                 string prefix = $"/{Token}/";
                 if (!path.StartsWith(prefix)) { Send(stream, 404, "text/plain", "nf"u8.ToArray()); return; }
                 string rel = Uri.UnescapeDataString(path[prefix.Length..]);

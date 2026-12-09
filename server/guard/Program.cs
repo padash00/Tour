@@ -61,6 +61,18 @@ internal static unsafe class Program
         return 0;
     }
 
+    /// <summary>Короткий журнал Guard (guard.log в его папке): для разбора проблем у игрока, не больше 256 КБ</summary>
+    public static void Log(string line)
+    {
+        try
+        {
+            string f = Path.Combine(Home, "guard.log");
+            if (File.Exists(f) && new FileInfo(f).Length > 256 * 1024) File.Delete(f);
+            File.AppendAllText(f, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {line}{Environment.NewLine}");
+        }
+        catch { }
+    }
+
     private static int SelfTest()
     {
         var site = new Site();
@@ -157,7 +169,7 @@ internal static unsafe class Program
             var wc = new WNDCLASSEX { cbSize = (uint)sizeof(WNDCLASSEX), lpfnWndProc = &WndProc, hInstance = hinst, lpszClassName = cls };
             RegisterClassExW(ref wc);
         }
-        window = CreateWindowExW(0, "F16GuardTray", "F16 Guard", 0, 0, 0, 0, 0, 0, 0, hinst, 0);
+        window = CreateWindowExW(0, "F16GuardTray", "F16GuardTray", 0, 0, 0, 0, 0, 0, 0, hinst, 0);
         icon = new NOTIFYICONDATA { cbSize = (uint)sizeof(NOTIFYICONDATA), hWnd = window, uID = 1, uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP, uCallbackMessage = WM_APP_TRAY, hIcon = LoadIconW(0, IDI_SHIELD) };
         fixed (char* t = icon.szTip) SetFixed(t, 128, tip);
         Shell_NotifyIconW(NIM_ADD, ref icon);
