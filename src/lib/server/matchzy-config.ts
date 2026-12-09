@@ -5,7 +5,6 @@ import { modeOf } from "../modes";
 import { getSetting } from "../settings";
 import { db } from "../supabase";
 import { seriesSides } from "../veto";
-import { adminPlayers } from "./admins";
 
 // ───────────────────────── конфиг матча для MatchZy
 
@@ -31,13 +30,14 @@ async function testMaxRounds(tournamentId: string): Promise<Record<string, numbe
 }
 
 export async function buildMatchzyConfig(matchId: string) {
-  const [m, observers, admins] = await Promise.all([getMatch(matchId), observerIds(), adminPlayers()]);
+  // зрители сверх состава — только наблюдатели из пульта (Настройки → Трансляция); админов сайта отдельно не пускаем
+  const [m, observers] = await Promise.all([getMatch(matchId), observerIds()]);
   if (!m) {
     // не турнирный матч — может быть игрой лобби
-    return buildLobbyConfig(matchId, [
-      ...observers.map((id, i) => [id, `F16 Observer ${i + 1}`] as [string, string]),
-      ...admins.map((a) => [a.steam_id, a.nickname] as [string, string]),
-    ]);
+    return buildLobbyConfig(
+      matchId,
+      observers.map((id, i) => [id, `F16 Observer ${i + 1}`] as [string, string]),
+    );
   }
   if (!m.team1 || !m.team2 || m.maps.length === 0 || m.matchzy_id == null) return null;
   const rosters = await getMatchRosters(m);
@@ -66,12 +66,9 @@ export async function buildMatchzyConfig(matchId: string) {
     min_players_to_ready: modeOf(m.tournament.format).size * 2,
     wingman: modeOf(m.tournament.format).wingman,
     min_spectators_to_ready: 0,
-    // зрители: наблюдатели из настроек и все админы сайта — админ заходит на любой матч сверх состава
+    // зрители: только наблюдатели из пульта (кто из них в составе — играет за команду)
     spectators: {
-      players: Object.fromEntries([
-        ...observers.map((id, i) => [id, `F16 Observer ${i + 1}`] as const),
-        ...admins.filter((a) => !inRoster.has(a.steam_id)).map((a) => [a.steam_id, a.nickname] as const),
-      ]),
+      players: Object.fromEntries(observers.map((id, i) => [id, `F16 Observer ${i + 1}`] as const).filter(([id]) => !inRoster.has(id))),
     },
     // только числовые cvars: MatchZy выполняет их без кавычек.
     // Адрес отправки событий агент выставляет отдельно через RCON.

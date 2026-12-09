@@ -86,10 +86,13 @@ export function PlayerPicker({
   players,
   placeholder: placeholderProp,
   suggested,
+  textName,
 }: {
   name: string;
   players: PickPlayer[];
   placeholder?: string;
+  /** отправить и сам введённый текст под этим именем — например ссылку на профиль Steam, которую разберёт сервер */
+  textName?: string;
   /** быстрые варианты кнопками, например запасные команды */
   suggested?: PickPlayer[];
 }) {
@@ -119,7 +122,7 @@ export function PlayerPicker({
           ))}
         </div>
       )}
-      <input list={listId} value={text} onChange={(e) => setText(e.target.value)} placeholder={placeholder} className="field" />
+      <input list={listId} name={textName} value={text} onChange={(e) => setText(e.target.value)} placeholder={placeholder} className="field" autoComplete="off" />
       <datalist id={listId}>
         {players.map((p) => (
           <option key={p.steam_id} value={p.nickname}>
@@ -129,7 +132,11 @@ export function PlayerPicker({
       </datalist>
       <input type="hidden" name={name} value={steamId} />
       <div className="mt-1 text-xs text-fg-3 num">
-        {steamId ? `SteamID ${steamId}` : text ? t("Игрок не найден — нужен ник с платформы или SteamID64") : ""}
+        {steamId
+          ? `SteamID ${steamId}`
+          : text && !(textName && /steamcommunity\.com\//i.test(text))
+            ? t("Игрок не найден — нужен ник с платформы или SteamID64")
+            : ""}
       </div>
     </div>
   );

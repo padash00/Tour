@@ -1,3 +1,4 @@
+import { PlayerPicker } from "@/components/pickers";
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -426,13 +427,16 @@ async function ObserversBlock() {
     .filter((s) => /^\d{17}$/.test(s));
   const { data: known } = ids.length ? await db().from("players").select("steam_id, nickname, avatar_url").in("steam_id", ids) : { data: [] };
   const byId = new Map((known ?? []).map((p) => [p.steam_id, p]));
+  // подсказки по нику: все игроки сайта, кроме уже добавленных
+  const { data: everyone } = await db().from("players").select("steam_id, nickname").not("steam_id", "is", null).order("nickname").limit(5000);
+  const pick = (everyone ?? []).filter((p): p is { steam_id: string; nickname: string } => !!p.steam_id && !ids.includes(p.steam_id));
   return (
     <div className="max-w-2xl space-y-4">
       <div className={`${ADMIN_CARD} p-5`}>
         <div className="text-[16px] font-bold text-fg">Наблюдатели ({ids.length})</div>
         <p className="mt-1 text-[13.5px] text-fg-3">
-          Заходят на сервер любого матча и лобби зрителями — для трансляции с ПК 801–805. Один аккаунт — один ПК. Изменения действуют с
-          следующего матча.
+          Только они заходят на сервер любого матча и лобби зрителями сверх состава (админы сайта — нет). Для трансляции с ПК 801–805:
+          один аккаунт — один ПК. Изменения действуют со следующего матча.
         </p>
         {ids.length === 0 ? (
           <p className="mt-4 text-[14px] text-fg-3">Пока никого.</p>
@@ -460,8 +464,10 @@ async function ObserversBlock() {
             })}
           </ul>
         )}
-        <ActionForm action={addObserver} className="mt-4 flex flex-wrap gap-2 border-t border-line-subtle pt-4">
-          <input name="steam" placeholder="SteamID или ссылка на профиль Steam" className="field min-w-[260px] flex-1" autoComplete="off" />
+        <ActionForm action={addObserver} className="mt-4 flex flex-wrap items-start gap-2 border-t border-line-subtle pt-4">
+          <div className="min-w-[260px] flex-1">
+            <PlayerPicker name="steamId" textName="steam" players={pick} placeholder="Ник игрока, SteamID или ссылка на профиль Steam" />
+          </div>
           <SubmitButton>Добавить</SubmitButton>
         </ActionForm>
       </div>

@@ -271,10 +271,12 @@ async function resolveSteamId(raw: string): Promise<string | null> {
 
 export async function addObserver(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
   const admin = await requireAdmin();
+  // из подсказки по нику приходит готовый SteamID; иначе — то, что вписали (SteamID или ссылка на профиль)
+  const picked = String(formData.get("steamId") ?? "").trim();
   const raw = String(formData.get("steam") ?? "").trim();
-  if (!raw) return { error: "Вставьте SteamID или ссылку на профиль Steam" };
-  const id = await resolveSteamId(raw);
-  if (!id) return { error: "Не нашёл аккаунт: нужен SteamID64 (17 цифр) или ссылка steamcommunity.com/profiles/… или /id/…" };
+  if (!picked && !raw) return { error: "Начните вводить ник игрока или вставьте SteamID / ссылку на профиль Steam" };
+  const id = /^\d{17}$/.test(picked) ? picked : await resolveSteamId(raw);
+  if (!id) return { error: "Не нашёл: выберите ник из подсказок или вставьте SteamID64 / ссылку steamcommunity.com/profiles/… или /id/…" };
   const list = await observerList();
   if (list.includes(id)) return { error: "Этот аккаунт уже в наблюдателях" };
   if (list.length >= 20) return { error: "Не больше 20 наблюдателей" };
