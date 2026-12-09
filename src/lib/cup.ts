@@ -233,6 +233,8 @@ export async function cupGameCancelled(room: Lobby, reason: string) {
   if (!m || m.code !== room.code || m.state !== "playing") return;
   await mutateCup(parent.id, (c) => markCancelled(c, link.match));
   if (m.a !== null && m.b !== null) await systemMessage(parent.id, `Матч ${cup.names[m.a]} — ${cup.names[m.b]} отменён: ${reason}. Организатор может запустить его заново.`);
+  // обе команды освободились — их другие матчи (круговая вразброс) не должны ждать ничьего результата
+  await launchReady(parent.id);
 }
 
 /** Организатор запускает отменённый матч заново — в новой комнате */
