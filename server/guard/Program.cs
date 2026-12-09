@@ -110,7 +110,7 @@ internal static unsafe class Program
         }
         Directory.CreateDirectory(Home);
         File.WriteAllLines(Path.Combine(Home, "selftest.txt"), log);
-        return site.Status is "ok" or "no_steam" ? 0 : 1;
+        return site.Status is "ok" or "no_steam" or "logged_out" ? 0 : 1;
     }
 
     /// <summary>Установка или обновление: закрыть старую копию, положить себя в профиль, автозапуск, запустить</summary>

@@ -18,5 +18,6 @@ import lib from "./lib";
 import twenty from "./twenty";
 import twentySeason from "./twenty-season";
 import club from "./club";
+import guard from "./guard";
 
-export const KK: Record<string, string> = { ...common, ...shell, ...home, ...tournaments, ...matches, ...team, ...profile, ...players, ...lobby, ...info, ...actions, ...lib, ...twenty, ...twentySeason, ...club };
+export const KK: Record<string, string> = { ...common, ...shell, ...home, ...tournaments, ...matches, ...team, ...profile, ...players, ...lobby, ...info, ...actions, ...lib, ...twenty, ...twentySeason, ...club, ...guard };

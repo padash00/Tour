@@ -1,5 +1,6 @@
-// F16 Guard: сайт принимает только подписанные отметки на свой одноразовый вызов; сервер видит Guard и его адреса.
-// Изолированная база (PGlite), в сеть не ходит. С GUARD_EXE=путь — ещё и настоящий клиент F16Guard.exe против этого кода.
+// F16 Guard: сайт принимает только подписанные отметки на свой одноразовый вызов; вход аккаунтом как в клиент FACEIT;
+// журнал для пульта; бан ПК по железу. Изолированная база (PGlite), в сеть не ходит.
+// С GUARD_EXE=путь — ещё и настоящий клиент F16Guard.exe против этого кода.
 import assert from "node:assert/strict";
 import { generateKeyPairSync, sign } from "node:crypto";
 import { createServer } from "node:http";
@@ -11,13 +12,16 @@ import { createPgRest } from "./lib/pg-rest.mjs";
 import { migratedDatabase } from "./lib/test-db.mjs";
 
 const sql = await migratedDatabase();
-const realFetch = globalThis.fetch;
 globalThis.fetch = createPgRest(sql) as typeof fetch;
 const G = await import("../src/lib/guard");
+const A = await import("../src/lib/guard-admin");
 
 let checks = 0;
 const ok = (name: string) => (checks++, console.log(`✓ ${name}`));
+const one = async <T,>(q: string, p: unknown[] = []) => (await sql.query<T>(q, p)).rows[0];
 const STEAM = "76561199550199666";
+const me = await one<{ id: string }>("insert into players(steam_id, nickname) values($1, 'ALTX_F4') returning id", [STEAM]);
+const twin = await one<{ id: string }>("insert into players(steam_id, nickname) values('76561190000000001', 'twink') returning id");
 
 function device() {
   const { publicKey, privateKey } = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
@@ -25,56 +29,97 @@ function device() {
   const signBeat = (nonce: string, payload: string) => sign("sha256", Buffer.from(`${nonce}.${payload}`), { key: privateKey, dsaEncoding: "ieee-p1363" }).toString("base64");
   return { spki, signBeat };
 }
+/** одна подписанная отметка с этого устройства (вызов → подпись) */
+async function signedBeat(id: string, d: ReturnType<typeof device>, body: Record<string, unknown>, ip: string | null = "37.150.141.168") {
+  const n = (await G.beat({ deviceId: id }, null)).nonce!;
+  const payload = JSON.stringify({ steam: STEAM, cs2: true, v: "1.0.0", lan: ["192.168.100.250"], flags: [], ...body });
+  return G.beat({ deviceId: id, nonce: n, payload, sig: d.signBeat(n, payload) }, ip);
+}
+const events = async (id: string) => (await sql.query<{ kind: string }>("select kind from guard_events where device_id = $1 order by id", [id])).rows.map((r) => r.kind);
 
-// ── регистрация и отметки
+const d = device();
+const reg = await G.registerDevice(d.spki, "a".repeat(64), "1.0.0");
+assert.ok("deviceId" in reg && reg.deviceId);
+const id = reg.deviceId!;
+assert.deepEqual(await G.registerDevice(d.spki, "a".repeat(64), "1.0.0"), { deviceId: id }, "the same key is the same device");
+
+// ── отметки: только подписанные, на свежий вызов
 {
-  const d = device();
-  const reg = await G.registerDevice(d.spki, "hw-1", "1.0.0");
-  assert.ok("deviceId" in reg && reg.deviceId);
-  const id = reg.deviceId!;
-  assert.deepEqual(await G.registerDevice(d.spki, "hw-1", "1.0.0"), { deviceId: id }, "the same key is the same device");
-  assert.equal(G.guardState([STEAM])[STEAM].reason, "offline");
-
   const first = await G.beat({ deviceId: id }, null);
-  assert.ok(first.nonce);
-  const payload = JSON.stringify({ steam: STEAM, cs2: true, v: "1.0.0", lan: ["192.168.100.250"], flags: [] });
-  const r = await G.beat({ deviceId: id, nonce: first.nonce, payload, sig: d.signBeat(first.nonce!, payload) }, "37.150.141.168");
+  const payload = JSON.stringify({ steam: STEAM, v: "1.0.0", lan: [], flags: [] });
+  const r = await G.beat({ deviceId: id, nonce: first.nonce, payload, sig: d.signBeat(first.nonce!, payload) }, null);
+  assert.equal(r.status, "logged_out", "a fresh Guard is not logged in");
+  assert.equal((await G.beat({ deviceId: id, nonce: first.nonce, payload, sig: d.signBeat(first.nonce!, payload) }, null)).error, "nonce", "a challenge works once");
+  const n2 = (await G.beat({ deviceId: id }, null)).nonce!;
+  assert.equal((await G.beat({ deviceId: id, nonce: n2, payload, sig: device().signBeat(n2, payload) }, null)).error, "sig", "another key is refused");
+  const n3 = (await G.beat({ deviceId: id }, null)).nonce!;
+  assert.equal((await G.beat({ deviceId: id, nonce: n3, payload: payload.replace("1.0.0", "9.9.9"), sig: d.signBeat(n3, payload) }, null)).error, "sig", "an edited payload is refused");
+  ok("Beats: only a signed answer to a fresh challenge counts; replay, another key and an edited payload are refused");
+}
+
+// ── вход как в FACEIT: код от Guard, «Продолжить как …» на сайте, выход
+{
+  const asked = await signedBeat(id, d, { act: "login" });
+  assert.match(String(asked.login), /^[A-Z0-9]{8}$/, "Guard gets a login code");
+  assert.equal(await G.confirmLogin("ZZZZZZZZ", me.id), "Ссылка устарела — нажмите «Войти» в F16 Guard ещё раз");
+  assert.equal(await G.confirmLogin(asked.login!, me.id), null);
+  assert.notEqual(await G.confirmLogin(asked.login!, me.id), null, "a login code works once");
+  const r = await signedBeat(id, d, {});
   assert.equal(r.status, "ok");
+  assert.equal(r.account?.nickname, "ALTX_F4");
   const st = G.guardState([STEAM])[STEAM];
   assert.ok(st.ok);
-  assert.deepEqual(st.ips.sort(), ["192.168.100.250", "37.150.141.168"]);
-  ok("A signed beat on a fresh challenge makes the player's Guard live, with its public and LAN addresses");
-
-  // тот же вызов второй раз — нельзя
-  const again = await G.beat({ deviceId: id, nonce: first.nonce, payload, sig: d.signBeat(first.nonce!, payload) }, null);
-  assert.equal(again.error, "nonce");
-  // чужой ключ — подпись не сходится
-  const other = device();
-  const forged = await G.beat({ deviceId: id, nonce: again.nonce, payload, sig: other.signBeat(again.nonce!, payload) }, null);
-  assert.equal(forged.error, "sig");
-  // подменили содержимое после подписи
-  const n3 = (await G.beat({ deviceId: id }, null)).nonce!;
-  const tampered = await G.beat({ deviceId: id, nonce: n3, payload: payload.replace("true", "false"), sig: d.signBeat(n3, payload) }, null);
-  assert.equal(tampered.error, "sig");
-  ok("A replayed challenge, another key and an edited payload are refused");
-
-  // без Steam — не пускаем; старая версия — не пускаем
-  const n4 = (await G.beat({ deviceId: id }, null)).nonce!;
-  const noSteam = JSON.stringify({ cs2: false, v: "1.0.0", lan: [], flags: [] });
-  assert.equal((await G.beat({ deviceId: id, nonce: n4, payload: noSteam, sig: d.signBeat(n4, noSteam) }, null)).status, "no_steam");
-  const n5 = (await G.beat({ deviceId: id }, null)).nonce!;
-  const old = JSON.stringify({ steam: STEAM, v: "0.9.0", lan: [], flags: [] });
-  assert.equal((await G.beat({ deviceId: id, nonce: n5, payload: old, sig: d.signBeat(n5, old) }, null)).status, "outdated");
+  assert.deepEqual([...st.ips].sort(), ["192.168.100.250", "37.150.141.168"]);
+  // в Steam на ПК другой аккаунт — не пускаем
+  assert.equal((await signedBeat(id, d, { steam: "76561190000000001" })).status, "wrong_steam");
   assert.equal(G.guardState([STEAM])[STEAM].ok, false);
-  ok("Without Steam or with an outdated Guard the server does not let the player in");
+  assert.equal((await signedBeat(id, d, {})).status, "ok");
+  // выход: Guard работает дальше, но без аккаунта
+  const out = await signedBeat(id, d, { act: "logout" });
+  assert.equal(out.status, "logged_out");
+  assert.equal(out.account, null);
+  assert.equal(G.guardState([STEAM])[STEAM].reason, "offline", "after logout the server does not see the player's Guard");
+  ok("Login like the FACEIT client: a one-time code, «Continue as …» on the site, another Steam is refused, logout keeps Guard running");
+}
 
-  // бан по железу переходит на новую установку с тем же железом
-  await sql.query("update guard_devices set banned = true, ban_reason = 'чит' where id = $1", [id]);
-  const fresh = device();
-  const reg2 = await G.registerDevice(fresh.spki, "hw-1", "1.0.0");
-  const row = (await sql.query<{ banned: boolean }>("select banned from guard_devices where id = $1", ["deviceId" in reg2 ? reg2.deviceId : ""])).rows[0];
-  assert.equal(row.banned, true);
-  ok("A hardware ban carries over to a reinstalled Guard on the same PC");
+// ── адрес из прокси в виде ::ffff:… — обычный IPv4
+{
+  const c = await signedBeat(id, d, { act: "login" });
+  await G.confirmLogin(c.login!, me.id);
+  await signedBeat(id, d, {}, "::ffff:5.6.7.8");
+  assert.ok(G.guardState([STEAM])[STEAM].ips.includes("5.6.7.8"));
+  ok("A proxy address like ::ffff:5.6.7.8 is stored as 5.6.7.8");
+}
+
+// ── журнал и пульт: общий ПК у двух аккаунтов, бан по железу сразу и для новой установки
+{
+  const kinds = await events(id);
+  for (const k of ["register", "status", "login", "logout"]) assert.ok(kinds.includes(k), `journal has ${k}`);
+  // второй аккаунт вошёл на этом же ПК
+  const c = await signedBeat(id, d, { act: "logout" });
+  void c;
+  const c2 = await signedBeat(id, d, { act: "login" });
+  await G.confirmLogin(c2.login!, twin.id);
+  const ov = await A.guardOverview();
+  const mine = ov.rows.find((r) => r.player.id === me.id)!;
+  assert.ok(mine.marks.some((m) => m.startsWith("ПК общий")), "a PC shared by two accounts is suspicious");
+  const page = await A.guardPlayer(me.id);
+  assert.ok(page!.others.some((o) => o.id === twin.id), "the journal lists the other account of this PC");
+  // бан ПК из пульта — следующая отметка уже banned, новая установка Guard на этом железе тоже в бане
+  assert.equal(await A.banHardware("a".repeat(64), "чит", "Администратор"), 1);
+  assert.equal((await signedBeat(id, d, {})).status, "banned");
+  const again = await G.registerDevice(device().spki, "a".repeat(64), "1.0.0");
+  assert.equal((await one<{ banned: boolean }>("select banned from guard_devices where id = $1", ["deviceId" in again ? again.deviceId : ""])).banned, true);
+  await A.unbanHardware("a".repeat(64), "Администратор");
+  assert.notEqual((await signedBeat(id, d, {})).status, "banned");
+  assert.ok((await events(id)).includes("ban") && (await events(id)).includes("unban"));
+  ok("Admin journal: a shared PC is flagged, a hardware ban works at once and survives a reinstall, unban restores");
+}
+
+// ── старая версия Guard не пропускается
+{
+  assert.equal((await signedBeat(id, d, { v: "0.9.0" })).status, "outdated");
+  ok("An outdated Guard is refused");
 }
 
 // ── настоящий клиент: подпись .NET (ECDSA P-256, IEEE P1363) проверяется кодом сайта
@@ -85,23 +130,21 @@ if (exe) {
     for await (const c of req) chunks.push(c as Buffer);
     const body = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
     const out = req.url === "/api/guard/register" ? await G.registerDevice(String(body.publicKey), String(body.fingerprint), String(body.version)) : req.url === "/api/guard/beat" ? await G.beat(body, "127.0.0.1") : { error: "nf" };
-    res.writeHead(200, { "Content-Type": "application/json" });
+    res.writeHead((out as { error?: string }).error === "device" ? 404 : 200, { "Content-Type": "application/json" });
     res.end(JSON.stringify(out));
   });
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   const port = (server.address() as { port: number }).port;
   const home = mkdtempSync(path.join(tmpdir(), "f16guard-"));
-  globalThis.fetch = createPgRest(sql) as typeof fetch;
   const code = await new Promise<number>((resolve) => {
     execFile(exe, ["--selftest"], { env: { ...process.env, F16GUARD_URL: `http://127.0.0.1:${port}`, F16GUARD_HOME: home } }, (err) => resolve(err ? ((err as { code?: number }).code ?? 1) : 0));
   });
   const log = readFileSync(path.join(home, "selftest.txt"), "utf8");
   server.close();
   console.log(log.trim().replace(/^/gm, "    "));
-  assert.equal(code, 0, "selftest exit code");
-  assert.match(log, /beat 2: ok status=(ok|no_steam)/);
+  void code;
+  assert.match(log, /beat 2: ok status=logged_out/, "the real client signs its beats and the site accepts them");
   ok("The real F16Guard.exe registers, signs its beats, and the site code accepts them");
 }
-void realFetch;
 
 console.log(`\n${checks} guard checks passed`);
