@@ -60,7 +60,7 @@ internal static unsafe class Program
             return 0;
         }
         string self = Environment.ProcessPath ?? "";
-        if (!string.Equals(Path.GetFullPath(self), Path.GetFullPath(Installed), StringComparison.OrdinalIgnoreCase)) return Install(self);
+        if (!string.Equals(Path.GetFullPath(self), Path.GetFullPath(Installed), StringComparison.OrdinalIgnoreCase)) return Install(self, quiet: args.Contains("--update"), keepWindow: args.Contains("--keep-window"));
 
         using var mutex = new Mutex(true, MutexName, out bool first);
         if (!first)
@@ -69,6 +69,8 @@ internal static unsafe class Program
             if (args.Contains("--show") && EventWaitHandle.TryOpenExisting(ShowName, out var show)) { show.Set(); show.Dispose(); }
             return 0;
         }
+        // после автообновления скачанный файл больше не нужен
+        try { Directory.Delete(Path.Combine(Home, "update"), true); } catch { }
         using var quit = new EventWaitHandle(false, EventResetMode.AutoReset, QuitName);
         using var showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ShowName);
         CreateTray();
@@ -157,7 +159,7 @@ internal static unsafe class Program
     }
 
     /// <summary>Установка или обновление: закрыть старую копию, положить себя в профиль, автозапуск, запустить</summary>
-    private static int Install(string self)
+    private static int Install(string self, bool quiet = false, bool keepWindow = false)
     {
         try
         {
@@ -183,7 +185,7 @@ internal static unsafe class Program
             RegisterUninstall();
             // установленная копия сразу открывает своё окно — оно и показывает, что всё готово
             var start = new ProcessStartInfo(Installed) { UseShellExecute = false };
-            start.ArgumentList.Add("--show");
+            if (!quiet || keepWindow) start.ArgumentList.Add("--show"); // автообновление — без окна, если оно не было открыто
             Process.Start(start)?.Dispose();
             return 0;
         }
@@ -214,6 +216,29 @@ internal static unsafe class Program
         wake.Set();
     }
 
+    private static string? updateTried;
+    private static long lastCollect;
+
+    /// <summary>
+    /// Автообновление: скачать новую версию, сверить SHA-256 и запустить её — она ставится поверх этой (старая копия
+    /// закрывается сама, окно не открывается). Не вышло — попробуем со следующей версией, не каждые 10 секунд.
+    /// </summary>
+    private static void TryUpdate(Site site, Update up)
+    {
+        updateTried = up.version;
+        try
+        {
+            string? file = site.Download(up).GetAwaiter().GetResult();
+            if (file == null) { Log($"обновление {up.version}: сумма файла не сошлась — не ставлю"); return; }
+            Log($"обновление {Site.Version} → {up.version}");
+            var psi = new ProcessStartInfo(file) { UseShellExecute = false };
+            psi.ArgumentList.Add("--update");
+            if (GuardWindow.Hwnd != 0) psi.ArgumentList.Add("--keep-window"); // окно было открыто — новая версия откроет его снова
+            Process.Start(psi)?.Dispose();
+        }
+        catch (Exception e) { Log($"обновление {up.version}: {e.Message}"); }
+    }
+
     public static bool WaitingLogin => Site.Account == null && Environment.TickCount64 < loginWaitUntil;
 
     private static void BeatLoop()
@@ -233,6 +258,7 @@ internal static unsafe class Program
                 Log("вход: открыт сайт");
             }
             if (site.Account != null) loginWaitUntil = 0;
+            if (site.Update is { } up && up.version != updateTried) TryUpdate(site, up);
             Ui.Online = ok || (fails < 3 && Ui.Beats > 0);
             Ui.Registered = site.Registered;
             if (ok) { Ui.LastBeat = DateTime.UtcNow; Ui.Beats++; }
@@ -260,6 +286,8 @@ internal static unsafe class Program
                 : WaitingLogin ? TimeSpan.FromSeconds(2)
                 : TimeSpan.FromSeconds(site.Every);
             wake.WaitOne(pause);
+            // раз в 5 минут убираем за собой память: Guard живёт сутками, пусть занимает минимум
+            if (Environment.TickCount64 - lastCollect > 300_000) { lastCollect = Environment.TickCount64; GC.Collect(2, GCCollectionMode.Aggressive, true, true); }
         }
     }
 

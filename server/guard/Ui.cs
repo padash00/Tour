@@ -243,9 +243,20 @@ internal static class Ui
         s.Write(body);
     }
 
+    private static (long at, UiState? s) stateCache;
+
+    /// <summary>Состояние для окна — не чаще раза в секунду, даже если страница спрашивает чаще</summary>
     private static UiState State()
     {
-        var me = Process.GetCurrentProcess();
+        if (stateCache.s != null && Environment.TickCount64 - stateCache.at < 900) return stateCache.s;
+        var s = StateNow();
+        stateCache = (Environment.TickCount64, s);
+        return s;
+    }
+
+    private static UiState StateNow()
+    {
+        using var me = Process.GetCurrentProcess();
         double now = Environment.TickCount64, used = me.TotalProcessorTime.TotalMilliseconds;
         if (lastCpuAt > 0 && now - lastCpuAt >= 4000)
         {

@@ -13,12 +13,31 @@ internal static class Probe
     private const ulong SteamBase = 76561197960265728UL;
 
     /// <summary>SteamID64 аккаунта, под которым сейчас запущен Steam; null — Steam не запущен</summary>
+    private static (long at, string? id) steamCache = (-10_000, null);
+
+    /// <summary>Есть ли процесс с таким именем; объекты процессов освобождаем сразу (иначе копятся до сборщика)</summary>
+    public static bool Running(string name)
+    {
+        var list = Process.GetProcessesByName(name);
+        foreach (var p in list) p.Dispose();
+        return list.Length > 0;
+    }
+
+    /// <summary>SteamID64 запущенного Steam — с кэшем на 2 секунды (окно спрашивает каждую секунду)</summary>
     public static string? SteamId()
+    {
+        if (Environment.TickCount64 - steamCache.at < 2000) return steamCache.id;
+        string? id = SteamIdNow();
+        steamCache = (Environment.TickCount64, id);
+        return id;
+    }
+
+    private static string? SteamIdNow()
     {
         try
         {
             using var key = Registry.CurrentUser.OpenSubKey(@"Software\Valve\Steam\ActiveProcess");
-            if (key?.GetValue("ActiveUser") is int account && account != 0 && Process.GetProcessesByName("steam").Length > 0)
+            if (key?.GetValue("ActiveUser") is int account && account != 0 && Running("steam"))
                 return (SteamBase + (uint)account).ToString();
         }
         catch { }

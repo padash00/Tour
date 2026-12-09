@@ -122,6 +122,7 @@ internal static unsafe class GuardWindow
                 }
                 if (webview != 0) { Release(webview); webview = 0; }
                 Hwnd = 0;
+                GC.Collect(2, GCCollectionMode.Aggressive, true, true); // окно закрыли — отдаём память
                 return 0;
         }
         return DefWindowProcW(h, m, w, l);

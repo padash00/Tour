@@ -1,5 +1,7 @@
 import "server-only";
-import { createPublicKey, randomBytes, randomInt, verify } from "node:crypto";
+import { createHash, createPublicKey, randomBytes, randomInt, verify } from "node:crypto";
+import { readFileSync, statSync } from "node:fs";
+import path from "node:path";
 import { db } from "./supabase";
 
 /**
@@ -19,6 +21,26 @@ export const ALIVE_SECONDS = 35;
 /** Минимальная версия клиента: версии со старым протоколом не пускаем */
 export const MIN_VERSION = "1.0.0";
 const LOGIN_MINUTES = 10;
+
+/**
+ * Свежая версия Guard для автообновления: public/guard/F16Guard.exe и рядом version.txt (пишет scripts/guard-release).
+ * Guard старше — в ответе на отметку адрес и SHA-256 файла: скачивает, сверяет сумму и ставит поверх сам.
+ */
+let latestCache: { at: number; mtime: number; v: { version: string; sha256: string; url: string } | null } | null = null;
+export function latestClient() {
+  try {
+    const dir = path.join(process.cwd(), "public", "guard");
+    const exe = path.join(dir, "F16Guard.exe");
+    const mtime = statSync(exe).mtimeMs;
+    if (latestCache && latestCache.mtime === mtime && Date.now() - latestCache.at < 600_000) return latestCache.v;
+    const version = readFileSync(path.join(dir, "version.txt"), "utf8").trim();
+    const v = /^\d+\.\d+\.\d+$/.test(version) ? { version, sha256: createHash("sha256").update(readFileSync(exe)).digest("hex"), url: "/guard/F16Guard.exe" } : null;
+    latestCache = { at: Date.now(), mtime, v };
+    return v;
+  } catch {
+    return null;
+  }
+}
 
 export type GuardStatus = "ok" | "logged_out" | "no_steam" | "wrong_steam" | "banned" | "outdated";
 type Device = { id: string; public_key: string; player_id: string | null; banned: boolean; ban_reason: string | null };
@@ -217,6 +239,10 @@ export async function beat(input: BeatIn, rawIp: string | null) {
     ban: d.banned ? d.ban_reason : null,
     login,
     account: acc ? { nickname: acc.nickname, avatar: acc.avatar_url, since: acc.created_at, steam: acc.steam_id } : null,
+    update: (() => {
+      const l = latestClient();
+      return l && l.version !== version && newer(l.version, version) ? l : null;
+    })(),
   };
 }
 

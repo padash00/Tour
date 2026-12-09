@@ -48,20 +48,33 @@ internal static unsafe class Checks
 
     // ── игра: cs2.exe без -dedicated (на ПК могут быть и выделенные серверы с тем же именем) ──
 
+    private static (long at, int? pid) gameCache = (-10_000, null);
+
+    /// <summary>Номер процесса игры — с кэшем на 2 секунды</summary>
     public static int? GamePid()
+    {
+        if (Environment.TickCount64 - gameCache.at < 2000) return gameCache.pid;
+        int? pid = GamePidNow();
+        gameCache = (Environment.TickCount64, pid);
+        return pid;
+    }
+
+    private static int? GamePidNow()
     {
         // только для проверки на этом ПК: процесс с этим номером считается игрой
         if (int.TryParse(Environment.GetEnvironmentVariable("F16GUARD_TESTGAME"), out int test)) return test;
-        foreach (var p in Process.GetProcessesByName("cs2"))
+        var list = Process.GetProcessesByName("cs2");
+        int? found = null;
+        foreach (var p in list)
         {
-            using (p)
+            if (found == null)
             {
                 string? cmd = CommandLine(p.Id);
-                if (cmd != null && cmd.Contains("-dedicated", StringComparison.OrdinalIgnoreCase)) continue;
-                return p.Id;
+                if (cmd == null || !cmd.Contains("-dedicated", StringComparison.OrdinalIgnoreCase)) found = p.Id;
             }
+            p.Dispose();
         }
-        return null;
+        return found;
     }
 
     /// <summary>Командная строка чужого процесса своего пользователя (ProcessCommandLineInformation, Windows 8.1+)</summary>

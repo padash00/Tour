@@ -11,7 +11,8 @@ internal sealed record RegisterIn(string publicKey, string fingerprint, string v
 internal sealed record RegisterOut(string? deviceId, string? error);
 internal sealed record BeatIn(string deviceId, string? nonce, string? payload, string? sig);
 internal sealed record Account(string nickname, string? avatar, string? since, string steam);
-internal sealed record BeatOut(string? nonce, int? every, string? status, string? ban, string? error, string? login, Account? account);
+internal sealed record Update(string version, string sha256, string url);
+internal sealed record BeatOut(string? nonce, int? every, string? status, string? ban, string? error, string? login, Account? account, Update? update);
 internal sealed record Payload(string? steam, bool cs2, string v, List<string> lan, List<string> flags, string? act);
 internal sealed record Saved(string deviceId, string key);
 
@@ -22,6 +23,7 @@ internal sealed record Saved(string deviceId, string key);
 [JsonSerializable(typeof(Payload))]
 [JsonSerializable(typeof(Saved))]
 [JsonSerializable(typeof(Account))]
+[JsonSerializable(typeof(Update))]
 [JsonSourceGenerationOptions(DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 internal partial class Json : JsonSerializerContext;
 
@@ -53,6 +55,8 @@ internal sealed class Site
     public string? LoginCode { get; set; }
     /// <summary>что попросить в следующей отметке: login — код входа, logout — выйти из аккаунта</summary>
     public volatile string? Pending;
+    /// <summary>сайт предлагает новую версию Guard (адрес и SHA-256 файла)</summary>
+    public Update? Update { get; private set; }
 
     private void LoadOrCreateKey()
     {
@@ -95,6 +99,19 @@ internal sealed class Site
         return true;
     }
 
+    /// <summary>Скачать новую версию и сверить SHA-256 с тем, что сообщил сайт. null — не вышло</summary>
+    public async Task<string?> Download(Update u)
+    {
+        string dir = Path.Combine(Program.Home, "update");
+        Directory.CreateDirectory(dir);
+        string file = Path.Combine(dir, "F16Guard.exe");
+        var bytes = await http.GetByteArrayAsync(u.url);
+        string sum = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+        if (sum != u.sha256.ToLowerInvariant()) return null;
+        await File.WriteAllBytesAsync(file, bytes);
+        return file;
+    }
+
     /// <summary>Одна отметка. false — сайт недоступен (попробуем снова)</summary>
     public async Task<bool> Beat()
     {
@@ -129,6 +146,7 @@ internal sealed class Site
         if (r.every is > 2 and < 120) Every = r.every.Value;
         if (r.status != null) Status = r.status;
         Ban = r.ban;
+        Update = r.update;
         return true;
     }
 }
