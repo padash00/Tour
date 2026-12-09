@@ -16,6 +16,7 @@ internal static unsafe class Program
     public static readonly string Home = Environment.GetEnvironmentVariable("F16GUARD_HOME") is { Length: > 0 } h ? h : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "F16Guard");
     private static readonly string Installed = Path.Combine(Home, "F16Guard.exe");
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    private const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\F16Guard";
     private const string MutexName = @"Local\F16Guard.Running";
     private const string QuitName = @"Local\F16Guard.Quit";
     private const string ShowName = @"Local\F16Guard.Show";
@@ -49,6 +50,7 @@ internal static unsafe class Program
     {
         // проверка на тестовом сервере (F16GUARD_URL, F16GUARD_HOME): три отметки без установки, итог в selftest.txt
         if (args.Contains("--selftest")) return SelfTest();
+        if (args.Contains("--uninstall")) return Uninstall();
         if (args.Contains("--selftest-checks"))
         {
             var sw = Stopwatch.StartNew();
@@ -105,6 +107,39 @@ internal static unsafe class Program
         catch { }
     }
 
+    /// <summary>Удаление: закрыть работающий Guard, убрать автозапуск и запись в «Приложениях», стереть папку</summary>
+    private static int Uninstall()
+    {
+        const uint MB_YESNO = 0x4;
+        if (MessageBoxW(0, "Удалить F16 Guard?\n\nБез него сервер F16 Arena с включённым античитом не пустит в матч.", "F16 Guard", MB_YESNO | MB_ICONWARNING) != 6) return 0; // IDYES
+        if (EventWaitHandle.TryOpenExisting(QuitName, out var running)) { running.Set(); running.Dispose(); }
+        try { using var run = Registry.CurrentUser.OpenSubKey(RunKey, true); run?.DeleteValue("F16 Guard", false); } catch { }
+        try { Registry.CurrentUser.DeleteSubKeyTree(UninstallKey, false); } catch { }
+        // свою папку (и этот exe) стереть изнутри нельзя — поручаем cmd через пару секунд, когда Guard закроется
+        var psi = new ProcessStartInfo("cmd.exe") { UseShellExecute = false, CreateNoWindow = true };
+        psi.ArgumentList.Add("/c");
+        psi.ArgumentList.Add($"ping 127.0.0.1 -n 3 >nul & rmdir /s /q \"{Home}\"");
+        Process.Start(psi)?.Dispose();
+        MessageBoxW(0, "F16 Guard удалён.", "F16 Guard", MB_OK | MB_ICONINFORMATION);
+        return 0;
+    }
+
+    private static void RegisterUninstall()
+    {
+        // в «Параметры → Приложения»: удалить Guard можно, как любую программу (для пользователя, без прав администратора)
+        using var un = Registry.CurrentUser.CreateSubKey(UninstallKey);
+        un.SetValue("DisplayName", "F16 Guard");
+        un.SetValue("DisplayVersion", Site.Version);
+        un.SetValue("Publisher", "F16 Arena");
+        un.SetValue("DisplayIcon", $"\"{Installed}\",0");
+        un.SetValue("UninstallString", $"\"{Installed}\" --uninstall");
+        un.SetValue("InstallLocation", Home);
+        un.SetValue("URLInfoAbout", Site.Home + "/guard");
+        un.SetValue("NoModify", 1, RegistryValueKind.DWord);
+        un.SetValue("NoRepair", 1, RegistryValueKind.DWord);
+        un.SetValue("EstimatedSize", (int)(new FileInfo(Installed).Length / 1024), RegistryValueKind.DWord);
+    }
+
     private static int SelfTest()
     {
         var site = new Site();
@@ -145,6 +180,7 @@ internal static unsafe class Program
                 }
             }
             using (var run = Registry.CurrentUser.CreateSubKey(RunKey)) run.SetValue("F16 Guard", $"\"{Installed}\"");
+            RegisterUninstall();
             // установленная копия сразу открывает своё окно — оно и показывает, что всё готово
             var start = new ProcessStartInfo(Installed) { UseShellExecute = false };
             start.ArgumentList.Add("--show");
