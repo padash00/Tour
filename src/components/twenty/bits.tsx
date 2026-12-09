@@ -2,7 +2,7 @@ import { CalendarCheck, Flame, TrendingDown, TrendingUp } from "lucide-react";
 import { cn } from "@/components/ds";
 import { mapLabel } from "@/lib/maps";
 import type { T } from "@/lib/i18n/core";
-import { RADAR_AXES, ROLES, type MapCell, type RadarKey, type RoleKey } from "@/lib/twenty-core";
+import { MIX_TIER_MIN_MAPS, RADAR_AXES, ROLES, type MapCell, type MixTier, type MixTierInfo, type RadarKey, type RoleKey } from "@/lib/twenty-core";
 
 /*
  * Мелкие части раздела «Микс»: роль, коронная карта, стрелка формы, рейтинг-плашка, паутинка.
@@ -70,6 +70,26 @@ export function DayStreak({ n, t }: { n: number | undefined; t: T }) {
     <span title={t("Играет дней подряд: {n}", { n })} className="num inline-flex shrink-0 items-center gap-0.5 rounded-chip bg-accent/15 px-1.5 py-0.5 text-micro font-semibold text-accent">
       <CalendarCheck className="size-3.5" aria-hidden />
       {n}
+    </span>
+  );
+}
+
+const MIX_TIER_COLOR: Record<MixTier, string> = { S: "#ff5a1f", A: "#ff8a3d", B: "#e3b465", B1: "#6cc59a", C: "#a7b2c3" };
+
+/** Тир игрока по игре в «Миксе». Пунктирная рамка — предварительный: сыграно мало карт */
+export function MixTierChip({ tier, t, className }: { tier: MixTierInfo | null | undefined; t: T; className?: string }) {
+  if (!tier) return null;
+  const color = MIX_TIER_COLOR[tier.tier];
+  const title = tier.provisional
+    ? t("Тир {tier} — предварительный: сыграно карт {maps}, нужно {need}. Рейтинг за эти карты {rating}", { tier: tier.tier, maps: tier.maps, need: MIX_TIER_MIN_MAPS, rating: tier.rating.toFixed(2) })
+    : t("Тир {tier} — рейтинг {rating} за последние карты: {maps}", { tier: tier.tier, rating: tier.rating.toFixed(2), maps: tier.maps });
+  return (
+    <span
+      title={title}
+      className={cn("num inline-flex h-[20px] shrink-0 items-center rounded-chip border px-1.5 text-micro font-extrabold leading-none", tier.provisional && "border-dashed opacity-80", className)}
+      style={{ color, borderColor: color, backgroundColor: `color-mix(in srgb, ${color} 14%, transparent)` }}
+    >
+      {tier.tier}
     </span>
   );
 }

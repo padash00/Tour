@@ -33,7 +33,7 @@ import { liveFacts, type LiveFacts, type LiveRound, type RoundEvent } from "./lo
 export type { LiveRound } from "./lobby-rounds-core";
 import { isPremium, premiumStyle } from "./premium";
 import { twentyBriefs, vetoEdge, type TwentyBrief } from "./twenty";
-import { playerStrength, teamBalance, type Balance, type RoleKey } from "./twenty-core";
+import { playerStrength, teamBalance, type Balance, type MixTierInfo, type RoleKey } from "./twenty-core";
 
 /** Как часто обновлять last_seen_at зрителя (мс) — с запасом меньше ONLINE_MS */
 const SEEN_WRITE_MS = 10_000;
@@ -59,7 +59,7 @@ export type ViewMember = {
   tier: TierKey | null;
   paid: boolean;
   /** «Микс»: рейтинг, роль и коронная карта игрока — подсказка капитанам при разборе (null — в «Миксе» не играл) */
-  mix: { dayStreak: number; rating: number; maps: number; wins: number; matches: number; kd: number; adr: number; hsPct: number; role: RoleKey | null; best: { map: string; rating: number } | null } | null;
+  mix: { tier: MixTierInfo; dayStreak: number; rating: number; maps: number; wins: number; matches: number; kd: number; adr: number; hsPct: number; role: RoleKey | null; best: { map: string; rating: number } | null } | null;
 };
 
 export type ViewGame = {
@@ -438,7 +438,7 @@ export async function buildLobbyView(code: string, viewer: Player | null, opts: 
   ]);
   const briefs = mixData.players;
   // игроку в комнате — его цифры из «Микса» без рейтинга по всем картам (тот нужен только для вето)
-  const mixOf = (b: TwentyBrief | undefined): ViewMember["mix"] => (b ? { dayStreak: b.dayStreak ?? 0, rating: b.rating, maps: b.maps, wins: b.wins, matches: b.matches, kd: b.kd, adr: b.adr, hsPct: b.hsPct, role: b.role, best: b.best } : null);
+  const mixOf = (b: TwentyBrief | undefined): ViewMember["mix"] => (b ? { tier: b.tier, dayStreak: b.dayStreak ?? 0, rating: b.rating, maps: b.maps, wins: b.wins, matches: b.matches, kd: b.kd, adr: b.adr, hsPct: b.hsPct, role: b.role, best: b.best } : null);
   // баланс составов: только когда команд две; сила — рейтинг в «Миксе», у новичков — оценка по ELO
   const strengthOf = (slot: Slot) =>
     members

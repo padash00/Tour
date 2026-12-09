@@ -9,7 +9,7 @@ import type { T } from "@/lib/i18n/core";
 import { mapLabel } from "@/lib/maps";
 import { DUO_MIN, NOMINATIONS, RECORDS, ROLE_MIN_MAPS, type Duo, type MapBoard, type Nomination, type RecordItem, type TwentyRow } from "@/lib/twenty-core";
 import type { TwentyPlayer } from "@/lib/twenty";
-import { BestMapChip, RoleChip, Streak, Trend } from "./bits";
+import { BestMapChip, MixTierChip, RoleChip, Streak, Trend } from "./bits";
 import { money } from "./money";
 
 /*
@@ -81,6 +81,7 @@ export function Podium({ eyebrow, title, meta, note, places, prizes, emptyText, 
                         {first && <span className="shrink-0 text-gold">{Icon.crown("size-5")}</span>}
                       </span>
                       <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                        <MixTierChip tier={r.tier} t={t} />
                         <RoleChip role={r.role} t={t} />
                         <BestMapChip cell={r.best} t={t} />
                         <Streak n={r.streak} t={t} />

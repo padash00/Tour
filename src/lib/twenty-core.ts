@@ -330,6 +330,28 @@ export const RADAR_AXES = [
 ] as const;
 export type RadarKey = (typeof RADAR_AXES)[number]["key"];
 
+// ───────────────────────── тир игрока
+//
+// Тир — по собственной игре в «Миксе», а не по FACEIT ELO: 05.12.2026 сверили с мнением клуба — все, кого
+// игроки сами называют S (Dolphy, Kayabo, Khangaku, Gang_JustMe, Genzoro), стоят в первой девятке по нашему
+// рейтингу, а по ELO в S попадал один из пяти (Gang_JustMe с 2372 ELO был бы «C»).
+// Считается по последним MIX_TIER_WINDOW картам — тир следует за нынешней формой, а не за прошлыми сезонами.
+// Меньше MIX_TIER_MIN_MAPS карт — тир предварительный и не выше A: на короткой дистанции цифрам верить рано.
+
+export const MIX_TIERS = ["S", "A", "B", "B1", "C"] as const;
+export type MixTier = (typeof MIX_TIERS)[number];
+/** Нижняя граница рейтинга для тира; всё, что ниже B1, — C */
+export const MIX_TIER_FROM: Record<Exclude<MixTier, "C">, number> = { S: 1.25, A: 1.1, B: 1, B1: 0.9 };
+export const MIX_TIER_WINDOW = 30;
+export const MIX_TIER_MIN_MAPS = 10;
+export type MixTierInfo = { tier: MixTier; /** рейтинг за последние карты (не больше MIX_TIER_WINDOW) */ rating: number; /** сколько карт в расчёте */ maps: number; /** мало карт — тир ещё может заметно измениться */ provisional: boolean };
+
+export function mixTierByRating(rating: number): MixTier {
+  // сравниваем то, что видит игрок: рейтинг с двумя знаками (1.249 показывается как 1.25 — это S)
+  const r = Math.round(rating * 100) / 100;
+  return r >= MIX_TIER_FROM.S ? "S" : r >= MIX_TIER_FROM.A ? "A" : r >= MIX_TIER_FROM.B ? "B" : r >= MIX_TIER_FROM.B1 ? "B1" : "C";
+}
+
 export type TwentyRow = {
   steam_id: string;
   /** ник из статистики сервера — запасной, если игрока нет в базе */
@@ -382,6 +404,8 @@ export type TwentyRow = {
   /** роль и паутинка — от ROLE_MIN_MAPS карт */
   role: RoleKey | null;
   radar: Record<RadarKey, number> | null;
+  /** тир по последним картам; есть у каждого, кто сыграл хотя бы карту */
+  tier: MixTierInfo;
   /** рейтинг последнего игрового дня минус рейтинг до него; null — сравнивать не с чем */
   trend: number | null;
   /** последние матчи, свежий первым */
@@ -685,6 +709,16 @@ function styles(players: Player[]) {
   return out;
 }
 
+function tierOfPlayer(p: Player): MixTierInfo {
+  const last = p.lines.slice(-MIX_TIER_WINDOW);
+  const sum = zero();
+  for (const l of last) add(sum, l);
+  const rating = ratingOf(sum);
+  const provisional = last.length < MIX_TIER_MIN_MAPS;
+  const tier = mixTierByRating(rating);
+  return { tier: provisional && tier === "S" ? "A" : tier, rating, maps: last.length, provisional };
+}
+
 function rowsOf(players: Player[], minMaps: number, season = false, need = SEASON_MIN_MAPS, now = Date.now()): TwentyRow[] {
   const today = playDay(new Date(now).toISOString());
   const style = styles(players);
@@ -737,6 +771,7 @@ function rowsOf(players: Player[], minMaps: number, season = false, need = SEASO
         worst: solid.length > 1 ? solid[solid.length - 1] : null,
         role: st?.role ?? null,
         radar: st?.radar ?? null,
+        tier: tierOfPlayer(p),
         trend: trendOf(p),
         form: p.games.slice(-5).reverse().map((g): "W" | "L" => (g.won ? "W" : "L")),
         ...streaks(p.games),
@@ -1183,6 +1218,9 @@ export function buildTwenty(games: CoreGame[], stats: CoreStat[], opts: TwentySc
     history: (steamId: string): HistoryPoint[] => (byId.has(steamId) ? historyOf(byId.get(steamId)!) : []),
     /** яркие карты с момента since (мс) — для ленты клуба */
     moments: (since: number): Moment[] => momentsOf(lines, since),
+    /** тиры всех, кто сыграл хотя бы карту (в rows попадают только игроки от TWENTY_MIN_MAPS карт) */
+    tiers: (): { steam_id: string; name: string | null; tier: MixTierInfo }[] =>
+      all.map((p) => ({ steam_id: p.steam_id, name: p.name, tier: tierOfPlayer(p) })).sort((x, y) => y.tier.rating - x.tier.rating),
     /** когда игрок играл в последний раз (мс); 0 — не играл */
     lastPlayed: (steamId: string): number => byId.get(steamId)?.lines.reduce((m, l) => Math.max(m, l.at), 0) ?? 0,
     /** доска достижений: у кого какое есть */

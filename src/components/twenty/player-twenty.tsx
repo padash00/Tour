@@ -10,7 +10,7 @@ import { playDayOf, type Versus } from "@/lib/twenty-core";
 import { MixProfile } from "@/components/next/profile-mix";
 import { getMapImages } from "@/lib/settings";
 import { newUi } from "@/lib/ui-version-server";
-import { DayStreak, Radar, RoleChip, Streak, Trend, ratingTone } from "./bits";
+import { DayStreak, MixTierChip, Radar, RoleChip, Streak, Trend, ratingTone } from "./bits";
 import { money } from "./money";
 import { PlayerAchievements, seasonLabel } from "./season";
 import { whoOf } from "./tabs";
@@ -376,6 +376,7 @@ export async function PlayerTwenty({ steamId, empty = null, full = false, own = 
             <span className={cn("num rounded-control px-3.5 py-2 text-[36px] font-extrabold leading-none", ratingTone(row.rating))}>{row.rating.toFixed(2)}</span>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">
+                <MixTierChip tier={row.tier} t={t} />
                 <RoleChip role={row.role} t={t} />
                 <Streak n={row.streak} t={t} />
                 <DayStreak n={row.dayStreak} t={t} />

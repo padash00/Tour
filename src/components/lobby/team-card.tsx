@@ -15,7 +15,7 @@ import { PaidChip, TierBadge } from "./pot";
 import { useT } from "@/lib/i18n/client";
 import { mapLabel } from "@/lib/maps";
 import { ROLES } from "@/lib/twenty-core";
-import { DayStreak } from "@/components/twenty/bits";
+import { DayStreak, MixTierChip } from "@/components/twenty/bits";
 
 type Slot = ViewMember["slot"];
 
@@ -292,6 +292,7 @@ export function PlayerLine({
           </Link>
           {m.admin && !big && <AdminBadge />}
           {plus && !big && <PlusBadge label={t("Подписка F16")} level={m.plusLevel?.label} />}
+          <MixTierChip tier={m.mix?.tier} t={t} />
           <DayStreak n={m.mix?.dayStreak} t={t} />
           {m.voice && (
             <span className="shrink-0 text-ok" title={t("В TeamSpeak — бот переведёт в комнату команды")}>
