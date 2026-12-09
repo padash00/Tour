@@ -8,6 +8,7 @@ import { AGENT_OFFLINE_AFTER_MS } from "./server/state";
 import { modeOf } from "./modes";
 import { makeT, tr, type T } from "./i18n/core";
 import { getSetting } from "./settings";
+import type { Json } from "./database.types";
 import { vetoState, type VetoAction } from "./veto";
 import { BOT_NAMES, lobbyCvars, mapsProblem, normalizeSettings, potBank, sideMode, type LobbySettings } from "./lobby-settings";
 import { tierOf, tierRange, TIER_MIN_ELO } from "./tiers";
@@ -33,7 +34,7 @@ export type Lobby = Narrow<
     bots: { team1: string[]; team2: string[] };
     /** snake — выбор змейкой 1-2-2-1 («Десятка»); n — сколько игроков уже выбрано */
     /** выбор игроков. free — капитаны назначены, а в команды игроки заходят сами, пока хост не начнёт игру (turn 0: ничьей очереди нет) */
-    draft: { captains: string[]; turn: number; deadline: string; snake?: boolean; n?: number; free?: boolean } | null;
+    draft: { captains: string[]; turn: number; deadline: string; snake?: boolean; n?: number; free?: boolean; /** пики по порядку: кто, в какую команду, ход и n до пика — для «отменить последний пик» */ picks?: { p: string; team: number; n?: number }[] } | null;
   }
 >;
 
@@ -373,6 +374,66 @@ export async function startDraft(lobby: Lobby, captains: string[], opts: { snake
   );
 }
 
+// ───────────────────────── рычаги организатора во время выбора игроков (хост или администратор)
+
+const teamNameOf = (nick: string) => `team_${nick}`.replace(/[\u0000-\u001f";#|]/g, "").slice(0, 24);
+
+/**
+ * Сменить капитана: новый — из ожидания (старый уходит в ожидание) или из той же команды (старый остаётся игроком).
+ * Название «team_<ник старого>» меняется на «team_<ник нового>»; своё название команды не трогаем.
+ */
+export async function replaceCaptain(lobby: Lobby, oldId: string, newId: string, by: string): Promise<string | null> {
+  const draft = lobby.draft;
+  if (!draft || draft.free) return "Выбор игроков не идёт";
+  const i = draft.captains.indexOf(oldId);
+  if (i < 0) return "Этот игрок не капитан";
+  if (draft.captains.includes(newId)) return "Он уже капитан";
+  const members = await getMembers(lobby.id);
+  const oldM = members.find((m) => m.player_id === oldId), newM = members.find((m) => m.player_id === newId);
+  if (!newM || (newM.slot !== "wait" && newM.slot !== `team${i + 1}`)) return "Капитаном можно сделать игрока из ожидания или из этой же команды";
+  const captains = draft.captains.map((id, k) => (k === i ? newId : id));
+  const many = captains.length > 2;
+  const cup = (lobby.bracket as { names?: string[]; rosters?: string[][] } | null) ?? null;
+  const oldName = oldM ? teamNameOf(oldM.player.nickname) : "";
+  const rename = (n: string | null | undefined) => (n === oldName ? teamNameOf(newM.player.nickname) : n);
+  await touch(lobby.id, {
+    draft: { ...draft, captains },
+    ...(many && cup?.names && { bracket: { ...cup, names: cup.names.map((n, k) => (k === i ? rename(n) : n)), rosters: (cup.rosters ?? []).map((r, k) => (k === i ? [newId] : r)) } as unknown as Json }),
+    ...(!many && i === 0 && { team1_name: rename(lobby.team1_name) ?? lobby.team1_name }),
+    ...(!many && i === 1 && { team2_name: rename(lobby.team2_name) ?? lobby.team2_name }),
+  });
+  if (newM.slot === "wait") {
+    await setSlot(lobby.id, oldId, "wait");
+    await setSlot(lobby.id, newId, `team${i + 1}` as TeamSlot);
+  }
+  await systemMessage(lobby.id, `${by}: капитан команды ${i + 1} — ${newM.player.nickname} вместо ${oldM?.player.nickname ?? "прежнего"}.${newM.slot === "wait" ? ` ${oldM?.player.nickname ?? "Прежний капитан"} снова в списке, его можно выбрать.` : ""}`);
+  return null;
+}
+
+/** Отменить последний пик: игрок возвращается в ожидание, ход — снова у той команды */
+export async function undoLastPick(lobby: Lobby, by: string): Promise<string | null> {
+  const draft = lobby.draft;
+  if (!draft || draft.free) return "Выбор игроков не идёт";
+  const last = draft.picks?.at(-1);
+  if (!last) return "Отменять нечего — пиков ещё не было (или они сделаны до обновления сайта)";
+  const members = await getMembers(lobby.id);
+  const m = members.find((x) => x.player_id === last.p);
+  await setSlot(lobby.id, last.p, "wait");
+  await touch(lobby.id, { draft: { ...draft, turn: last.team, ...(draft.snake && { n: last.n ?? Math.max(0, (draft.n ?? 1) - 1) }), picks: draft.picks!.slice(0, -1), deadline: draftDeadline(lobby.settings) } });
+  await systemMessage(lobby.id, `${by} отменил пик: ${m?.player.nickname ?? "игрок"} снова в списке, выбирает команда ${last.team}.`);
+  return null;
+}
+
+/** Начать выбор заново: все, кроме капитанов, — в ожидание; капитаны и названия команд те же */
+export async function restartDraft(lobby: Lobby, by: string): Promise<string | null> {
+  const draft = lobby.draft;
+  if (!draft) return "Выбор игроков не идёт";
+  const names = (lobby.bracket as { names?: string[] } | null)?.names ?? (draft.captains.length === 2 ? [lobby.team1_name ?? "", lobby.team2_name ?? ""] : undefined);
+  await startDraft(lobby, draft.captains, { snake: draft.snake, free: draft.free, teamNames: names?.filter(Boolean).length === draft.captains.length ? names : undefined });
+  await systemMessage(lobby.id, `${by} начал выбор игроков заново.`);
+  return null;
+}
+
 /** Капитан берёт игрока из ожидания. Драфт заканчивается, когда команды полные или выбирать некого. */
 export async function draftPick(lobby: Lobby, pickedId: string, auto = false, t: T = makeT("ru")) {
   if (!lobby.draft || lobby.draft.free) return t("Драфт не идёт");
@@ -410,7 +471,8 @@ export async function draftPick(lobby: Lobby, pickedId: string, auto = false, t:
     n++;
     turn = lobby.draft.snake ? snakeTurnN(n, teams) : (turn % teams) + 1;
   }
-  await touch(lobby.id, { draft: { ...lobby.draft, turn, ...(lobby.draft.snake && { n }), deadline: draftDeadline(lobby.settings) } });
+  const picks = [...(lobby.draft.picks ?? []), { p: pickedId, team: lobby.draft.turn, ...(lobby.draft.snake && { n: lobby.draft.n ?? 0 }) }];
+  await touch(lobby.id, { draft: { ...lobby.draft, turn, ...(lobby.draft.snake && { n }), picks, deadline: draftDeadline(lobby.settings) } });
   return null;
 }
 

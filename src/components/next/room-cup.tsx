@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { Crown } from "lucide-react";
 import * as A from "@/app/actions/lobby";
-import { Button, buttonClass, cn } from "@/components/ds";
+import { Button, Dialog, buttonClass, cn } from "@/components/ds";
+import { useState } from "react";
 import type { Run } from "@/components/lobby/use-lobby-view";
 import { useT } from "@/lib/i18n/client";
 import { tr } from "@/lib/i18n/core";
@@ -95,6 +96,56 @@ export function RoomChampion({ cup, bank, closed, ctx }: { cup: ViewCup; bank: n
 
 const STATE = { pending: tr("ждёт соперников"), playing: tr("идёт"), done: tr("сыгран"), cancelled: tr("отменён") } as const;
 
+/** Засчитать итог матча вручную: техническое поражение, сервер не прислал итог, исправить счёт */
+function ForceResult({ m, cup, ctx }: { m: Match; cup: ViewCup; ctx: Ctx }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const [side, setSide] = useState<1 | 2>(1);
+  const [maps, setMaps] = useState("1:0");
+  const [rounds, setRounds] = useState("13:0");
+  if (m.a === null || m.b === null) return null;
+  const pair = (s: string): [number, number] | null => {
+    const r = /^\s*(\d{1,2})\s*[:\-]\s*(\d{1,2})\s*$/.exec(s);
+    return r ? [Number(r[1]), Number(r[2])] : null;
+  };
+  const score = pair(maps), rr = rounds.trim() ? pair(rounds) : null;
+  return (
+    <>
+      <Button size="sm" variant="ghost" disabled={ctx.busy} onClick={() => setOpen(true)}>
+        {t("Засчитать")}
+      </Button>
+      <Dialog open={open} onClose={() => setOpen(false)} title={t("Засчитать итог матча")} description={t("Техническое поражение или итог, который сервер не прислал. Идущий матч будет снят с сервера. В чате сбора будет видно, кто засчитал.")}>
+        <div className="grid gap-3">
+          <div className="flex gap-2">
+            {([1, 2] as const).map((s) => (
+              <Button key={s} variant={side === s ? "primary" : "secondary"} onClick={() => setSide(s)}>
+                {t("Победил {name}", { name: cup.names[s === 1 ? m.a! : m.b!] })}
+              </Button>
+            ))}
+          </div>
+          <label className="grid gap-1 text-[14px]">
+            {t("Счёт по картам ({a} : {b})", { a: cup.names[m.a], b: cup.names[m.b] })}
+            <input className="field" value={maps} onChange={(e) => setMaps(e.target.value)} placeholder="1:0" />
+          </label>
+          <label className="grid gap-1 text-[14px]">
+            {t("Счёт по раундам — для таблицы лиги (можно оставить пустым)")}
+            <input className="field" value={rounds} onChange={(e) => setRounds(e.target.value)} placeholder="13:0" />
+          </label>
+          <Button
+            disabled={ctx.busy || !score || (rounds.trim() !== "" && !rr)}
+            onClick={() => {
+              setOpen(false);
+              ctx.run(() => A.forceResultAction(ctx.code, m.id, side, score!, rr), t("Итог засчитан"));
+            }}
+          >
+            {t("Засчитать")}
+          </Button>
+        </div>
+      </Dialog>
+    </>
+  );
+}
+
 function MatchBox({ m, cup, ctx }: { m: Match; cup: ViewCup; ctx: Ctx }) {
   const t = useT();
   const { isHost, busy, run, code } = ctx;
@@ -117,6 +168,7 @@ function MatchBox({ m, cup, ctx }: { m: Match; cup: ViewCup; ctx: Ctx }) {
           ))}
           {m.state !== "done" && <em>{t(STATE[m.state])}</em>}
         </p>
+        {isHost && m.state !== "done" && cup.state === "playing" && <ForceResult m={m} cup={cup} ctx={ctx} />}
         {href ? (
           <Link href={href} className={buttonClass(m.mine && m.code ? "primary" : "secondary", "sm")}>
             {!m.code ? t("Статистика") : m.mine ? t("Мой матч") : m.state === "playing" ? t("Смотреть") : t("Открыть")}

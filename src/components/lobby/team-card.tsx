@@ -360,6 +360,30 @@ export function PlayerMenu({ m, view, isHost, run, code }: { m: ViewMember; view
             {move.label}
           </DsMenuItem>
         ))}
+      {/* выбор игроков: сделать капитаном вместо капитана команды (игрок из ожидания — любой команды, из команды — своей) */}
+      {view.lobby.draft &&
+        !view.lobby.draft.free &&
+        !view.lobby.draft.captains.includes(m.id) &&
+        view.lobby.draft.captains.map((capId, i) => {
+          if (m.slot !== "wait" && m.slot !== `team${i + 1}`) return null;
+          const cap = view.members.find((x) => x.id === capId);
+          return (
+            <DsMenuItem key={capId} onSelect={() => run(() => A.replaceCaptainAction(code, capId, m.id), t("{name} — капитан", { name: m.nickname }))}>
+              {t("Капитаном вместо {name}", { name: cap?.nickname ?? view.teams[i]?.name ?? `#${i + 1}` })}
+            </DsMenuItem>
+          );
+        })}
+      {/* матчи идут: замена в составе игроком из ожидания */}
+      {view.lobby.status === "playing" &&
+        view.cup &&
+        /^team\d+$/.test(m.slot) &&
+        view.members
+          .filter((x) => x.slot === "wait")
+          .map((x) => (
+            <DsMenuItem key={x.id} onSelect={() => run(() => A.substituteAction(code, Number(m.slot.slice(4)) - 1, m.id, x.id), t("Замена: {name}", { name: x.nickname }))}>
+              {t("Заменить на {name}", { name: x.nickname })}
+            </DsMenuItem>
+          ))}
       {view.lobby.host_id !== m.id && (
         <DsMenuItem onSelect={() => run(() => A.transferHost(code, m.id), t("{name} теперь хост", { name: m.nickname }))}>
           {t("Сделать хостом")}

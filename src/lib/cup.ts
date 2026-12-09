@@ -187,12 +187,17 @@ export async function cupGameFinished(room: Lobby, g: LobbyGame) {
   );
   await closeRoom();
   if (!done) return;
-  const { cup } = done;
-  await systemMessage(parent.id, `Матч окончен: ${score}.`);
+  await afterCupResult(parent.id, done.cup, link.match, `Матч окончен: ${score}.`);
+}
+
+/** После итога матча: сообщение в лобби; круг сыгран — финал; всё сыграно — чемпион, таблица, банк; иначе — следующие матчи */
+async function afterCupResult(parentId: string, cup: Cup, matchId: string, line: string) {
+  const parent = (await getLobby(parentId))!;
+  await systemMessage(parent.id, line);
   if (cup.state !== "done") {
     // круг только что сыгран — объявляем финал первого и второго места
     const final = cup.matches.find((m) => m.final);
-    if (final && final.state === "pending" && !cup.matches.find((m) => m.id === link.match)?.final) {
+    if (final && final.state === "pending" && !cup.matches.find((m) => m.id === matchId)?.final) {
       await systemMessage(parent.id, `Круг сыгран. Финал BO${ROUND_FINAL_BEST_OF}: ${cup.names[final.a!]} (1-е место) — ${cup.names[final.b!]} (2-е место).`);
     }
     return launchReady(parent.id);
@@ -290,4 +295,73 @@ export function myCupRoom(cup: Cup | null, playerId: string): string | null {
   const team = cup.rosters.findIndex((r) => r.includes(playerId));
   if (team < 0) return null;
   return cup.matches.find((m) => m.state === "playing" && m.code && (m.a === team || m.b === team))?.code ?? null;
+}
+
+// ───────────────────────── рычаги организатора (хост сбора или администратор сайта)
+
+/** Закрыть комнату матча: игру на сервере снять, саму комнату закрыть (матч в сетке не трогаем) */
+async function stopRoom(code: string, reason: string) {
+  const room = await getLobbyByCode(code);
+  if (!room || room.status === "closed") return;
+  const { data: games } = await db().from("lobby_games").select("id, server_instance").eq("lobby_id", room.id).in("status", ["veto", "waiting", "live"]);
+  for (const game of games ?? []) {
+    if (game.server_instance) await db().from("agent_commands").insert({ instance: game.server_instance, type: "end_match", payload: {} }).then((r) => (wakeAgent(), r));
+    await db().from("lobby_games").update({ status: "cancelled", note: reason, server_instance: null, server_state: null, server_address: null }).eq("id", game.id);
+  }
+  // сначала сетка уже записана итогом — закрытие комнаты не пометит матч «отменён»
+  await closeLobby(room, reason);
+}
+
+/**
+ * Засчитать итог вручную: техническое поражение, сервер не прислал итог, исправить счёт. side — кто победил (1 — команда a);
+ * score — счёт по картам, rounds — по раундам (для таблицы круговой). Идущий матч снимается с сервера.
+ */
+export async function forceCupResult(parent: Lobby, matchId: string, side: 1 | 2, score: [number, number], rounds: [number, number] | null, by: string): Promise<string | null> {
+  const cup = cupOf(parent);
+  if (!cup || parent.status !== "playing") return "Матчи сейчас не идут";
+  const m = cup.matches.find((x) => x.id === matchId);
+  if (!m || m.a === null || m.b === null) return "Этот матч ещё не определён";
+  if (m.state === "done") return "Матч уже сыгран";
+  if (score[side - 1] <= score[2 - side]) return "У победителя счёт должен быть больше";
+  const done = await mutateCup(parent.id, (c) => {
+    // отменённый и снятый матч снова считается: снимаем пометку
+    const fixed: Cup = { ...c, matches: c.matches.map((x) => (x.id === matchId ? { ...x, skipped: false } : x)) };
+    const next = recordResult(fixed, matchId, side, score, rounds);
+    return next === fixed ? null : next;
+  }, (c) => (c.state === "done" ? { status: "waiting" } : {}));
+  if (!done) return "Не удалось записать итог — обновите страницу";
+  if (m.code) await stopRoom(m.code, `Итог засчитан организатором: ${cup.names[m.a]} ${score[0]}:${score[1]} ${cup.names[m.b]}`);
+  await afterCupResult(parent.id, done.cup, matchId, `${by} засчитал итог: ${cup.names[m.a]} ${score[0]}:${score[1]} ${cup.names[m.b]}${rounds ? ` (раунды ${rounds[0]}:${rounds[1]})` : ""}.`);
+  return null;
+}
+
+/** Переименовать команду большого сбора (и во время выбора игроков, и когда идут матчи) */
+export async function renameCupTeam(parent: Lobby, team: number, name: string, by: string): Promise<string | null> {
+  const clean = name.replace(/[\u0000-\u001f";#|]/g, "").trim().slice(0, 24);
+  if (clean.length < 2) return "Название — от 2 символов";
+  const cup = cupOf(parent);
+  if (!cup || team < 0 || team >= cup.names.length) return "Такой команды нет";
+  const old = cup.names[team];
+  const done = await mutateCup(parent.id, (c) => ({ ...c, names: c.names.map((n, i) => (i === team ? clean : n)) }));
+  if (!done) return "Не удалось переименовать";
+  await systemMessage(parent.id, `${by} переименовал команду: ${old} → ${clean}.`);
+  return null;
+}
+
+/** Замена в составе между матчами: игрок команды уходит в ожидание, его место занимает игрок из ожидания */
+export async function substituteCupPlayer(parent: Lobby, team: number, outId: string, inId: string, by: string): Promise<string | null> {
+  const cup = cupOf(parent);
+  if (!cup || team < 0 || team >= cup.names.length) return "Такой команды нет";
+  if (!cup.rosters[team]?.includes(outId)) return "Этого игрока нет в команде";
+  if (cup.matches.some((m) => m.state === "playing" && (m.a === team || m.b === team))) return "Команда сейчас играет — замена после её матча";
+  const members = await getMembers(parent.id);
+  const inM = members.find((m) => m.player_id === inId);
+  if (!inM || inM.slot !== "wait") return "Заменить можно только игроком из списка ожидания";
+  const outM = members.find((m) => m.player_id === outId);
+  const done = await mutateCup(parent.id, (c) => ({ ...c, rosters: c.rosters.map((r, i) => (i === team ? r.map((id) => (id === outId ? inId : id)) : r)) }));
+  if (!done) return "Не удалось заменить";
+  await db().from("lobby_members").update({ slot: "wait", ready: false }).eq("lobby_id", parent.id).eq("player_id", outId);
+  await db().from("lobby_members").update({ slot: `team${team + 1}`, ready: false }).eq("lobby_id", parent.id).eq("player_id", inId);
+  await systemMessage(parent.id, `${by}: замена в ${cup.names[team]} — ${inM.player.nickname} вместо ${outM?.player.nickname ?? "игрока"}.`);
+  return null;
 }

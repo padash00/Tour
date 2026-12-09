@@ -364,6 +364,73 @@ try {
   assert.ok(table.every((r) => r.played === 3));
   ok("Round robin: three rounds of two matches, the table counts wins and maps, the team with three wins is the champion");
 
+  // ── рычаги организатора: смена капитана, отмена пика, заново, переименование, замена, итог вручную
+  {
+    const po = await makePlayers(20, "o");
+    const orgId = await makeLobby("CUPORG", po, s20);
+    let lobby = (await L.getLobby(orgId))!;
+    const caps = po.slice(0, 4).reverse();
+    await L.startDraft(lobby, caps.map((c) => c.id), { snake: true, teamNames: caps.map((c) => `team_${c.nick}`) });
+    // смена капитана: третий капитан → игрок из ожидания, старый — в ожидание, название команды — по новому
+    lobby = (await L.getLobby(orgId))!;
+    const fresh = (await L.getMembers(orgId)).find((m) => m.slot === "wait")!;
+    assert.equal(await L.replaceCaptain(lobby, caps[2].id, fresh.player_id, "Организатор X"), null);
+    lobby = (await L.getLobby(orgId))!;
+    assert.equal(lobby.draft!.captains[2], fresh.player_id);
+    assert.equal((lobby.bracket as { names: string[] }).names[2], `team_${fresh.player.nickname}`);
+    const slots = new Map((await L.getMembers(orgId)).map((m) => [m.player_id, m.slot]));
+    assert.equal(slots.get(caps[2].id), "wait");
+    assert.equal(slots.get(fresh.player_id), "team3");
+    // пик и его отмена: игрок снова в ожидании, ход — снова у той же команды
+    const turnBefore = lobby.draft!.turn;
+    const pickMe = (await L.getMembers(orgId)).find((m) => m.slot === "wait")!;
+    assert.equal(await L.draftPick(lobby, pickMe.player_id, true), null);
+    lobby = (await L.getLobby(orgId))!;
+    assert.notEqual(lobby.draft!.turn, turnBefore);
+    assert.equal(await L.undoLastPick(lobby, "Организатор X"), null);
+    lobby = (await L.getLobby(orgId))!;
+    assert.equal(lobby.draft!.turn, turnBefore, "undo gives the turn back");
+    assert.equal((await L.getMembers(orgId)).find((m) => m.player_id === pickMe.player_id)!.slot, "wait");
+    assert.equal(lobby.draft!.picks?.length ?? 0, 0);
+    // заново: все, кроме капитанов, в ожидании, капитаны и названия те же
+    await L.draftPick(lobby, pickMe.player_id, true);
+    lobby = (await L.getLobby(orgId))!;
+    assert.equal(await L.restartDraft(lobby, "Организатор X"), null);
+    lobby = (await L.getLobby(orgId))!;
+    assert.equal((await L.getMembers(orgId)).filter((m) => m.slot !== "wait").length, 4, "restart: only captains are in teams");
+    assert.equal((lobby.bracket as { names: string[] }).names[2], `team_${fresh.player.nickname}`, "restart keeps team names");
+    // доразбираем и начинаем матчи
+    for (;;) {
+      lobby = (await L.getLobby(orgId))!;
+      if (!lobby.draft) break;
+      const pool = (await L.getMembers(orgId)).filter((m) => m.slot === "wait");
+      await L.draftPick(lobby, pool[0].player_id, true);
+    }
+    assert.equal(await C.startCup((await L.getLobby(orgId))!), null);
+    // переименование
+    assert.equal(await C.renameCupTeam((await L.getLobby(orgId))!, 0, "Барсы", "Администратор Y"), null);
+    assert.equal((await cupNow(orgId)).names[0], "Барсы");
+    // итог вручную: идущий матч засчитан, комната закрыта, в таблице раунды
+    let c = await cupNow(orgId);
+    const live = c.matches.find((m) => m.state === "playing")!;
+    assert.equal(await C.forceCupResult((await L.getLobby(orgId))!, live.id, 1, [1, 0], [13, 0], "Администратор Y"), null);
+    c = await cupNow(orgId);
+    const done = c.matches.find((m) => m.id === live.id)!;
+    assert.ok(done.state === "done" && done.winner === live.a && done.rounds?.[0] === 13, "forced result is in the table");
+    assert.equal((await L.getLobbyByCode(live.code!))!.status, "closed", "the room of the forced match is closed");
+    assert.notEqual(await C.forceCupResult((await L.getLobby(orgId))!, live.id, 2, [0, 1], null, "X"), null, "a played match cannot be forced again");
+    // замена: игрок команды, которая сейчас не играет, меняется на игрока из ожидания
+    const idleTeam = [0, 1, 2, 3].find((team) => !c.matches.some((m) => m.state === "playing" && (m.a === team || m.b === team)))!;
+    // запасной: новый игрок в ожидании
+    const extra = (await makePlayers(1, "x"))[0];
+    await sql.query("insert into lobby_members(lobby_id, player_id, slot) values($1, $2, 'wait')", [orgId, extra.id]);
+    const out = c.rosters[idleTeam][1];
+    assert.equal(await C.substituteCupPlayer((await L.getLobby(orgId))!, idleTeam, out, extra.id, "Организатор X"), null);
+    c = await cupNow(orgId);
+    assert.ok(c.rosters[idleTeam].includes(extra.id) && !c.rosters[idleTeam].includes(out), "substitute is in the roster");
+    ok("Organizer tools: replace captain, undo a pick, restart the draft, rename a team, force a result, substitute a player");
+  }
+
   // ── 30 игроков: две сильнейшие команды проходят первый круг без игры
   const p30 = await makePlayers(30, "c");
   const sixId = await makeLobby("CUP030", p30, normalizeSettings({ ...s20, players: 30, cup_format: "bracket" }));

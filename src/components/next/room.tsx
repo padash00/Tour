@@ -258,7 +258,7 @@ export function RoomSeats({ ctx, need, onJoin }: { ctx: Ctx; need: number; onJoi
 /** Выбор игроков: чей ход, сколько осталось и кого можно взять. Для двух команд — ещё и просто список ожидающих */
 export function RoomPool({ ctx, onJoin }: { ctx: Ctx; onJoin: (() => void) | null }) {
   const t = useT();
-  const { view, busy, run, code } = ctx;
+  const { view, busy, run, code, isHost } = ctx;
   const { draft, settings } = view.lobby;
   const pool = view.members.filter((m) => m.slot === "wait").sort((x, y) => (y.faceit_elo ?? 0) - (x.faceit_elo ?? 0));
   const turn = draft ? draft.turn - 1 : -1;
@@ -278,6 +278,17 @@ export function RoomPool({ ctx, onJoin }: { ctx: Ctx; onJoin: (() => void) | nul
               <Countdown deadline={draft.deadline} />
             </b>
           )}
+          {/* хост или администратор: исправить выбор */}
+          {isHost && (
+            <span className="nx-actions">
+              <Button size="sm" variant="secondary" disabled={busy || !draft.picks?.length} onClick={() => run(() => A.undoPickAction(code), t("Пик отменён"))}>
+                {t("Отменить последний пик")}
+              </Button>
+              <Button size="sm" variant="ghost" disabled={busy} onClick={() => run(() => A.restartDraftAction(code), t("Выбор начат заново"))}>
+                {t("Начать выбор заново")}
+              </Button>
+            </span>
+          )}
         </div>
       )}
       <div className="nx-title">
@@ -293,9 +304,9 @@ export function RoomPool({ ctx, onJoin }: { ctx: Ctx; onJoin: (() => void) | nul
       <div className="nx-tiles">
         {pool.map((m) => (
           <RoomCard key={m.id} m={m} ctx={ctx}>
-            {mine && (
+            {(mine || (isHost && draft && !draft.free)) && (
               <Button size="sm" variant="secondary" block disabled={busy} onClick={() => run(() => A.pickInDraft(code, m.id))}>
-                {t("Выбрать")}
+                {mine ? t("Выбрать") : t("Выбрать за {name}", { name: picker?.nickname ?? t("капитана") })}
               </Button>
             )}
           </RoomCard>
@@ -311,6 +322,8 @@ export function RoomTeams({ ctx, onSeat }: { ctx: Ctx; /** свободный в
   const t = useT();
   const { view, isHost, busy, run, code } = ctx;
   const { draft, settings, status } = view.lobby;
+  // хост или администратор переименовывает команду прямо в шапке
+  const [editing, setEditing] = useState<{ i: number; name: string } | null>(null);
   return (
     <section className="nx-crews" aria-label={t("Команды")}>
       {view.teams.map((team, i) => {
@@ -323,9 +336,27 @@ export function RoomTeams({ ctx, onSeat }: { ctx: Ctx; /** свободный в
             <header>
               <b>{i + 1}</b>
               <div>
-                <h3>
-                  {team.name} {champion && Icon.crown("inline size-5")}
-                </h3>
+                {editing?.i === i ? (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const name = editing.name;
+                      setEditing(null);
+                      run(() => A.renameCupTeamAction(code, i, name));
+                    }}
+                  >
+                    <input autoFocus value={editing.name} onChange={(e) => setEditing({ i, name: e.target.value })} onBlur={() => setEditing(null)} maxLength={24} aria-label={t("Название команды")} className="field !h-8 text-[15px]" />
+                  </form>
+                ) : (
+                  <h3>
+                    {team.name} {champion && Icon.crown("inline size-5")}
+                    {isHost && view.cup && (
+                      <button type="button" className="ml-1 text-fg-3 hover:text-fg" onClick={() => setEditing({ i, name: team.name })} aria-label={t("Переименовать команду")} title={t("Переименовать команду")}>
+                        ✎
+                      </button>
+                    )}
+                  </h3>
+                )}
                 <p>{members.length > 0 ? [avg.elo && `ELO ${avg.elo}`, avg.mix && t("Микс {n}", { n: avg.mix })].filter(Boolean).join(" · ") : `0/${settings.team_size}`}</p>
               </div>
             </header>

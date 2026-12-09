@@ -48,7 +48,8 @@ import {
 } from "@/lib/lobby";
 import { DEFAULT_SETTINGS, MAP_RE, normalizeSettings, playersNeeded, POT_FEE_MAX, POT_MAPS, type LobbySettings } from "@/lib/lobby-settings";
 import { cupTeams, playerOut, type Cup } from "@/lib/cup-core";
-import { cancelCup, cupOf, restartCupMatch, skipCupMatch, startCup } from "@/lib/cup";
+import { cancelCup, cupOf, forceCupResult, renameCupTeam, restartCupMatch, skipCupMatch, startCup, substituteCupPlayer } from "@/lib/cup";
+import { replaceCaptain, restartDraft, undoLastPick } from "@/lib/lobby";
 import { fetchFaceitLastKnown } from "@/lib/faceit";
 import { normalizeTiers, TIERS } from "@/lib/tiers";
 import type { Player } from "@/lib/types";
@@ -881,7 +882,8 @@ export async function pickInDraft(code: string, playerId: string): Promise<Lobby
   if ("error" in ctx) return ctx;
   const { lobby, player } = ctx;
   if (!lobby.draft) return { error: t("Драфт не идёт") };
-  if (lobby.draft.captains[lobby.draft.turn - 1] !== player.id) return { error: t("Сейчас выбирает другой капитан") };
+  // хост или администратор может пикнуть за капитана, который отошёл или завис
+  if (lobby.draft.captains[lobby.draft.turn - 1] !== player.id && lobby.host_id !== player.id && !isAdmin(player)) return { error: t("Сейчас выбирает другой капитан") };
   const err = await draftPick(lobby, playerId, false, t);
   return err ? { error: err } : { ok: true };
 }
@@ -1014,4 +1016,64 @@ export async function sendLobbyMessage(code: string, body: string): Promise<Lobb
   if (last?.[0] && Date.now() - new Date(last[0].created_at).getTime() < 1000) return { error: t("Не так быстро") };
   await db().from("lobby_messages").insert({ lobby_id: lobby.id, player_id: player.id, body: text });
   return { ok: true };
+}
+
+// ───────────────────────── рычаги организатора: хост сбора или администратор сайта
+
+/** Кто сделал — для сообщения в чате сбора */
+const byWho = (lobby: Lobby, player: Player) => `${lobby.host_id !== player.id && isAdmin(player) ? "Администратор" : "Организатор"} ${player.nickname}`;
+
+export async function replaceCaptainAction(code: string, oldId: string, newId: string): Promise<LobbyResult> {
+  const bad = invalid([Code, code], [Id, oldId], [Id, newId]);
+  if (bad) return bad;
+  const ctx = await asHost(code);
+  if ("error" in ctx) return ctx;
+  const err = await replaceCaptain(ctx.lobby, oldId, newId, byWho(ctx.lobby, ctx.player));
+  return err ? { error: err } : { ok: true };
+}
+
+export async function undoPickAction(code: string): Promise<LobbyResult> {
+  const bad = invalid([Code, code]);
+  if (bad) return bad;
+  const ctx = await asHost(code);
+  if ("error" in ctx) return ctx;
+  const err = await undoLastPick(ctx.lobby, byWho(ctx.lobby, ctx.player));
+  return err ? { error: err } : { ok: true };
+}
+
+export async function restartDraftAction(code: string): Promise<LobbyResult> {
+  const bad = invalid([Code, code]);
+  if (bad) return bad;
+  const ctx = await asHost(code);
+  if ("error" in ctx) return ctx;
+  const err = await restartDraft(ctx.lobby, byWho(ctx.lobby, ctx.player));
+  return err ? { error: err } : { ok: true };
+}
+
+export async function renameCupTeamAction(code: string, team: number, name: string): Promise<LobbyResult> {
+  const bad = invalid([Code, code], [z.number().int().min(0).max(7), team], [Text(200), name]);
+  if (bad) return bad;
+  const ctx = await asHost(code);
+  if ("error" in ctx) return ctx;
+  const err = await renameCupTeam(ctx.lobby, team, name, byWho(ctx.lobby, ctx.player));
+  return err ? { error: err } : { ok: true };
+}
+
+export async function substituteAction(code: string, team: number, outId: string, inId: string): Promise<LobbyResult> {
+  const bad = invalid([Code, code], [z.number().int().min(0).max(7), team], [Id, outId], [Id, inId]);
+  if (bad) return bad;
+  const ctx = await asHost(code);
+  if ("error" in ctx) return ctx;
+  const err = await substituteCupPlayer(ctx.lobby, team, outId, inId, byWho(ctx.lobby, ctx.player));
+  return err ? { error: err } : { ok: true };
+}
+
+export async function forceResultAction(code: string, matchId: string, side: 1 | 2, score: [number, number], rounds: [number, number] | null): Promise<LobbyResult> {
+  const n = z.number().int().min(0).max(99);
+  const bad = invalid([Code, code], [z.string().regex(/^r\d{1,2}m\d{1,2}$/), matchId], [z.union([z.literal(1), z.literal(2)]), side], [z.tuple([n, n]), score], [z.tuple([n, n]).nullable(), rounds]);
+  if (bad) return bad;
+  const ctx = await asHost(code);
+  if ("error" in ctx) return ctx;
+  const err = await forceCupResult(ctx.lobby, matchId, side, score, rounds, byWho(ctx.lobby, ctx.player));
+  return err ? { error: err } : { ok: true };
 }
