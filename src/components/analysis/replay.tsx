@@ -85,6 +85,14 @@ export function AnalysisView({ url, map }: { url: string; map: string }) {
   return <Viewer data={data} meta={meta} />;
 }
 
+/** 2D-стрим матча с задержкой на раунд: доигранные раунды, новый включается сам */
+export function LiveView({ data }: { data: Analysis }) {
+  const meta = radars[data.map];
+  if (!meta) return <p className="text-fg-3">Для карты {data.map || "—"} нет радара.</p>;
+  if (!data.rounds.length) return <p className="text-fg-3">Первый раунд ещё идёт — он появится здесь, как только закончится.</p>;
+  return <Replay data={data} meta={meta} follow />;
+}
+
 /** Отрывок чужого разбора по кругу (пример про-игрока, момент игрока) */
 export function ClipView({ analysisId, clip, focusName }: { analysisId: string; clip: Omit<Clip, "focus">; focusName: string | null }) {
   const { data, error } = useGzJson<Analysis>(`/api/analysis/${analysisId}`);
@@ -271,10 +279,11 @@ type Layers = { places: boolean; names: boolean; trails: boolean; shots: boolean
 /** Клип: отрывок раунда (тики from–to) по кругу, с подсветкой игрока — для библиотеки топов и сравнения «ты / про» */
 export type Clip = { round: number; from: number; to: number; focus: number | null };
 
-function Replay({ data, meta, clip, compact = false }: { data: Analysis; meta: RadarMeta; clip?: Clip; compact?: boolean }) {
+function Replay({ data, meta, clip, compact = false, follow = false }: { data: Analysis; meta: RadarMeta; clip?: Clip; compact?: boolean; /** 2D-стрим: новый доигранный раунд — сразу на него */ follow?: boolean }) {
   // ссылка на момент: ?r=5&t=30 — 5-й раунд, 30-я секунда после закупки
   const [ri, setRi] = useState(() => {
     if (clip) return Math.max(0, data.rounds.findIndex((r) => r.n === clip.round));
+    if (follow) return Math.max(0, data.rounds.length - 1);
     const r = typeof window === "undefined" ? NaN : Number(new URLSearchParams(window.location.search).get("r"));
     return Number.isInteger(r) && r >= 1 && r <= data.rounds.length ? r - 1 : 0;
   });
@@ -286,7 +295,7 @@ function Replay({ data, meta, clip, compact = false }: { data: Analysis; meta: R
     const t = typeof window === "undefined" ? NaN : Number(new URLSearchParams(window.location.search).get("t"));
     return Number.isFinite(t) ? Math.min(r.end + TAIL, r.freezeEnd + t * data.tickrate) : r.freezeEnd - 3 * 64;
   });
-  const [playing, setPlaying] = useState(!!clip);
+  const [playing, setPlaying] = useState(!!clip || follow);
   const [speed, setSpeed] = useState(1);
   const [lower, setLower] = useState(false);
   const [sel, setSel] = useState<number | null>(clip?.focus ?? null);
@@ -319,6 +328,15 @@ function Replay({ data, meta, clip, compact = false }: { data: Analysis; meta: R
     },
     [data.rounds],
   );
+
+  // 2D-стрим: пришёл новый доигранный раунд — переключаемся на него и играем
+  const count = data.rounds.length;
+  const seen = useRef(count);
+  useEffect(() => {
+    if (!follow || count <= seen.current) return;
+    seen.current = count;
+    selectRound(count - 1);
+  }, [follow, count, selectRound]);
 
   // проигрывание
   useEffect(() => {

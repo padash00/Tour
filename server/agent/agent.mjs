@@ -22,6 +22,7 @@
 //   "demoPort": 27100, "demoRateMbit": 40, "demoIdleRateMbit": 200 }  — "demos": false выключает раздачу демо
 // Запуск:  node agent.mjs   (или D:\cs2server\F16-agent.bat)
 
+import { createLiveRelay } from "./live.mjs";
 import { execFile, spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import os from "node:os";
@@ -852,4 +853,5 @@ housekeepingLoop();
 momentsLoop();
 skinSyncLoop();
 wakeLoop();
+createLiveRelay({ siteUrl: config.siteUrl, token: config.token, log });
 await syncLoop();
