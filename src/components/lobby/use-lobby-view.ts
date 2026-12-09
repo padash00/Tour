@@ -7,13 +7,16 @@ import type { LobbyView } from "@/lib/lobby-view";
 /** Запуск server action из комнаты: тост с ошибкой/успехом и перечитывание состояния */
 export type Run = (fn: () => Promise<A.LobbyResult>, ok?: string) => void;
 
+/** Без живого соединения (старый браузер, обрыв) — опрос как раньше */
 const POLL_MS = 1500;
 /** Скрытая вкладка (игрок в CS2): редкий опрос — держит «в лобби» (онлайн 45 с) и ловит проверку готовности */
 const HIDDEN_POLL_MS = 15_000;
+/** Соединение живо: изменения приходят сами, опрос — только подстраховка (TeamSpeak и прочее, что не в отпечатке) */
+const LIVE_POLL_MS = 10_000;
 
 /**
- * Состояние лобби: опрос /api/lobbies/[code] раз в 1,5 с, пока вкладка видна.
- * Скрытая вкладка не опрашивает вовсе; при возвращении — сразу запрос и опрос заново.
+ * Состояние лобби. Страница держит одно соединение /api/lobbies/[code]/events: сайт сообщает «changed», как только
+ * в комнате что-то поменялось, — и мы сразу забираем /api/lobbies/[code]. Пока соединения нет — опрос раз в 1,5 с.
  * Ответ без изменений приходит как 304 (If-None-Match) — без тела и без перерисовки.
  */
 export function useLobbyView(code: string, initial: LobbyView) {
@@ -72,16 +75,34 @@ export function useLobbyView(code: string, initial: LobbyView) {
   useEffect(() => {
     let t: ReturnType<typeof setTimeout> | undefined;
     let stop = false;
+    let live = false;
+    let events: EventSource | null = null;
+    const delay = () => (live ? LIVE_POLL_MS : document.visibilityState === "visible" ? POLL_MS : HIDDEN_POLL_MS);
     const schedule = () => {
       clearTimeout(t);
       t = undefined;
-      if (!stop) t = setTimeout(loop, document.visibilityState === "visible" ? POLL_MS : HIDDEN_POLL_MS);
+      if (!stop) t = setTimeout(loop, delay());
     };
     const loop = async () => {
       await load();
       schedule();
     };
     schedule();
+    if (typeof EventSource !== "undefined") {
+      events = new EventSource(`/api/lobbies/${code}/events`);
+      events.onopen = () => {
+        live = true;
+        void load(); // за время переподключения могли быть изменения
+        schedule();
+      };
+      events.onmessage = () => void load();
+      // браузер переподключится сам; пока нет связи — обычный опрос
+      events.onerror = () => {
+        if (!live) return;
+        live = false;
+        schedule();
+      };
+    }
     const onVisible = () => {
       if (document.visibilityState !== "visible") {
         // вкладка скрыта — опрашиваем редко, но не перестаём: иначе игрок «уходит» из лобби
@@ -96,9 +117,10 @@ export function useLobbyView(code: string, initial: LobbyView) {
     return () => {
       stop = true;
       clearTimeout(t);
+      events?.close();
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [load]);
+  }, [load, code]);
 
   return { view, setView, load, offset, beginMutation, endMutation };
 }
