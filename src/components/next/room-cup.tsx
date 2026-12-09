@@ -9,6 +9,7 @@ import { useT } from "@/lib/i18n/client";
 import { tr } from "@/lib/i18n/core";
 import type { ViewCup } from "@/lib/lobby-view";
 import { mapLabel } from "@/lib/maps";
+import { LeagueTable } from "./league-table";
 
 /* Большое лобби, новая версия: чемпион вечера и сетка матчей. Действия те же, что в components/lobby/cup. */
 
@@ -153,7 +154,8 @@ export function RoomBracket({ cup, ctx }: { cup: ViewCup; ctx: Ctx }) {
         )}
       </header>
       <div className="nx-cup-scroll">
-        <div className={cn("nx-cup-rounds", tree && "nx-cup-tree")} style={{ gridTemplateColumns: `repeat(${cup.rounds.length}, minmax(290px, 1fr))` }}>
+        {/* сетка — дерево слева направо; круговая — туры переносятся по строкам и видны целиком */}
+        <div className={cn("nx-cup-rounds", tree ? "nx-cup-tree" : "nx-cup-league")} style={tree ? { gridTemplateColumns: `repeat(${cup.rounds.length}, minmax(290px, 1fr))` } : undefined}>
           {cup.rounds.map((r, ri) => {
             const next = tree ? (cup.rounds[ri + 1]?.matches.length ?? 0) : 0;
             // пара матчей сходится в один следующий; при шести командах первый круг идёт в следующий один к одному
@@ -178,39 +180,7 @@ export function RoomBracket({ cup, ctx }: { cup: ViewCup; ctx: Ctx }) {
           })}
         </div>
       </div>
-      {cup.table && (
-        <div className="nx-cup-scroll">
-          <table className="ds-table nx-cup-table">
-            <thead>
-              <tr>
-                <th>#</th>
-                <th>{t("Команда")}</th>
-                <th>{t("Матчи")}</th>
-                <th>{t("Очки")}</th>
-                <th>{t("Раунды")}</th>
-                <th>{t("Разница")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {cup.table.map((row, i) => (
-                <tr key={row.team}>
-                  <td>{i + 1}</td>
-                  <td>{cup.names[row.team]}</td>
-                  <td>{row.played}</td>
-                  <td>{row.points}</td>
-                  <td>
-                    {row.rounds}:{row.roundsLost}
-                  </td>
-                  <td>
-                    {row.rounds - row.roundsLost > 0 ? "+" : ""}
-                    {row.rounds - row.roundsLost}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      {cup.table && <LeagueTable cup={cup} />}
     </section>
   );
 }

@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Crown } from "lucide-react";
-import { Container, buttonClass, cn } from "@/components/ds";
+import { Container, buttonClass } from "@/components/ds";
 import { LeagueLive } from "@/components/next/league-live";
+import { LeagueTable } from "@/components/next/league-table";
 import { PageHead } from "@/components/next/page-head";
 import { getCurrentPlayer, isAdmin } from "@/lib/auth";
 import { cupOf } from "@/lib/cup";
@@ -46,12 +47,6 @@ export default async function LeaguePage(props: { params: Promise<{ code: string
   // счёт раундов матча: сумма по картам (у BO1 — счёт карты)
   const rounds = (m: { maps: { a: number; b: number }[] }): [number, number] | null => (m.maps.length ? [m.maps.reduce((s, x) => s + x.a, 0), m.maps.reduce((s, x) => s + x.b, 0)] : null);
   const vs = (a: number, b: number) => league.find((m) => (m.a === a && m.b === b) || (m.a === b && m.b === a)) ?? null;
-  const form = (team: number) =>
-    done
-      .filter((m) => m.a === team || m.b === team)
-      .sort((x, y) => x.round - y.round)
-      .slice(-5)
-      .map((m) => ({ won: m.winner === team, key: m.id }));
   const sign = (n: number) => (n > 0 ? `+${n}` : `${n}`);
   const order = cup.table.map((r) => r.team);
   const leader = cup.table[0];
@@ -88,61 +83,7 @@ export default async function LeaguePage(props: { params: Promise<{ code: string
           <h2>{t("Таблица")}</h2>
           <p>{t("Победа — 3 очка. При равенстве очков: разница карт, затем разница раундов, затем личная встреча.")}</p>
         </header>
-        <div className="nx-cup-scroll">
-          <table className="ds-table nx-league-table">
-            <thead>
-              <tr>
-                <th>#</th>
-                <th>{t("Команда")}</th>
-                <th title={t("Игры")}>{t("И")}</th>
-                <th title={t("Победы")}>{t("В")}</th>
-                <th title={t("Поражения")}>{t("П")}</th>
-                <th>{t("Раунды")}</th>
-                <th>{t("Разница")}</th>
-                <th>{t("Очки")}</th>
-                <th>{t("Форма")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {cup.table.map((row, i) => {
-                const diff = row.rounds - row.roundsLost;
-                return (
-                  <tr key={row.team} className={cn(i === 0 && "nx-league-lead", final && i === 1 && "nx-league-second")}>
-                    <td>{i + 1}</td>
-                    <td>
-                      <strong>{cup.names[row.team]}</strong>
-                      <small>
-                        {raw.rosters[row.team]
-                          .map((id: string) => nick.get(id)?.nickname)
-                          .filter(Boolean)
-                          .join(", ")}
-                      </small>
-                    </td>
-                    <td>{row.played}</td>
-                    <td>{row.wins}</td>
-                    <td>{row.played - row.wins}</td>
-                    <td>
-                      {row.rounds}:{row.roundsLost}
-                    </td>
-                    <td className={cn(diff > 0 && "nx-up", diff < 0 && "nx-down")}>{sign(diff)}</td>
-                    <td>
-                      <b>{row.points}</b>
-                    </td>
-                    <td>
-                      <span className="nx-form">
-                        {form(row.team).map((f) => (
-                          <i key={f.key} data-won={f.won || undefined}>
-                            {f.won ? t("В") : t("П")}
-                          </i>
-                        ))}
-                      </span>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <LeagueTable cup={cup} rosters={raw.rosters.map((team) => team.map((id) => nick.get(id)?.nickname ?? ""))} />
       </section>
 
       <section className="nx-part nx-panel" aria-label={t("Шахматка")}>

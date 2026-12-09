@@ -525,3 +525,15 @@
   max-width: 120px;
   font-size: 12px;
 }
+/* круговая в комнате: туры не уходят за край — переносятся по строкам */
+.nx-cup-rounds.nx-cup-league {
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  min-width: 0;
+}
+.nx-cup-league .nx-cup-round > div {
+  justify-content: flex-start;
+}
+.nx-cup-league .nx-cup-group {
+  flex: 0 0 auto;
+  justify-content: flex-start;
+}
