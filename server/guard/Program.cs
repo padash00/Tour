@@ -170,14 +170,35 @@ internal static unsafe class Program
             RegisterClassExW(ref wc);
         }
         window = CreateWindowExW(0, "F16GuardTray", "F16GuardTray", 0, 0, 0, 0, 0, 0, 0, hinst, 0);
-        icon = new NOTIFYICONDATA { cbSize = (uint)sizeof(NOTIFYICONDATA), hWnd = window, uID = 1, uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP, uCallbackMessage = WM_APP_TRAY, hIcon = LoadIconW(0, IDI_SHIELD) };
+        icon = new NOTIFYICONDATA { cbSize = (uint)sizeof(NOTIFYICONDATA), hWnd = window, uID = 1, uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP, uCallbackMessage = WM_APP_TRAY, hIcon = TrayIcon("ok") };
         fixed (char* t = icon.szTip) SetFixed(t, 128, tip);
         Shell_NotifyIconW(NIM_ADD, ref icon);
     }
 
+    private static readonly Dictionary<string, nint> icons = new();
+
+    /// <summary>Свой значок (оранжевый щит — всё хорошо, красный — проблема) нужного трею размера; файл — во встроенных ресурсах</summary>
+    private static nint TrayIcon(string kind)
+    {
+        if (icons.TryGetValue(kind, out var h)) return h;
+        try
+        {
+            string f = Path.Combine(Home, $"guard-{kind}.ico");
+            using (var res = typeof(Program).Assembly.GetManifestResourceStream($"icon/guard-{kind}.ico")!)
+            using (var file = File.Create(f)) res.CopyTo(file);
+            int size = GetSystemMetrics(49); // SM_CXSMICON — размер значка трея с учётом масштаба экрана
+            h = LoadImageW(0, f, 1, size, size, 0x10);
+        }
+        catch { h = 0; }
+        if (h == 0) h = LoadIconW(0, IDI_SHIELD);
+        icons[kind] = h;
+        return h;
+    }
+
     private static void UpdateTray()
     {
-        icon.uFlags = NIF_TIP;
+        icon.uFlags = NIF_TIP | NIF_ICON;
+        icon.hIcon = TrayIcon(tip.EndsWith("работает") ? "ok" : "bad");
         fixed (char* t = icon.szTip) SetFixed(t, 128, tip);
         string? b = balloon;
         balloon = null;

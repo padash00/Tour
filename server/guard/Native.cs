@@ -70,6 +70,8 @@ internal static unsafe partial class Native
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int MessageBoxW(nint h, string text, string caption, uint type);
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)] public static extern bool Shell_NotifyIconW(uint msg, ref NOTIFYICONDATA d);
     [DllImport("kernel32.dll")] public static extern nint GetModuleHandleW(nint name);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern nint LoadImageW(nint inst, string name, uint type, int cx, int cy, uint load);
+    [DllImport("user32.dll")] public static extern int GetSystemMetrics(int index);
 
     [DllImport("crypt32.dll", SetLastError = true)] public static extern bool CryptProtectData(ref DATA_BLOB input, nint desc, nint entropy, nint reserved, nint prompt, int flags, out DATA_BLOB output);
     [DllImport("crypt32.dll", SetLastError = true)] public static extern bool CryptUnprotectData(ref DATA_BLOB input, nint desc, nint entropy, nint reserved, nint prompt, int flags, out DATA_BLOB output);
