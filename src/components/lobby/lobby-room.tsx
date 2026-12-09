@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import * as A from "@/app/actions/lobby";
 import { Confirm } from "@/components/lobby/confirm";
+import { GuardBanner } from "@/components/lobby/guard-banner";
 import type { LobbyView, ViewMember } from "@/lib/lobby-view";
 import type { LobbySettings } from "@/lib/lobby-settings";
 import { mapLabel } from "@/lib/maps";
@@ -669,6 +670,7 @@ export function LobbyRoom({
 
           <div className="nx-room-grid">
             <div className="nx-room-main">
+              {view.me && view.me.slot !== "spec" && <GuardBanner required={lobby.settings.guard} />}
               {view.cup?.myRoom && <MyMatchBanner room={view.cup.myRoom} />}
               {/* чей ход в выборе игроков — над самими игроками, отдельной плашки нет */}
               {phase !== "draft" && phase !== "closed" && (
@@ -862,6 +864,7 @@ export function LobbyRoom({
       >
         <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
           <main className="min-w-0 space-y-5">
+            {view.me && view.me.slot !== "spec" && <GuardBanner required={lobby.settings.guard} />}
             {/* баннер карты: навигация, число игроков, выход */}
             <MapThumb
               map={headMap}

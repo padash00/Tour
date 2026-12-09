@@ -166,6 +166,17 @@ async function asHost(code: string): Promise<{ lobby: Lobby; player: Player } | 
   return { lobby, player };
 }
 
+/**
+ * Лобби с античитом, как у FACEIT: сначала F16 Guard, потом игра. Без живого Guard (вошёл своим аккаунтом, Steam тот же)
+ * нельзя стать игроком — занять место, встать в ожидание, нажать «Готов». Наблюдателем — можно.
+ */
+async function guardProblem(lobby: Lobby, player: Player, t: Awaited<ReturnType<typeof getT>>): Promise<string | null> {
+  if (!lobby.settings.guard) return null;
+  const { guardState } = await import("@/lib/guard");
+  if (guardState([player.steam_id])[player.steam_id]?.ok) return null;
+  return t("В этом лобби включён античит: запустите F16 Guard и войдите своим аккаунтом (tournament.f16-arena.kz/guard)");
+}
+
 async function asMember(code: string): Promise<{ lobby: Lobby; player: Player; slot: Slot } | { error: string }> {
   const t = await getT();
   const player = await me();
@@ -336,6 +347,10 @@ export async function joinLobby(code: string, opts: { password?: string; invite?
   }
   const filter = await filterProblem(lobby.settings, player, t);
   if (filter) return { error: filter };
+  if (opts.slot !== "spec") {
+    const guard = await guardProblem(lobby, player, t);
+    if (guard) return { error: guard };
+  }
   // «Десятка»: играть пускаем только с подходящим тиром; наблюдателем — любого
   let potEloNow: number | null = null;
   if (lobby.settings.pot && opts.slot !== "spec") {
@@ -437,6 +452,10 @@ export async function moveSelf(code: string, slot: Slot): Promise<LobbyResult> {
   if ("error" in ctx) return ctx;
   const { lobby, player } = ctx;
   if (!SLOTS.includes(slot)) return { error: t("Неизвестное место") };
+  if (slot !== "spec") {
+    const guard = await guardProblem(lobby, player, t);
+    if (guard) return { error: guard };
+  }
   const isHost = lobby.host_id === player.id;
   if (lobby.status === "playing" && cupTeams(lobby.settings.players) > 0) return { error: t("Идут матчи — составы менять нельзя") };
   const free = !!lobby.draft?.free;
@@ -747,6 +766,10 @@ export async function toggleReady(code: string): Promise<LobbyResult> {
   const { lobby, player, slot } = ctx;
   if (!isTeamSlot(slot)) return { error: t("Готовность — для игроков команд") };
   const { data } = await db().from("lobby_members").select("ready").eq("lobby_id", lobby.id).eq("player_id", player.id).single();
+  if (!data?.ready) {
+    const guard = await guardProblem(lobby, player, t);
+    if (guard) return { error: guard };
+  }
   await db().from("lobby_members").update({ ready: !data?.ready }).eq("lobby_id", lobby.id).eq("player_id", player.id);
   await touch(lobby.id);
   await maybeStartOnReady(lobby.id);
@@ -764,6 +787,14 @@ export async function startMatch(code: string): Promise<LobbyResult> {
   const members = await getMembers(lobby.id);
   const problem = startProblem(lobby, members, t);
   if (problem) return { error: problem };
+  // античит: у всех игроков команд должен работать F16 Guard — иначе называем, у кого нет
+  if (lobby.settings.guard) {
+    const { guardState } = await import("@/lib/guard");
+    const players = members.filter((m) => isTeamSlot(m.slot as Slot) && m.player);
+    const live = guardState(players.map((m) => m.player!.steam_id));
+    const missing = players.filter((m) => !live[m.player!.steam_id]?.ok).map((m) => m.player!.nickname);
+    if (missing.length) return { error: t("Нет F16 Guard у игроков: {names}", { names: missing.join(", ") }) };
+  }
   // кто не на странице — не блокирует старт: не подтвердил готовность за 30 с — уходит в ожидание
   await db().from("lobby_members").update({ ready: false }).eq("lobby_id", lobby.id);
   await db().from("lobby_members").update({ ready: true }).eq("lobby_id", lobby.id).eq("player_id", player.id);

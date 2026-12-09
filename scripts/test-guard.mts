@@ -78,7 +78,8 @@ assert.deepEqual(await G.registerDevice(d.spki, "a".repeat(64), "1.0.0"), { devi
   const out = await signedBeat(id, d, { act: "logout" });
   assert.equal(out.status, "logged_out");
   assert.equal(out.account, null);
-  assert.equal(G.guardState([STEAM])[STEAM].reason, "offline", "after logout the server does not see the player's Guard");
+  const after = G.guardState([STEAM])[STEAM];
+  assert.ok(!after.ok && after.reason === "logged_out", "after logout the server does not let the player in, and the site knows Guard asks for a login");
   ok("Login like the FACEIT client: a one-time code, «Continue as …» on the site, another Steam is refused, logout keeps Guard running");
 }
 

@@ -195,6 +195,8 @@ export async function beat(input: BeatIn, rawIp: string | null) {
   const lan = Array.isArray(p.lan) ? p.lan.map(String).filter((x) => IPV4.test(x)).slice(0, 8) : [];
   const ips = [...new Set([...(ip && IPV4.test(ip) ? [ip] : []), ...lan])];
   if (acc) hub.live.set(acc.steam_id, { deviceId: id, at: Date.now(), status, cs2: !!p.cs2, flags, ips, version });
+  // Guard работает, но не вошёл: по Steam на этом ПК сайт подскажет «войдите в Guard», а не «запустите» (пускать — нет)
+  else if (steam) hub.live.set(steam, { deviceId: id, at: Date.now(), status: status === "ok" ? "logged_out" : status, cs2: !!p.cs2, flags, ips, version });
   // журнал: смена состояния, Steam на ПК, внешнего адреса, новые находки проверок
   const was = hub.last.get(id);
   const now = { status, steam, ip: ip && IPV4.test(ip) ? ip : null, flags: [...flags].sort().join(",") };
