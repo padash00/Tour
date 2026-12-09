@@ -1,3 +1,4 @@
+import { wakeAgent } from "@/lib/server/agent-wake";
 import "server-only";
 import { recentlyFreed } from "./server/freeing";
 import { randomBytes, randomInt, scrypt, timingSafeEqual } from "node:crypto";
@@ -261,7 +262,7 @@ export async function closeLobby(lobby: Lobby, reason: string) {
     .eq("lobby_id", lobby.id)
     .eq("status", "waiting");
   for (const g of waiting ?? []) {
-    if (g.server_instance) await db().from("agent_commands").insert({ instance: g.server_instance, type: "end_match", payload: {} });
+    if (g.server_instance) await db().from("agent_commands").insert({ instance: g.server_instance, type: "end_match", payload: {} }).then((r) => (wakeAgent(), r));
     await db().from("lobby_games").update({ status: "cancelled", note: tr("лобби закрыто"), server_instance: null, server_state: null }).eq("id", g.id);
   }
   // комната матча большого лобби закрыта, а матч не сыгран — в сетке он ждёт перезапуска
@@ -744,7 +745,7 @@ export async function assignLobbyServers(opts: { workshopBusy: (maps: string[], 
     const g = row as LobbyGame;
     if (g.server_instance && g.server_state === "error") {
       // прошлый сервер не справился — снимаем матч с него (иначе он так и останется занят) и ищем другой
-      await db().from("agent_commands").insert({ instance: g.server_instance, type: "end_match", payload: {} });
+      await db().from("agent_commands").insert({ instance: g.server_instance, type: "end_match", payload: {} }).then((r) => (wakeAgent(), r));
       await db()
         .from("lobby_games")
         .update({ server_instance: null, server_state: null, server_address: null, note: g.note ?? tr("ищем другой сервер") })
@@ -767,7 +768,7 @@ export async function assignLobbyServers(opts: { workshopBusy: (maps: string[], 
           .eq("type", "start")
           .eq("instance", stopped[0])
           .gte("created_at", since);
-        if (!count) await db().from("agent_commands").insert({ instance: stopped[0], type: "start", payload: { lobby: true } });
+        if (!count) await db().from("agent_commands").insert({ instance: stopped[0], type: "start", payload: { lobby: true } }).then((r) => (wakeAgent(), r));
         await setNote(g, `запускаем сервер ${stopped[0]}…`);
       } else {
         await setNote(g, reason ?? tr("все серверы для лобби заняты — ждём, когда освободится"));
@@ -1102,7 +1103,7 @@ export async function lobbyGameWatchdog() {
       // матч ещё загружен на сервере — снимаем, сервер освобождается
       const played = g.maps.some((m) => m.status === "finished");
       await settle(g, tr("лобби закрыто"));
-      if (played) await db().from("agent_commands").insert({ instance: g.server_instance!, type: "end_match", payload: {} });
+      if (played) await db().from("agent_commands").insert({ instance: g.server_instance!, type: "end_match", payload: {} }).then((r) => (wakeAgent(), r));
     } else if (g.status === "waiting" && readyFor > NO_START_MS) {
       await cancelGame(g, tr("за 20 минут матч так и не начался"));
     }
@@ -1110,7 +1111,7 @@ export async function lobbyGameWatchdog() {
 }
 
 export async function cancelGame(g: LobbyGame, reason: string) {
-  if (g.server_instance) await db().from("agent_commands").insert({ instance: g.server_instance, type: "end_match", payload: {} });
+  if (g.server_instance) await db().from("agent_commands").insert({ instance: g.server_instance, type: "end_match", payload: {} }).then((r) => (wakeAgent(), r));
   await db().from("lobby_games").update({ status: "cancelled", note: reason, server_instance: null, server_state: null, server_address: null }).eq("id", g.id);
   const lobby = await getLobby(g.lobby_id);
   if (lobby && lobby.status === "playing") await touch(lobby.id, { status: "waiting" });

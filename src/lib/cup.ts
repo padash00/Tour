@@ -1,3 +1,4 @@
+import { wakeAgent } from "@/lib/server/agent-wake";
 import "server-only";
 import { db } from "./supabase";
 import { ROUND_FINAL_BEST_OF, buildCup, cupTeams, markCancelled, placements, readyMatches, recordResult, requeue, roundTitle, skipMatch, type Cup, type CupMatch } from "./cup-core";
@@ -274,7 +275,7 @@ export async function cancelCup(parent: Lobby, by: string): Promise<string | nul
     if (!room || room.status === "closed") continue;
     const { data: games } = await db().from("lobby_games").select("id, server_instance, status").eq("lobby_id", room.id).in("status", ["veto", "waiting", "live"]);
     for (const game of games ?? []) {
-      if (game.server_instance) await db().from("agent_commands").insert({ instance: game.server_instance, type: "end_match", payload: {} });
+      if (game.server_instance) await db().from("agent_commands").insert({ instance: game.server_instance, type: "end_match", payload: {} }).then((r) => (wakeAgent(), r));
       await db().from("lobby_games").update({ status: "cancelled", note: "сетка остановлена", server_instance: null, server_state: null, server_address: null }).eq("id", game.id);
     }
     await closeLobby(room, `Сетка остановлена: ${by}`);

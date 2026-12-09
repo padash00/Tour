@@ -1,3 +1,4 @@
+import { wakeAgent } from "@/lib/server/agent-wake";
 import "server-only";
 import { randomInt } from "node:crypto";
 import { gunzipSync } from "node:zlib";
@@ -160,5 +161,6 @@ export async function startMoment(player: { id: string; steam_id: string }, wish
   if (!pick) return "busy";
   const { error } = await db().from("agent_commands").insert({ instance: pick, type: "moment", created_by: player.id, payload: { ...wish, steam_id: player.steam_id, password: String(randomInt(100000, 999999)) } });
   if (error) throw new Error("Не удалось поставить команду агенту в очередь", { cause: error });
+  wakeAgent();
   return null;
 }

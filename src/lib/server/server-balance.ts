@@ -1,3 +1,4 @@
+import { wakeAgent } from "./agent-wake";
 import "server-only";
 import { getMaxParallelMatches } from "../settings";
 import { db } from "../supabase";
@@ -93,6 +94,6 @@ export async function balanceServersTick() {
       .eq("type", "start")
       .eq("instance", i.name)
       .gte("created_at", since);
-    if (!count) await db().from("agent_commands").insert({ instance: i.name, type: "start", payload: { tournament: true } });
+    if (!count) await db().from("agent_commands").insert({ instance: i.name, type: "start", payload: { tournament: true } }).then((r) => (wakeAgent(), r));
   }
 }

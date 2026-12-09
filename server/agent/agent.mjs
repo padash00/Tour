@@ -739,6 +739,34 @@ async function syncLoop() {
   }
 }
 
+/**
+ * Команды без ожидания: держим открытым запрос /api/agent/wait — сайт отвечает, как только поставит команду в очередь
+ * (раньше команда ждала следующего обмена 2,5–5 с). Нагрузки нет: одно спящее соединение, к базе сайт идёт только за командой.
+ * Сайт старый (404) или связь пропала — ждём и пробуем снова; команды тем временем приходят обычным обменом раз в 5 с.
+ */
+async function wakeLoop() {
+  let after = -1;
+  for (;;) {
+    try {
+      const res = await fetch(`${config.siteUrl}/api/agent/wait?after=${after}`, {
+        headers: { Authorization: `Bearer ${config.token}` },
+        signal: AbortSignal.timeout(40_000),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const body = await res.json();
+      after = Number.isInteger(body.n) ? body.n : -1;
+      const commands = Array.isArray(body.commands) ? body.commands : [];
+      if (commands.length) {
+        commandJournal.accept(commands);
+        dispatch(commands);
+      }
+    } catch {
+      after = -1;
+      await sleep(10_000);
+    }
+  }
+}
+
 /** Обслуживание ПК раз в минуту: не на пути отчёта сайту */
 async function housekeepingLoop() {
   for (;;) {
@@ -823,4 +851,5 @@ for (const inst of INSTANCES) probeLoop(inst);
 housekeepingLoop();
 momentsLoop();
 skinSyncLoop();
+wakeLoop();
 await syncLoop();

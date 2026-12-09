@@ -1,3 +1,4 @@
+import { wakeAgent } from "./agent-wake";
 import "server-only";
 import { timingSafeEqual } from "node:crypto";
 import type { Json, Tables } from "../database.types";
@@ -84,4 +85,5 @@ export async function enqueueCommand(
 ) {
   const { error } = await db().from("agent_commands").insert({ instance, type, payload, created_by: createdBy ?? null });
   if (error) throw new Error("Не удалось поставить команду агенту в очередь", { cause: error });
+  wakeAgent();
 }
