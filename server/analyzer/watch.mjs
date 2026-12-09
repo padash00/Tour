@@ -46,7 +46,8 @@ function pass() {
       if (!existsSync(path.join(CACHE, `knowledge-${a.map}.json`))) node(["learn.mjs", "--dry"]);
       if (!existsSync(path.join(CACHE, `knowledge-${a.map}.json`))) { log(`  нет про-демок на ${a.map} — разбор игроков пропущен`); continue; }
       // 3) разбор каждого игрока против топов
-      for (const p of a.players.filter((x) => x.steamid)) {
+      // только игравшие: у наблюдателя команды нет
+      for (const p of a.players.filter((x) => x.steamid && x.team)) {
         try {
           // уведомление игроку (сайт + Telegram) — только о свежих картах; старые демки при первом запуске — молча
           const fresh = Date.now() - statSync(path.join(DEMOS, f)).mtimeMs < 6 * 3600_000;

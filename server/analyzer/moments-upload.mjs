@@ -18,8 +18,8 @@ const CACHE = process.env.F16_ANALYZER_CACHE ?? path.join(HERE, "cache");
 const DEMOS = process.env.F16_DEMOS_DIR ?? "D:/cs2server/game/csgo/MatchZy";
 const cfg = JSON.parse(readFileSync(process.env.F16_AGENT_CONFIG ?? "D:/cs2server/f16/agent.json", "utf8").replace(/^\uFEFF/, ""));
 const site = (process.env.F16_SITE ?? cfg.siteUrl).replace(/\/$/, "");
-// v2 — с развилками: прежние карты пересчитываются
-const DONE = path.join(HERE, "cache", "moments-done-v2.json");
+// v3 — ход тик в тик с выстрелами и оружием: прежние карты пересчитываются
+const DONE = path.join(HERE, "cache", "moments-done-v3.json");
 const log = (s) => console.log(`[${new Date().toLocaleTimeString("ru-RU")}] ${s}`);
 
 async function pass() {

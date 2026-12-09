@@ -11,7 +11,7 @@ export async function PUT(request: NextRequest) {
   const id = request.nextUrl.searchParams.get("id") ?? "";
   if (!ID.test(id)) return NextResponse.json({ error: "id" }, { status: 400 });
   const body = new Uint8Array(await request.arrayBuffer());
-  if (!body.length || body.length > 4_000_000) return NextResponse.json({ error: "size" }, { status: 413 });
+  if (!body.length || body.length > 8_000_000) return NextResponse.json({ error: "size" }, { status: 413 });
   if (body[0] !== 0x1f || body[1] !== 0x8b) return NextResponse.json({ error: "not gzip" }, { status: 400 });
   try {
     return NextResponse.json({ ok: true, players: await saveMoments(id, body) });

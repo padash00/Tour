@@ -1,6 +1,7 @@
 // «Переиграй свой момент»: клатчи из записи карты — всё, что нужно серверу, чтобы поставить игрока обратно в этот момент.
 //   node moments.mjs <файл.dem> [папка]   — по файлу JSON на момент
-// Соперники идут по-настоящему: в moment.foes[].path — их путь из записи (16 точек в секунду), пока не увидят игрока.
+// Соперники повторяют запись тик в тик: в foes[].track — место и прицел каждого тика (64 в секунду), рядом — выстрелы,
+// смена оружия, прицел снайперки и перезарядка. Сервер ведёт ботов по этому до конца записи, без своего ума.
 import { createRequire } from "node:module";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -10,7 +11,7 @@ import { situations } from "./situations.mjs";
 
 const P = createRequire(import.meta.url)("@laihoe/demoparser2");
 const TR = 64;
-const STEP = 4;
+const STEP = 1;
 /** Начинаем чуть раньше, чем погиб последний напарник: иначе половина клатчей кончается, не начавшись */
 const BACK_S = 4;
 const ROUND_S = 115;
@@ -26,6 +27,44 @@ export const WEAPONS = {
 };
 const gunsOf = (ids) => (ids ?? []).map((d) => WEAPONS[d] ?? (d >= 500 || d === 42 || d === 59 ? "weapon_knife" : null)).filter(Boolean);
 const r1 = (v) => Math.round((v ?? 0) * 10) / 10;
+const FIELDS = ["X", "Y", "Z", "pitch", "yaw", "health", "armor_value", "has_helmet", "has_defuser", "is_alive", "team_num", "inventory_as_ids", "item_def_idx", "duck_amount", "is_scoped"];
+
+/** Выстрелы и перезарядки всей карты по игрокам: steamid → отсортированные тики */
+function actions(file) {
+  const by = (list) => {
+    const m = new Map();
+    for (const e of list) if (e.user_steamid) (m.get(e.user_steamid) ?? m.set(e.user_steamid, []).get(e.user_steamid)).push(e.tick);
+    for (const v of m.values()) v.sort((x, y) => x - y);
+    return m;
+  };
+  return { fire: by(P.parseEvent(file, "weapon_fire", [], [])), reload: by(P.parseEvent(file, "weapon_reload", [], [])) };
+}
+
+/**
+ * Ход игрока из записи с тика from до to (или до смерти), каждый тик подряд, 64 в секунду.
+ * track — по шесть чисел на тик: x·10, y·10, z·10, pitch·100, yaw·100, присел (0|1); каждое — разница с прошлым тиком
+ * (первый тик — от нуля): так карта сжимается втрое. shots и reloads — секунды выстрелов и перезарядок;
+ * weapons — [секунда, оружие] при каждой смене; scoped — [секунда, 0|1].
+ */
+function trackOf(id, from, to, row, act) {
+  const track = [], weapons = [], scoped = [];
+  let gun = null, zoom = 0, last = from, prev = [0, 0, 0, 0, 0, 0];
+  const sec = (t) => Math.round(((t - from) / TR) * 1000) / 1000;
+  for (let t = from; t <= to; t += STEP) {
+    const p = row(t, id);
+    if (!p?.is_alive) break;
+    last = t;
+    const q = [Math.round(p.X * 10), Math.round(p.Y * 10), Math.round(p.Z * 10), Math.round(p.pitch * 100), Math.round(p.yaw * 100), p.duck_amount > 0.5 ? 1 : 0];
+    for (let i = 0; i < 6; i++) track.push(q[i] - prev[i]);
+    prev = q;
+    const w = WEAPONS[p.item_def_idx] ?? (p.item_def_idx >= 500 || p.item_def_idx === 42 || p.item_def_idx === 59 ? "weapon_knife" : null);
+    if (w && w !== gun) { if (gun !== null) weapons.push([sec(t), w]); gun = w; }
+    const z = p.is_scoped ? 1 : 0;
+    if (z !== zoom) { scoped.push([sec(t), z]); zoom = z; }
+  }
+  const within = (list) => (list.get(id) ?? []).filter((t) => t >= from && t <= last).map(sec);
+  return { track, shots: within(act.fire), reloads: within(act.reload), weapons, scoped };
+}
 
 /** Все клатчи карты; проигранные и выигранные */
 export function moments(file, a = analyze(file)) {
@@ -38,9 +77,11 @@ export function moments(file, a = analyze(file)) {
   if (!list.length) return [];
   const ticks = new Set();
   for (const m of list) for (let t = m.from; t <= m.to; t += STEP) ticks.add(t);
-  const rows = P.parseTicks(file, ["X", "Y", "Z", "pitch", "yaw", "health", "armor_value", "has_helmet", "has_defuser", "is_alive", "team_num", "inventory_as_ids", "item_def_idx", "duck_amount"], [...ticks].sort((x, y) => x - y));
+  const rows = P.parseTicks(file, FIELDS, [...ticks].sort((x, y) => x - y));
   const byTick = new Map();
   for (const row of rows) (byTick.get(row.tick) ?? byTick.set(row.tick, []).get(row.tick)).push(row);
+  const act = actions(file);
+  const rowOf = (t, id) => (byTick.get(t) ?? []).find((x) => x.steamid === id);
   const plants = P.parseEvent(file, "bomb_planted", ["X", "Y", "Z"], []);
   // бомба на земле: последнее событие до момента — «выронил», место того, кто выронил
   const bombMoves = P.parseEvents(file, ["bomb_dropped", "bomb_pickup"], ["X", "Y", "Z"], []);
@@ -57,16 +98,7 @@ export function moments(file, a = analyze(file)) {
     const foesNow = now.filter((x) => x.team_num !== me.team_num && !deadBy.has(x.steamid));
     if (!foesNow.length) continue;
     const look = (x) => ({ x: r1(x.X), y: r1(x.Y), z: r1(x.Z), pitch: r1(x.pitch), yaw: r1(x.yaw), hp: x.health, armor: x.armor_value, helmet: !!x.has_helmet, kit: !!x.has_defuser, guns: gunsOf(x.inventory_as_ids), active: WEAPONS[x.item_def_idx] ?? "weapon_knife" });
-    const pathOf = (id) => {
-      const path = [];
-      for (let t = from; t <= to; t += STEP) {
-        const p = (byTick.get(t) ?? []).find((x) => x.steamid === id);
-        if (!p?.is_alive) break;
-        path.push([Math.round(((t - from) / TR) * 1000) / 1000, r1(p.X), r1(p.Y), r1(p.Z), r1(p.pitch), r1(p.yaw), p.duck_amount > 0.5 ? 1 : 0]);
-      }
-      return path;
-    };
-    const foes = foesNow.map((f) => ({ name: f.name, steamid: f.steamid, ...look(f), path: pathOf(f.steamid) }));
+    const foes = foesNow.map((f) => ({ name: f.name, steamid: f.steamid, ...look(f), ...trackOf(f.steamid, from, to, rowOf, act) }));
     const plant = plants.find((p) => p.tick >= r.freezeEnd && p.tick <= r.end);
     const planted = plant && plant.tick <= from ? { x: r1(plant.user_X), y: r1(plant.user_Y), z: r1(plant.user_Z), left: r1(BOMB_S - (from - plant.tick) / TR) } : null;
     // бомба: у игрока или соперника — она в его оружии; у напарника, который вот-вот погибнет, — там, где он её выронит
@@ -78,8 +110,8 @@ export function moments(file, a = analyze(file)) {
     const dropped = !planted && !inPlay && drop ? { x: r1(drop.user_X), y: r1(drop.user_Y), z: r1(drop.user_Z) } : null;
     const spent = (from - r.freezeEnd) / TR;
     out.push({
-      v: 1, map: a.map, round: r.n, tick: from, side: c.side, vs: foes.length, won: c.won, kills: c.kills, place: c.startPlace,
-      hero: { name: me.name, steamid: heroId }, left: planted ? planted.left : r1(ROUND_S - spent), end: r1((c.end - from) / TR), planted, dropped, me: { ...look(me), path: pathOf(heroId) }, foes,
+      v: 2, map: a.map, round: r.n, tick: from, side: c.side, vs: foes.length, won: c.won, kills: c.kills, place: c.startPlace,
+      hero: { name: me.name, steamid: heroId }, left: planted ? planted.left : r1(ROUND_S - spent), end: r1((c.end - from) / TR), planted, dropped, me: { ...look(me), track: trackOf(heroId, from, to, rowOf, act).track }, foes,
       smokes: smokes.filter((s) => s.tick <= from && from - s.tick < 17 * TR).map((s) => ({ x: r1(s.x), y: r1(s.y), z: r1(s.z), left: r1(18 - (from - s.tick) / TR) })),
     });
   }
@@ -110,10 +142,12 @@ export function duels(file, a = analyze(file)) {
   const ticks = new Set();
   for (const m of list) for (let t = m.from; t <= m.to; t += STEP) ticks.add(t);
   const byTick = new Map();
-  for (const row of P.parseTicks(file, ["X", "Y", "Z", "pitch", "yaw", "health", "armor_value", "has_helmet", "has_defuser", "is_alive", "team_num", "inventory_as_ids", "item_def_idx", "duck_amount"], [...ticks].sort((x, y) => x - y))) {
+  for (const row of P.parseTicks(file, FIELDS, [...ticks].sort((x, y) => x - y))) {
     if (!byTick.has(row.tick)) byTick.set(row.tick, new Map());
     byTick.get(row.tick).set(row.steamid, row);
   }
+  const act = actions(file);
+  const rowOf = (t, id) => byTick.get(t)?.get(id);
   const out = [];
   for (const { r, k, from, to, hero, foe } of list) {
     const me = byTick.get(from)?.get(hero.steamid), him = byTick.get(from)?.get(foe.steamid);
@@ -121,23 +155,15 @@ export function duels(file, a = analyze(file)) {
     // без оружия дуэли нет: в руках должен быть хотя бы пистолет
     const look = (x) => ({ x: r1(x.X), y: r1(x.Y), z: r1(x.Z), pitch: r1(x.pitch), yaw: r1(x.yaw), hp: 100, armor: Math.max(x.armor_value, 1), helmet: !!x.has_helmet, kit: false, guns: gunsOf(x.inventory_as_ids).filter((g) => g !== "weapon_c4"), active: WEAPONS[x.item_def_idx] ?? "weapon_knife" });
     if (!look(me).guns.some((g) => !/knife|grenade|flashbang|molotov|decoy|taser/.test(g))) continue;
-    const path = [];
-    for (let t = from; t <= to; t += STEP) {
-      const p = byTick.get(t)?.get(foe.steamid);
-      if (!p?.is_alive) break;
-      path.push([Math.round(((t - from) / TR) * 1000) / 1000, r1(p.X), r1(p.Y), r1(p.Z), r1(p.pitch), r1(p.yaw), p.duck_amount > 0.5 ? 1 : 0]);
-    }
-    out.push({ v: 1, kind: "duel", map: a.map, round: r.n, tick: from, side: me.team_num === 2 ? "T" : "CT", vs: 1, won: false, kills: 0, hero: { name: hero.name, steamid: hero.steamid }, left: DUEL_S, end: r1(DUEL_BACK_S + 0.3), planted: null, dropped: null, me: look(me), foes: [{ name: foe.name, steamid: foe.steamid, ...look(him), path }], smokes: [] });
+    out.push({ v: 2, kind: "duel", map: a.map, round: r.n, tick: from, side: me.team_num === 2 ? "T" : "CT", vs: 1, won: false, kills: 0, hero: { name: hero.name, steamid: hero.steamid }, left: DUEL_S, end: r1(DUEL_BACK_S + 0.3), planted: null, dropped: null, me: look(me), foes: [{ name: foe.name, steamid: foe.steamid, ...look(him), ...trackOf(foe.steamid, from, to, rowOf, act) }], smokes: [] });
   }
   return out;
 }
 
-/** Сколько секунд пути храним в развилке: дальше за отсутствующих играют боты сами */
-const FORK_PATH_S = 14;
 
 /**
  * «Развилка»: по одной на раунд — миг, когда стало горячо: пали первые, но у обеих команд ещё есть хотя бы двое.
- * kind: "fork"; все живые с местом, оружием, здоровьем и коротким путём (8 точек в секунду).
+ * kind: "fork"; все живые с местом, оружием, здоровьем и ходом из записи тик в тик.
  */
 export function forks(file, a = analyze(file)) {
   const picks = [];
@@ -158,26 +184,24 @@ export function forks(file, a = analyze(file)) {
     }
   }
   if (!picks.length) return [];
-  const step = 8, ticks = new Set();
-  for (const p of picks) for (let t = p.tick; t <= Math.min(p.r.end, p.tick + FORK_PATH_S * TR); t += step) ticks.add(t);
+  const ticks = new Set();
+  // ход каждого — до конца раунда: за тех, кто не зашёл, боты доигрывают как было
+  for (const p of picks) for (let t = p.tick; t <= p.r.end; t += STEP) ticks.add(t);
   const byTick = new Map();
-  for (const row of P.parseTicks(file, ["X", "Y", "Z", "pitch", "yaw", "health", "armor_value", "has_helmet", "has_defuser", "is_alive", "team_num", "inventory_as_ids", "item_def_idx", "duck_amount"], [...ticks].sort((x, y) => x - y))) {
+  for (const row of P.parseTicks(file, FIELDS, [...ticks].sort((x, y) => x - y))) {
     if (!byTick.has(row.tick)) byTick.set(row.tick, new Map());
     byTick.get(row.tick).set(row.steamid, row);
   }
+  const act = actions(file);
+  const rowOf = (t, id) => byTick.get(t)?.get(id);
   const plants = P.parseEvent(file, "bomb_planted", ["X", "Y", "Z"], []);
   const moves = P.parseEvents(file, ["bomb_dropped", "bomb_pickup"], ["X", "Y", "Z"], []).sort((x, y) => x.tick - y.tick);
   const out = [];
   for (const { r, tick, teams } of picks) {
     const now = [...(byTick.get(tick)?.values() ?? [])].filter((x) => x.is_alive && (x.team_num === 2 || x.team_num === 3));
     const players = now.map((x) => {
-      const path = [];
-      for (let t = tick; t <= Math.min(r.end, tick + FORK_PATH_S * TR); t += step) {
-        const p = byTick.get(t)?.get(x.steamid);
-        if (!p?.is_alive) break;
-        path.push([Math.round(((t - tick) / TR) * 1000) / 1000, r1(p.X), r1(p.Y), r1(p.Z), r1(p.pitch), r1(p.yaw), p.duck_amount > 0.5 ? 1 : 0]);
-      }
-      return { name: x.name, steamid: x.steamid, team: x.team_num === 2 ? "T" : "CT", x: r1(x.X), y: r1(x.Y), z: r1(x.Z), pitch: r1(x.pitch), yaw: r1(x.yaw), hp: x.health, armor: x.armor_value, helmet: !!x.has_helmet, kit: !!x.has_defuser, guns: gunsOf(x.inventory_as_ids), active: WEAPONS[x.item_def_idx] ?? "weapon_knife", path };
+      const track = trackOf(x.steamid, tick, r.end, rowOf, act);
+      return { name: x.name, steamid: x.steamid, team: x.team_num === 2 ? "T" : "CT", x: r1(x.X), y: r1(x.Y), z: r1(x.Z), pitch: r1(x.pitch), yaw: r1(x.yaw), hp: x.health, armor: x.armor_value, helmet: !!x.has_helmet, kit: !!x.has_defuser, guns: gunsOf(x.inventory_as_ids), active: WEAPONS[x.item_def_idx] ?? "weapon_knife", ...track };
     });
     const t = players.filter((p) => p.team === "T").length;
     if (t < 2 || players.length - t < 2 || players.length > 10) continue;
@@ -186,7 +210,7 @@ export function forks(file, a = analyze(file)) {
     const last = moves.filter((e) => e.tick >= r.start && e.tick <= tick).pop();
     const held = now.some((x) => x.inventory_as_ids?.includes(49));
     out.push({
-      v: 1, kind: "fork", map: a.map, round: r.n, tick, winner: r.winner, left: planted ? planted.left : r1(ROUND_S - (tick - r.freezeEnd) / TR), planted,
+      v: 2, kind: "fork", map: a.map, round: r.n, tick, winner: r.winner, left: planted ? planted.left : r1(ROUND_S - (tick - r.freezeEnd) / TR), planted,
       dropped: !planted && !held && last?.event_name === "bomb_dropped" ? { x: r1(last.user_X), y: r1(last.user_Y), z: r1(last.user_Z) } : null, players,
       // вся десятка карты: кнопку видят и те, кто к этому мигу уже погиб
       roster: [...teams].map(([i, team]) => ({ steamid: a.players[i].steamid, team })).filter((x) => x.steamid),
