@@ -28,6 +28,7 @@ internal static class Ui
         .ToDictionary(n => n.Replace('\\', '/').Substring("ui/".Length), n => n, StringComparer.OrdinalIgnoreCase);
     private static int port;
     private static Process? window;
+    private static long lastLaunch = -10000;
 
     // состояние для окна — пишет цикл отметок
     public static volatile string Status = "connecting";
@@ -72,7 +73,15 @@ internal static class Ui
                 SetForegroundWindow(open);
                 return;
             }
+            // окно только что запускали, Edge ещё не успел его показать — второе не открываем
+            if (Environment.TickCount64 - lastLaunch < 5000) return;
+            lastLaunch = Environment.TickCount64;
             string url = $"http://127.0.0.1:{port}/{Token}/";
+            // Edge восстанавливает прошлый сеанс профиля (после сбоя или принудительного закрытия) — тогда открылось бы
+            // два окна: удаляем сохранённый сеанс, окна открывает только Guard
+            string profile = Path.Combine(Program.Home, "ui");
+            foreach (var dir in new[] { Path.Combine(profile, "Default", "Sessions"), Path.Combine(profile, "Default", "Session Storage") })
+                try { if (Directory.Exists(dir)) Directory.Delete(dir, true); } catch { }
             string? edge = EdgePath();
             if (edge == null)
             {
@@ -80,7 +89,7 @@ internal static class Ui
                 return;
             }
             var psi = new ProcessStartInfo(edge) { UseShellExecute = false };
-            foreach (var a in new[] { $"--app={url}", "--window-size=470,668", $"--user-data-dir={Path.Combine(Program.Home, "ui")}", "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--disable-features=Translate,msEdgeSidebarV2" })
+            foreach (var a in new[] { $"--app={url}", "--window-size=470,668", $"--user-data-dir={Path.Combine(Program.Home, "ui")}", "--no-first-run", "--no-default-browser-check", "--disable-session-crashed-bubble", "--hide-crash-restore-bubble", "--disable-extensions", "--disable-features=Translate,msEdgeSidebarV2" })
                 psi.ArgumentList.Add(a);
             window = Process.Start(psi);
         }
@@ -146,6 +155,7 @@ internal static class Ui
                 if (rel == "avatar") { var a = AvatarFile(); Send(stream, a != null ? 200 : 404, "image/png", a != null ? File.ReadAllBytes(a) : []); return; }
                 if (rel == "open-site" && method == "POST") { Process.Start(new ProcessStartInfo(Site.Home) { UseShellExecute = true })?.Dispose(); Send(stream, 200, "text/plain", []); return; }
                 if (rel == "close" && method == "POST") { Send(stream, 200, "text/plain", []); Close(); return; }
+                if (rel == "quit" && method == "POST") { Send(stream, 200, "text/plain", []); Program.Quit(); return; }
                 if (Files.TryGetValue(rel, out var res))
                 {
                     using var s = Assembly.GetExecutingAssembly().GetManifestResourceStream(res)!;

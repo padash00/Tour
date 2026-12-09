@@ -61,6 +61,13 @@ internal static unsafe class Program
         return 0;
     }
 
+    /// <summary>Выключить Guard (кнопка «Выйти» в окне): значок убирается, окно закрывается</summary>
+    public static void Quit()
+    {
+        Log("выход по кнопке");
+        PostMessageW(window, WM_DESTROY, 0, 0);
+    }
+
     /// <summary>Короткий журнал Guard (guard.log в его папке): для разбора проблем у игрока, не больше 256 КБ</summary>
     public static void Log(string line)
     {

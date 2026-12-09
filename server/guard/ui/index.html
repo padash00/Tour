@@ -29,7 +29,11 @@ body { font: 15px/1.4 "Golos", system-ui, sans-serif; color: var(--ink); backgro
 header { background: var(--night); display: flex; align-items: stretch; height: 56px; padding-left: 18px; border-bottom: 3px solid var(--orange); }
 header img { height: 20px; align-self: center; }
 header .tab { margin-left: 14px; display: flex; align-items: center; padding: 0 22px 0 18px; background: var(--orange); color: #111; font: 800 15px "Exo 2"; letter-spacing: .06em; text-transform: uppercase; clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%); }
-header .ver { margin-left: auto; align-self: center; padding-right: 16px; color: #8a8f98; font-size: 12px; }
+header .ver { margin-left: auto; align-self: center; padding-right: 12px; color: #8a8f98; font-size: 12px; }
+/* выход: первое нажатие переспрашивает, второе выключает Guard */
+header .quit { align-self: center; margin-right: 14px; height: 30px; flex: none; padding: 0 14px; background: transparent; color: #d7dade; border: 1px solid #3a3d44; font: 700 13px "Exo 2"; clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%); }
+header .quit:hover { color: #fff; border-color: #5a5e66; }
+header .quit.sure { background: var(--bad); border-color: var(--bad); color: #fff; }
 
 main { flex: 1; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
 
@@ -91,6 +95,7 @@ button:active { transform: translateY(1px); }
   <img src="logo.svg" alt="F16 Arena">
   <div class="tab">Guard</div>
   <div class="ver" id="ver"></div>
+  <button class="quit" id="quit" title="Выключить F16 Guard">Выйти</button>
 </header>
 <main>
   <section class="state" id="state" data-s="warn">
@@ -166,6 +171,17 @@ async function tick() {
   lastBeats = d.beats;
 }
 $("site").onclick = () => fetch("open-site", { method: "POST" });
+let sure = 0;
+$("quit").onclick = () => {
+  if (!sure) {
+    sure = setTimeout(() => { sure = 0; $("quit").classList.remove("sure"); $("quit").textContent = "Выйти"; }, 4000);
+    $("quit").classList.add("sure");
+    $("quit").textContent = "Точно выйти?";
+    $("hint").textContent = "Без Guard сервер с античитом не пустит в матч";
+    return;
+  }
+  fetch("quit", { method: "POST" });
+};
 $("hide").onclick = () => fetch("close", { method: "POST" });
 tick();
 setInterval(tick, 1000);
