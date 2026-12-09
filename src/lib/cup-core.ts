@@ -50,6 +50,11 @@ export type Cup = {
   /** победитель (номер команды с нуля) */
   champion: number | null;
   started_at: string;
+  /**
+   * Круговая: после круга первые двое играют финал BO3. false — лига как в футболе: чемпион — первый в таблице
+   * (очки, разница карт, разница раундов, личная встреча). У старых сеток поля нет — финал был всегда.
+   */
+  withFinal?: boolean;
 };
 
 /** Порядок выбора змейкой для N капитанов: 1…N, N…1, 1…N… (n — сколько игроков уже выбрано). Возвращает номер с единицы */
@@ -123,7 +128,7 @@ function roundMatches(teams: number): CupMatch[] {
   return matches;
 }
 
-export function buildCup(format: CupFormat, names: string[], rosters: string[][], now = new Date()): Cup {
+export function buildCup(format: CupFormat, names: string[], rosters: string[][], now = new Date(), withFinal = false): Cup {
   const teams = names.length;
   return {
     format,
@@ -133,6 +138,7 @@ export function buildCup(format: CupFormat, names: string[], rosters: string[][]
     state: "playing",
     champion: null,
     started_at: now.toISOString(),
+    ...(format === "round" && { withFinal }),
   };
 }
 
@@ -229,7 +235,7 @@ export function recordResult(cup: Cup, matchId: string, side: 1 | 2, score: [num
   }
   const next: Cup = { ...cup, matches };
   if (cup.format === "round") {
-    // чемпион круговой — победитель финала; до финала — проверяем, не сыгран ли круг
+    // чемпион круговой — победитель финала или, в лиге без финала, первый в таблице; до этого — не сыгран ли круг
     if (!m.final) return openRoundFinal(next);
     next.state = "done";
     next.champion = m.winner;
@@ -251,6 +257,8 @@ export function openRoundFinal(cup: Cup): Cup {
   if (cup.matches.some((x) => x.state !== "done" && !(x.state === "cancelled" && x.skipped))) return cup;
   if (!cup.matches.some((x) => x.state === "done")) return cup;
   const [first, second] = standings(cup);
+  // лига без финала: круг сыгран — чемпион первый в таблице
+  if (cup.withFinal === false) return { ...cup, state: "done", champion: first.team };
   // номер как у обычного матча («r6m1»): по нему комната финала возвращает итог в сетку
   const round = Math.max(...cup.matches.map((x) => x.round)) + 1;
   const final = blank(`r${round}m1`, round);

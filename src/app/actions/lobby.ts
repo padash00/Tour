@@ -230,9 +230,10 @@ export async function createLobby(visibility: Lobby["visibility"], password: str
  * «Десятка»: игра на банк между игроками. Создать может любой игрок, подходящий под свои же тиры.
  * Взносы игроки передают организатору сами — сайт только показывает банк и отметки организатора.
  */
-export async function createPot(tiers: string[], fee: number, visibility: Lobby["visibility"], password: string, players: number = 0, format: "bracket" | "round" = "bracket"): Promise<LobbyResult> {
+export async function createPot(tiers: string[], fee: number, visibility: Lobby["visibility"], password: string, players: number = 0, format: "bracket" | "round" = "bracket", final: boolean = false): Promise<LobbyResult> {
   const t = await getT();
   const bad = invalid([TiersArg, tiers], [FeeArg, fee], [Visibility, visibility], [Password, password], [PlayersArg, players], [FormatArg, format]);
+  if (typeof final !== "boolean") return { error: t("Неверные данные") };
   if (bad) return bad;
   const many = cupTeams(players) > 0;
   const player = await me();
@@ -256,6 +257,7 @@ export async function createPot(tiers: string[], fee: number, visibility: Lobby[
     rematch: false,
     players: many ? players : 0,
     cup_format: format,
+    cup_final: format === "round" && final,
   });
   const rating = await potRating(player);
   const problem = potProblem(settings, rating, t);

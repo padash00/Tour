@@ -20,7 +20,10 @@ export function RoomChampion({ cup, bank, closed, ctx }: { cup: ViewCup; bank: n
   if (cup.state !== "done" || cup.champion === null) return null;
   const { isHost, busy, run, code } = ctx;
   const all = cup.rounds.flatMap((r) => r.matches);
-  const final = all.find((m) => m.final) ?? cup.rounds[cup.rounds.length - 1]?.matches.find((m) => m.state === "done" && m.winner === cup.champion) ?? null;
+  // лига без финала: чемпион — первый в таблице, показываем его очки, а не последний матч
+  const league = cup.format === "round" && !all.some((m) => m.final);
+  const top = league ? cup.table?.find((r) => r.team === cup.champion) ?? null : null;
+  const final = league ? null : (all.find((m) => m.final) ?? cup.rounds[cup.rounds.length - 1]?.matches.find((m) => m.state === "done" && m.winner === cup.champion) ?? null);
   const flip = final?.b === cup.champion;
   const loser = final ? (flip ? final.a : final.b) : null;
   const score = final?.score ? (flip ? [final.score[1], final.score[0]] : final.score) : null;
@@ -50,6 +53,13 @@ export function RoomChampion({ cup, bank, closed, ctx }: { cup: ViewCup; bank: n
         )}
       </div>
       <div className="nx-champ-side">
+        {top && (
+          <div>
+            <p>{t("Лига")}</p>
+            <b>{t("{n} оч.", { n: top.points })}</b>
+            <p>{t("раунды {diff} · {w} из {p} побед", { diff: `${top.rounds - top.roundsLost > 0 ? "+" : ""}${top.rounds - top.roundsLost}`, w: top.wins, p: top.played })}</p>
+          </div>
+        )}
         {score && loser !== null && (
           <div>
             <p>{t("Финал")}</p>
@@ -136,6 +146,11 @@ export function RoomBracket({ cup, ctx }: { cup: ViewCup; ctx: Ctx }) {
     <section className="nx-panel nx-cup" aria-label={t("Матчи")}>
       <header>
         <h2>{tree ? t("Сетка") : t("Круговая")}</h2>
+        {!tree && (
+          <Link href={`/lobby/${ctx.code}/league`} className={buttonClass("secondary", "sm")}>
+            {t("Таблица лиги")}
+          </Link>
+        )}
       </header>
       <div className="nx-cup-scroll">
         <div className={cn("nx-cup-rounds", tree && "nx-cup-tree")} style={{ gridTemplateColumns: `repeat(${cup.rounds.length}, minmax(290px, 1fr))` }}>

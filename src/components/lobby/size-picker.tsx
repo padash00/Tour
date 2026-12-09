@@ -13,18 +13,23 @@ export function SizePicker({
   format,
   onPlayers,
   onFormat,
+  final = false,
+  onFinal,
   small,
 }: {
   players: number;
   format: CupFormat;
   onPlayers: (n: number) => void;
   onFormat: (f: CupFormat) => void;
+  /** круговая: финал первых двух после круга; без него — лига, чемпион первый в таблице */
+  final?: boolean;
+  onFinal?: (on: boolean) => void;
   /** подпись для обычного размера: «до 10» в лобби, «10» в игре на банк */
   small: string;
 }) {
   const t = useT();
   const teams = cupTeams(players);
-  const matches = format === "round" ? (teams * (teams - 1)) / 2 : teams - 1;
+  const matches = format === "round" ? (teams * (teams - 1)) / 2 + (final ? 1 : 0) : teams - 1;
   return (
     <div>
       <div className="text-[14px] font-semibold text-fg">{t("Сколько игроков")}</div>
@@ -55,8 +60,25 @@ export function SizePicker({
           />
           <p className="mt-2 text-meta text-fg-3">
             {t("{teams} команд по 5 игроков, матчей: {matches}. Игроков по командам разбирают капитаны, каждый матч идёт в своей комнате на своём сервере.", { teams, matches })}
-            {format === "round" ? ` ${t("Каждая команда играет с каждой, все матчи — BO1. Победа — 3 очка. Места — по таблице: очки, затем разница раундов. Первое и второе место играют финал BO3.")}` : ""}
+            {format === "round"
+              ? ` ${t("Каждая команда играет с каждой, все матчи — BO1. Победа — 3 очка. Места — по таблице: очки, при равенстве — разница карт, затем разница раундов, затем личная встреча.")} ${final ? t("После круга первое и второе место играют финал BO3, его победитель — чемпион.") : t("Чемпион — первый в таблице, как в футбольной лиге.")}`
+              : ""}
           </p>
+          {format === "round" && onFinal && (
+            <>
+              <div className="mt-4 text-[14px] font-semibold text-fg">{t("Кто чемпион")}</div>
+              <Segmented<"table" | "final">
+                className="mt-2"
+                label={t("Кто чемпион")}
+                value={final ? "final" : "table"}
+                onChange={(v) => onFinal(v === "final")}
+                options={[
+                  { value: "table", label: t("Первый в таблице") },
+                  { value: "final", label: t("Финал первых двух BO3") },
+                ]}
+              />
+            </>
+          )}
         </>
       ) : (
         <p className="mt-2 text-meta text-fg-3">{t("Две команды, один матч.")}</p>

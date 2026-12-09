@@ -63,7 +63,7 @@ export async function startCup(lobby: Lobby): Promise<string | null> {
     return ids.sort((a, b) => Number(b === captain) - Number(a === captain) || elo(b) - elo(a));
   });
   const names = teamSlots(teams).map((_, i) => prev?.names?.[i] ?? `Команда ${i + 1}`);
-  const cup = buildCup(lobby.settings.cup_format, names, rosters);
+  const cup = buildCup(lobby.settings.cup_format, names, rosters, new Date(), lobby.settings.cup_final);
   // защита от двойного старта
   const { data } = await db()
     .from("lobbies")

@@ -84,6 +84,8 @@ export type LobbySettings = {
   players: number;
   /** лобби на несколько команд: сетка на вылет или круговая (круговая — всегда BO1) */
   cup_format: CupFormat;
+  /** круговая: после круга первые двое играют финал BO3; нет — лига, чемпион первый в таблице */
+  cup_final: boolean;
   /** комната одного матча большого лобби: код большого лобби и матч сетки. Пишет только сервер */
   cup_of: { code: string; match: string } | null;
 };
@@ -139,6 +141,7 @@ export const DEFAULT_SETTINGS: LobbySettings = {
   pot_elo: {},
   players: 0,
   cup_format: "bracket",
+  cup_final: false,
   cup_of: null,
 };
 
@@ -255,10 +258,12 @@ export function normalizeSettings(input: unknown, base: LobbySettings = DEFAULT_
         : d.pot_elo,
     players: 0,
     cup_format: "bracket",
+    cup_final: false,
     cup_of: null,
   };
   out.players = cupTeams(Number(s.players)) > 0 ? Number(s.players) : cupTeams(d.players) > 0 && s.players === undefined ? d.players : 0;
   out.cup_format = pick(s.cup_format, ["bracket", "round"] as const, d.cup_format);
+  out.cup_final = typeof s.cup_final === "boolean" ? s.cup_final : d.cup_final;
   const of = s.cup_of as { code?: unknown; match?: unknown } | null | undefined;
   out.cup_of = of && typeof of === "object" && /^[A-Za-z0-9]{3,16}$/.test(String(of.code)) && /^r\d{1,2}m\d{1,2}$/.test(String(of.match)) ? { code: String(of.code), match: String(of.match) } : null;
   if (out.filter_faceit_min > out.filter_faceit_max) out.filter_faceit_max = out.filter_faceit_min;

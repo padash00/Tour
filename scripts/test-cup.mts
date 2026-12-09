@@ -119,7 +119,7 @@ try {
   }
   {
     // равные очки: решает разница раундов
-    let c = core.buildCup("round", ["a", "b", "c"], []);
+    let c = core.buildCup("round", ["a", "b", "c"], [], new Date(), true);
     const win = (w: number, l: number, rw: number, rl: number) => {
       const m = c.matches.find((q) => (q.a === w && q.b === l) || (q.a === l && q.b === w))!;
       c = core.recordResult(c, m.id, m.a === w ? 1 : 2, m.a === w ? [1, 0] : [0, 1], m.a === w ? [rw, rl] : [rl, rw]);
@@ -139,7 +139,7 @@ try {
     assert.deepEqual(core.placements(c).map((r) => r.team), [0, 1, 2], "the final decides first place");
     assert.deepEqual(core.standings(c).map((r) => [r.played, r.points]), [[2, 3], [2, 3], [2, 3]], "the final does not count in the table: a win is 3 points");
     // матч, который не сыграют: организатор снимает его — круг закрывается без него, первые двое играют финал
-    c = core.buildCup("round", ["a", "b", "c", "d"], []);
+    c = core.buildCup("round", ["a", "b", "c", "d"], [], new Date(), true);
     win(0, 1, 13, 5);
     win(0, 2, 13, 5);
     win(0, 3, 13, 5);
@@ -164,6 +164,13 @@ try {
     win(3, 1, 13, 10);
     win(2, 3, 13, 10);
     assert.deepEqual(core.standings(c).slice(0, 2).map((r) => r.team), [1, 0], "a and b: two wins, +3 each; b beat a");
+    // лига без финала (по умолчанию): круг сыгран — чемпион сразу первый в таблице, второй не может его обойти
+    c = core.buildCup("round", ["a", "b", "c"], []);
+    win(0, 1, 13, 11);
+    win(1, 2, 13, 2);
+    win(2, 0, 13, 9);
+    assert.ok(c.state === "done" && c.champion === 1 && !c.matches.some((m) => m.final), "league: the table leader is the champion, no final");
+    assert.deepEqual(core.placements(c).map((r) => r.team), [1, 0, 2]);
   }
   assert.equal(normalizeSettings({ ...s20, players: 15 }).players, 0);
   assert.equal(potBank(normalizeSettings({ ...s20, pot: true, pot_fee: 5000 })), 100000);
@@ -312,7 +319,7 @@ try {
 
   // ── 20 игроков, круговая
   const p20r = await makePlayers(20, "b");
-  const roundId = await makeLobby("CUP02R", p20r, s20);
+  const roundId = await makeLobby("CUP02R", p20r, normalizeSettings({ ...s20, cup_final: true }));
   await draft(roundId, p20r, 4);
   assert.equal(await C.startCup((await L.getLobby(roundId))!), null);
   cup = await cupNow(roundId);
