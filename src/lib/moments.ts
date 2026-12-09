@@ -111,7 +111,46 @@ export async function warmupFile(steamId: string, map: string): Promise<unknown 
   return pick.length ? { map, duels: pick } : null;
 }
 
-export type MomentSession = { state: "starting" | "ready" | "error"; analysis: string | null; round: number | null; /** разминка на этой карте */ warmup: string | null; /** развилка: зайти может вся десятка */ fork: boolean; address: string | null; password: string | null; error: string | null };
+/*
+ * «Тренировка»: раскидки профи из демок (server/analyzer/nades.mjs) по картам — nades/<карта>.json.gz,
+ * список карт с числом раскидок — nades/index.json. Сервер ставит в точку броска с углом профи и судит, куда легла граната.
+ */
+export type TrainMap = { map: string; n: number };
+
+/** Карты, для которых собраны раскидки */
+export async function trainMaps(): Promise<TrainMap[]> {
+  const { data } = await store().download("nades/index.json");
+  if (!data) return [];
+  try {
+    const index = JSON.parse(await data.text()) as Record<string, number>;
+    return Object.entries(index).filter(([map, n]) => /^[a-z0-9_]{1,40}$/.test(map) && n > 0).map(([map, n]) => ({ map, n })).sort((a, b) => a.map.localeCompare(b.map));
+  } catch {
+    return [];
+  }
+}
+
+/** Раскидки карты от сборщика: файл и строка в списке карт */
+export async function saveNades(map: string, gz: Uint8Array): Promise<number> {
+  const pack = JSON.parse(gunzipSync(gz, { maxOutputLength: 20_000_000 }).toString("utf8")) as { kind?: string; map?: string; lineups?: unknown[] };
+  if (pack.kind !== "nades" || pack.map !== map || !Array.isArray(pack.lineups)) throw new Error("not a nades pack");
+  const { error } = await store().upload(`nades/${map}.json.gz`, gz, { contentType: "application/gzip", upsert: true });
+  if (error) throw new Error(error.message);
+  const index = Object.fromEntries((await trainMaps()).map((m) => [m.map, m.n]));
+  index[map] = pack.lineups.length;
+  const { error: e } = await store().upload("nades/index.json", JSON.stringify(index), { contentType: "application/json", upsert: true });
+  if (e) throw new Error(e.message);
+  return pack.lineups.length;
+}
+
+/** Тренировка целиком — агенту: { kind: "train", map, nades } */
+export async function trainFile(map: string): Promise<unknown | null> {
+  const { data } = await store().download(`nades/${map}.json.gz`);
+  if (!data) return null;
+  const pack = JSON.parse(gunzipSync(Buffer.from(await data.arrayBuffer()), { maxOutputLength: 20_000_000 }).toString("utf8")) as { map: string; lineups: unknown[] };
+  return { kind: "train", map: pack.map, nades: pack.lineups };
+}
+
+export type MomentSession = { state: "starting" | "ready" | "error"; analysis: string | null; round: number | null; /** разминка на этой карте */ warmup: string | null; /** тренировка раскидок на этой карте */ train: string | null; /** развилка: зайти может вся десятка */ fork: boolean; address: string | null; password: string | null; error: string | null };
 
 /** Последний запрос игрока: сервер поднимается, готов или не вышло */
 export async function momentSession(playerId: string): Promise<MomentSession | null> {
@@ -125,8 +164,8 @@ export async function momentSession(playerId: string): Promise<MomentSession | n
     .limit(1)
     .maybeSingle();
   if (!data) return null;
-  const p = data.payload as { analysis?: string; round?: number; warmup?: string; fork?: boolean; password: string };
-  const base = { analysis: p.analysis ?? null, round: p.round ?? null, warmup: p.warmup ?? null, fork: p.fork === true, address: null, password: null, error: null };
+  const p = data.payload as { analysis?: string; round?: number; warmup?: string; train?: string; fork?: boolean; password: string };
+  const base = { analysis: p.analysis ?? null, round: p.round ?? null, warmup: p.warmup ?? null, train: p.train ?? null, fork: p.fork === true, address: null, password: null, error: null };
   if (data.status === "error") return { ...base, state: "error", error: data.result };
   if (data.status !== "done") return { ...base, state: "starting" };
   const { instances, host } = await getServerState();
@@ -137,11 +176,14 @@ export async function momentSession(playerId: string): Promise<MomentSession | n
   return port && ip ? { ...base, state: "ready", address: `${ip}:${port}`, password: p.password } : { ...base, state: "error", error: null };
 }
 
-export type MomentWish = { analysis: string; round: number; fork?: true } | { warmup: string };
+export type MomentWish = { analysis: string; round: number; fork?: true } | { warmup: string } | { train: string };
 
 /** Код причины, по которой момент сейчас не начать; null — команда ушла агенту */
 export async function startMoment(player: { id: string; steam_id: string }, wish: MomentWish): Promise<"missing" | "offline" | "busy" | "games" | null> {
-  const known = "warmup" in wish ? (await duelsOf(player.steam_id)).some((d) => d.map === wish.warmup) : (wish.fork ? await forksOf(player.steam_id) : await readCards(player.steam_id)).some((c) => c.analysis === wish.analysis && c.round === wish.round);
+  const known =
+    "train" in wish ? (await trainMaps()).some((m) => m.map === wish.train)
+    : "warmup" in wish ? (await duelsOf(player.steam_id)).some((d) => d.map === wish.warmup)
+    : (wish.fork ? await forksOf(player.steam_id) : await readCards(player.steam_id)).some((c) => c.analysis === wish.analysis && c.round === wish.round);
   if (!known) return "missing";
   const { online, instances, host } = await getServerState();
   const busy = hostBusy(host);

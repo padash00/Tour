@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { Crosshair, GitFork, Loader2, Play, RotateCcw } from "lucide-react";
+import { Bomb, Crosshair, GitFork, Loader2, Play, RotateCcw } from "lucide-react";
 import { myMomentSession, playMoment } from "@/app/actions/moments";
 import { useToast } from "@/components/toast";
 import { CopyConnect } from "@/components/copy-connect";
@@ -48,9 +48,11 @@ function Radar({ r }: { r: NonNullable<MomentView["radar"]> }) {
 
 export type WarmupView = { map: string; title: string; photo: string | null; n: number };
 
+export type TrainView = { map: string; title: string; photo: string | null; n: number };
+
 export type ForkView = { key: string; analysis: string; round: number; mapTitle: string; photo: string | null; mine: number; theirs: number; left: number; planted: boolean; won: boolean; when: string; radar: MomentView["radar"] };
 
-export function MomentsBoard({ moments, warmups, forks, initial }: { moments: MomentView[]; warmups: WarmupView[]; forks: ForkView[]; initial: MomentSession | null }) {
+export function MomentsBoard({ moments, warmups, forks, trainings, initial }: { moments: MomentView[]; warmups: WarmupView[]; forks: ForkView[]; trainings: TrainView[]; initial: MomentSession | null }) {
   const t = useT();
   const toast = useToast();
   const [session, setSession] = useState(initial);
@@ -68,11 +70,12 @@ export function MomentsBoard({ moments, warmups, forks, initial }: { moments: Mo
 
   const fork = session?.fork ? forks.find((f) => f.analysis === session.analysis && f.round === session.round) : undefined;
   const warm = session?.warmup ? warmups.find((w) => w.map === session.warmup) : undefined;
+  const train = session?.train ? trainings.find((w) => w.map === session.train) : undefined;
   const play = (wish: MomentWish) =>
     start(async () => {
       const r = await playMoment(wish);
       if (r.error) return toast.error(r.error);
-      setSession({ state: "starting", analysis: null, round: null, warmup: null, fork: false, ...wish, address: null, password: null, error: null });
+      setSession({ state: "starting", analysis: null, round: null, warmup: null, train: null, fork: false, ...wish, address: null, password: null, error: null });
       window.scrollTo({ top: 0, behavior: "smooth" });
     });
 
@@ -81,20 +84,20 @@ export function MomentsBoard({ moments, warmups, forks, initial }: { moments: Mo
     <>
       {session && (
         <section className="nx-part nx-mom-go" data-state={session.state} aria-live="polite">
-          {(active?.photo ?? warm?.photo ?? fork?.photo) && (
+          {(active?.photo ?? warm?.photo ?? train?.photo ?? fork?.photo) && (
             // eslint-disable-next-line @next/next/no-img-element -- фото карты из хранилища сайта
-            <img src={active?.photo ?? warm?.photo ?? fork?.photo ?? ""} alt="" />
+            <img src={active?.photo ?? warm?.photo ?? train?.photo ?? fork?.photo ?? ""} alt="" />
           )}
           <div>
-            <small>{active ? `${active.mapTitle} · ${t("раунд {n}", { n: active.round })}` : warm ? t("Разминка · {map}", { map: warm.title }) : fork ? t("Развилка · {map}, раунд {n}", { map: fork.mapTitle, n: fork.round }) : t("Твой момент")}</small>
+            <small>{active ? `${active.mapTitle} · ${t("раунд {n}", { n: active.round })}` : warm ? t("Разминка · {map}", { map: warm.title }) : train ? t("Тренировка · {map}", { map: train.title }) : fork ? t("Развилка · {map}, раунд {n}", { map: fork.mapTitle, n: fork.round }) : t("Твой момент")}</small>
             <strong>
-              {session.state === "starting" ? (warm ? t("Готовим разминку…") : t("Возвращаем тебя в раунд…")) : session.state === "ready" ? t("Сервер ждёт тебя") : t("Не получилось запустить сервер")}
+              {session.state === "starting" ? (warm ? t("Готовим разминку…") : train ? t("Готовим тренировку…") : t("Возвращаем тебя в раунд…")) : session.state === "ready" ? t("Сервер ждёт тебя") : t("Не получилось запустить сервер")}
             </strong>
             <p>
               {session.state === "starting"
                 ? t("Поднимаем отдельный сервер, это до минуты. Страницу можно не обновлять.")
                 : session.state === "ready"
-                  ? session.fork ? t("Скинь адрес остальным из той игры: каждый окажется на своём месте. За тех, кто не зашёл, сыграют боты. Начать — .go в чат.") : warm ? t("Десять дуэлей подряд. Каждый соперник уже убил тебя в этом месте.") : t("В игре: .retry — заново, .watch — посмотреть, как было, .bots — сложность соперников.")
+                  ? session.fork ? t("Скинь адрес остальным из той игры: каждый окажется на своём месте. За тех, кто не зашёл, сыграют боты. Начать — .go в чат.") : train ? t("Меню — пинг (колёсико мыши) или .menu в чат. Выбери раскидку: сервер поставит в точку броска профи, после броска скажет, куда легла граната. .next — следующая, .again — встать снова.") : warm ? t("Десять дуэлей подряд. Каждый соперник уже убил тебя в этом месте.") : t("В игре: .retry — заново, .watch — посмотреть, как было, .bots — сложность соперников.")
                   : t("Попробуй ещё раз через минуту.")}
             </p>
           </div>
@@ -120,6 +123,30 @@ export function MomentsBoard({ moments, warmups, forks, initial }: { moments: Mo
                   <Crosshair aria-hidden />
                   <strong>{w.title}</strong>
                   <small>{t("дуэлей: {n}", { n: w.n })}</small>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {trainings.length > 0 && (
+        <section className="nx-part nx-mom-warm">
+          <div>
+            <h2>{t("Тренировка: раскидки профи")}</h2>
+            <p>{t("Раскидки топ-игроков из их матчей. Сервер ставит в точку броска с тем же углом и подсказывает, как кидать; после броска — «в точку» или на сколько мимо.")}</p>
+          </div>
+          <ul>
+            {trainings.map((w) => (
+              <li key={w.map}>
+                <button type="button" disabled={pending || session?.state === "starting"} onClick={() => play({ train: w.map })}>
+                  {w.photo && (
+                    // eslint-disable-next-line @next/next/no-img-element -- фото карты из хранилища сайта
+                    <img src={w.photo} alt="" loading="lazy" />
+                  )}
+                  <Bomb aria-hidden />
+                  <strong>{w.title}</strong>
+                  <small>{t("раскидок: {n}", { n: w.n })}</small>
                 </button>
               </li>
             ))}

@@ -806,7 +806,7 @@ const ownMatchzy = createOwnMatchzy({ ...pluginCtx, tools: skins.tools });
 const moments = createMoments({
   serverDir: SERVER_DIR,
   fetchMoment: async (p) => {
-    const q = p.warmup ? new URLSearchParams({ warmup: String(p.warmup), steam: String(p.steam_id) }) : new URLSearchParams({ id: String(p.analysis), round: String(p.round), steam: String(p.steam_id), ...(p.fork === true && { fork: "1" }) });
+    const q = p.train ? new URLSearchParams({ train: String(p.train), steam: String(p.steam_id) }) : p.warmup ? new URLSearchParams({ warmup: String(p.warmup), steam: String(p.steam_id) }) : new URLSearchParams({ id: String(p.analysis), round: String(p.round), steam: String(p.steam_id), ...(p.fork === true && { fork: "1" }) });
     const res = await fetch(`${config.siteUrl}/api/agent/analysis/moments?${q}`, { headers: { Authorization: `Bearer ${config.token}` }, signal: AbortSignal.timeout(20_000) });
     return res.ok ? res.json() : null;
   },

@@ -6,7 +6,7 @@ import { Container, EmptyState } from "@/components/ds";
 import { requirePlayer } from "@/lib/auth";
 import { getT } from "@/lib/i18n/server";
 import { mapLabel } from "@/lib/maps";
-import { duelsOf, forksOf, momentSession, momentsOf } from "@/lib/moments";
+import { duelsOf, forksOf, momentSession, momentsOf, trainMaps } from "@/lib/moments";
 import { warmupMaps } from "@/lib/moments-core";
 import { getMapImages } from "@/lib/settings";
 
@@ -20,10 +20,11 @@ export const dynamic = "force-dynamic";
 export default async function MomentsPage() {
   const t = await getT();
   const player = await requirePlayer("/moments");
-  const [cards, duels, forkList, session, images] = await Promise.all([momentsOf(player.steam_id), duelsOf(player.steam_id), forksOf(player.steam_id), momentSession(player.id).catch(() => null), getMapImages()]);
+  const [cards, duels, forkList, session, images, trainList] = await Promise.all([momentsOf(player.steam_id), duelsOf(player.steam_id), forksOf(player.steam_id), momentSession(player.id).catch(() => null), getMapImages(), trainMaps().catch(() => [])]);
   const moments = momentViews(cards, images);
   const forks = forkViews(forkList, images);
   const warmups = warmupMaps(duels).map((w) => ({ ...w, title: mapLabel(w.map), photo: images[w.map] ?? null }));
+  const trainings = trainList.map((w) => ({ ...w, title: mapLabel(w.map), photo: images[w.map] ?? null }));
   return (
     <Container className="pb-16 pt-6">
       <PageHead
@@ -31,8 +32,8 @@ export default async function MomentsPage() {
         map={moments[0]?.map ?? "de_mirage"}
         stats={cards.length ? [{ value: cards.length, label: t("клатчей в записях") }, { value: cards.filter((c) => !c.won && c.vs - c.kills === 1).length, label: t("не хватило одного") }] : []}
       />
-      {moments.length || warmups.length || forks.length ? (
-        <MomentsBoard moments={moments} warmups={warmups} forks={forks} initial={session} />
+      {moments.length || warmups.length || forks.length || trainings.length ? (
+        <MomentsBoard moments={moments} warmups={warmups} forks={forks} trainings={trainings} initial={session} />
       ) : (
         <div className="nx-part mt-6">
           <EmptyState title={t("Моментов пока нет")} text={t("Останься один против соперников в любой игре на наших серверах. Через несколько минут после карты этот раунд появится здесь, и его можно будет переиграть.")} />

@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { forkFile, momentFile, saveMoments, warmupFile } from "@/lib/moments";
+import { forkFile, momentFile, saveMoments, trainFile, warmupFile } from "@/lib/moments";
 import { checkBearer } from "@/lib/server/state";
 
 /** Моменты карты: PUT — разборщик присылает все (gzip-список), GET — агент забирает один перед запуском */
@@ -25,6 +25,12 @@ export async function GET(request: NextRequest) {
   if (!checkBearer(request, "AGENT_TOKEN")) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const q = request.nextUrl.searchParams;
   const id = q.get("id") ?? "", round = Number(q.get("round")), steam = q.get("steam") ?? "";
+  const train = q.get("train");
+  if (train !== null) {
+    if (!/^[a-z0-9_]{1,40}$/.test(train)) return NextResponse.json({ error: "bad request" }, { status: 400 });
+    const pack = await trainFile(train);
+    return pack ? NextResponse.json(pack) : NextResponse.json({ error: "not found" }, { status: 404 });
+  }
   const map = q.get("warmup");
   if (map !== null) {
     if (!/^[a-z0-9_]{1,40}$/.test(map) || !/^\d{17}$/.test(steam)) return NextResponse.json({ error: "bad request" }, { status: 400 });

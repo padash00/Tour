@@ -8,7 +8,7 @@ import { momentSession, startMoment, type MomentSession, type MomentWish } from 
 export async function playMoment(wish: MomentWish): Promise<{ ok?: true; error?: string }> {
   const t = await getT();
   const player = await requirePlayer("/moments");
-  const clean: MomentWish | null = !wish || typeof wish !== "object" ? null : "warmup" in wish ? (/^[a-z0-9_]{1,40}$/.test(String(wish.warmup)) ? { warmup: String(wish.warmup) } : null) : /^[0-9a-f-]{36}$/i.test(String(wish.analysis)) && Number.isInteger(wish.round) ? { analysis: wish.analysis, round: wish.round, ...(wish.fork === true && { fork: true as const }) } : null;
+  const clean: MomentWish | null = !wish || typeof wish !== "object" ? null : "train" in wish ? (/^[a-z0-9_]{1,40}$/.test(String(wish.train)) ? { train: String(wish.train) } : null) : "warmup" in wish ? (/^[a-z0-9_]{1,40}$/.test(String(wish.warmup)) ? { warmup: String(wish.warmup) } : null) : /^[0-9a-f-]{36}$/i.test(String(wish.analysis)) && Number.isInteger(wish.round) ? { analysis: wish.analysis, round: wish.round, ...(wish.fork === true && { fork: true as const }) } : null;
   if (!clean) return { error: t("Момент не найден — обновите страницу") };
   if (await isRateLimited(player.id, "moment.play", 10)) return { error: t("Слишком часто — попробуйте через пару секунд") };
   const why = await startMoment(player, clean);
