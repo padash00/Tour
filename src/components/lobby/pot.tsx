@@ -51,6 +51,7 @@ export function CreatePotButton({ loggedIn, className }: { loggedIn: boolean; cl
   const [players, setPlayers] = useState(0);
   const [format, setFormat] = useState<CupFormat>("bracket");
   const [final, setFinal] = useState(false);
+  const [byRounds, setByRounds] = useState(false);
   const [pending, start] = useTransition();
 
   const feeNum = Math.max(0, Math.round(Number(fee) || 0));
@@ -60,7 +61,7 @@ export function CreatePotButton({ loggedIn, className }: { loggedIn: boolean; cl
 
   const submit = () =>
     start(async () => {
-      const r = await A.createPot(tiers, feeNum, closed ? "closed" : "public", password, players, format, final);
+      const r = await A.createPot(tiers, feeNum, closed ? "closed" : "public", password, players, format, final, byRounds);
       if (r?.error) {
         toast.error(r.error);
         if (r.code) router.push(`/lobby/${r.code}`);
@@ -107,7 +108,7 @@ export function CreatePotButton({ loggedIn, className }: { loggedIn: boolean; cl
           <p>{bank > 0 ? t("взнос {sum}", { sum: `${money(feeNum)} ₸` }) : t("Без взноса")}</p>
           <p>{t("{n} игроков", { n: count })}</p>
         </aside>
-        <SizePicker players={players} format={format} onPlayers={setPlayers} onFormat={setFormat} final={final} onFinal={setFinal} small="10" />
+        <SizePicker players={players} format={format} onPlayers={setPlayers} onFormat={setFormat} final={final} onFinal={setFinal} byRounds={byRounds} onByRounds={setByRounds} small="10" />
 
         <div className="mt-5 text-[14px] font-semibold text-fg">{t("Кто может играть")}</div>
         <p className="mt-1 text-meta text-fg-3">{t("Тир считается по FACEIT ELO. Игрок вне выбранных тиров в игру не попадёт — только наблюдателем.")}</p>

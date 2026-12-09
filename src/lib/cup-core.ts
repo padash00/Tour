@@ -55,6 +55,8 @@ export type Cup = {
    * (очки, разница карт, разница раундов, личная встреча). У старых сеток поля нет — финал был всегда.
    */
   withFinal?: boolean;
+  /** Круговая по турам: следующий тур начинается, когда доиграны все матчи текущего. Нет поля — вразброс */
+  byRounds?: boolean;
 };
 
 /** Порядок выбора змейкой для N капитанов: 1…N, N…1, 1…N… (n — сколько игроков уже выбрано). Возвращает номер с единицы */
@@ -128,7 +130,7 @@ function roundMatches(teams: number): CupMatch[] {
   return matches;
 }
 
-export function buildCup(format: CupFormat, names: string[], rosters: string[][], now = new Date(), withFinal = false): Cup {
+export function buildCup(format: CupFormat, names: string[], rosters: string[][], now = new Date(), withFinal = false, byRounds = false): Cup {
   const teams = names.length;
   return {
     format,
@@ -138,7 +140,7 @@ export function buildCup(format: CupFormat, names: string[], rosters: string[][]
     state: "playing",
     champion: null,
     started_at: now.toISOString(),
-    ...(format === "round" && { withFinal }),
+    ...(format === "round" && { withFinal, byRounds }),
   };
 }
 
@@ -148,11 +150,21 @@ export function buildCup(format: CupFormat, names: string[], rosters: string[][]
  * не встречалась (команда не играет два матча сразу). Из свободных команд собираем как можно больше пар;
  * при равенстве — сначала те, у кого осталось больше матчей (чтобы никто не доигрывал хвост в одиночку),
  * затем матчи более ранних кругов.
+ * По турам (byRounds): только матчи самого раннего недоигранного тура; отменённый матч тура держит следующий тур,
+ * пока организатор не запустит его заново или не снимет. Финал — после всех туров.
  */
 export function readyMatches(cup: Cup): CupMatch[] {
   if (cup.state !== "playing") return [];
   const open = cup.matches.filter((m) => m.state === "pending" && m.a !== null && m.b !== null && !m.code);
   if (cup.format !== "round") return open;
+  if (cup.byRounds) {
+    const unfinished = cup.matches.filter((m) => !m.final && m.state !== "done" && !(m.state === "cancelled" && m.skipped));
+    if (unfinished.length) {
+      const current = Math.min(...unfinished.map((m) => m.round));
+      return open.filter((m) => !m.final && m.round === current);
+    }
+    return open.filter((m) => m.final);
+  }
   const busy = new Set(cup.matches.filter((m) => m.state === "playing").flatMap((m) => [m.a, m.b]));
   const free = open.filter((m) => !busy.has(m.a) && !busy.has(m.b));
   const left = (team: number | null) => cup.matches.filter((m) => m.state !== "done" && (m.a === team || m.b === team)).length;

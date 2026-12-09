@@ -171,6 +171,20 @@ try {
     win(2, 0, 13, 9);
     assert.ok(c.state === "done" && c.champion === 1 && !c.matches.some((m) => m.final), "league: the table leader is the champion, no final");
     assert.deepEqual(core.placements(c).map((r) => r.team), [1, 0, 2]);
+    // по турам: следующий тур ждёт, пока доигран весь текущий; вразброс — освободившиеся играют сразу
+    for (const byRounds of [true, false]) {
+      let r = core.buildCup("round", ["a", "b", "c", "d"], [], new Date(), false, byRounds);
+      const first = core.readyMatches(r);
+      assert.equal(first.length, 2, "two matches at the start");
+      assert.ok(first.every((m) => m.round === 1));
+      r = { ...r, matches: r.matches.map((m) => (first.some((f) => f.id === m.id) ? { ...m, state: "playing" as const, code: "X" } : m)) };
+      r = core.recordResult(r, first[0].id, 1, [1, 0], [13, 5]);
+      const next = core.readyMatches(r);
+      if (byRounds) assert.equal(next.length, 0, "by rounds: round 2 waits for the last match of round 1");
+      r = core.recordResult(r, first[1].id, 1, [1, 0], [13, 5]);
+      const after = core.readyMatches(r);
+      assert.ok(after.length === 2 && after.every((m) => m.round === 2), `${byRounds ? "by rounds" : "free"}: round 2 opens when round 1 is done`);
+    }
   }
   assert.equal(normalizeSettings({ ...s20, players: 15 }).players, 0);
   assert.equal(potBank(normalizeSettings({ ...s20, pot: true, pot_fee: 5000 })), 100000);

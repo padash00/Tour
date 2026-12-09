@@ -15,6 +15,8 @@ export function SizePicker({
   onFormat,
   final = false,
   onFinal,
+  byRounds = false,
+  onByRounds,
   small,
 }: {
   players: number;
@@ -24,6 +26,9 @@ export function SizePicker({
   /** круговая: финал первых двух после круга; без него — лига, чемпион первый в таблице */
   final?: boolean;
   onFinal?: (on: boolean) => void;
+  /** круговая: матчи по турам или вразброс */
+  byRounds?: boolean;
+  onByRounds?: (on: boolean) => void;
   /** подпись для обычного размера: «до 10» в лобби, «10» в игре на банк */
   small: string;
 }) {
@@ -77,6 +82,26 @@ export function SizePicker({
                   { value: "final", label: t("Финал первых двух BO3") },
                 ]}
               />
+            </>
+          )}
+          {format === "round" && onByRounds && (
+            <>
+              <div className="mt-4 text-[14px] font-semibold text-fg">{t("Как идут матчи")}</div>
+              <Segmented<"free" | "rounds">
+                className="mt-2"
+                label={t("Как идут матчи")}
+                value={byRounds ? "rounds" : "free"}
+                onChange={(v) => onByRounds(v === "rounds")}
+                options={[
+                  { value: "free", label: t("Вразброс") },
+                  { value: "rounds", label: t("По турам") },
+                ]}
+              />
+              <p className="mt-2 text-meta text-fg-3">
+                {byRounds
+                  ? t("Следующий тур начинается, когда доиграны все матчи текущего: таблица всегда ровная, но все ждут самый долгий матч тура.")
+                  : t("Доигравшая команда сразу играет со свободной командой: быстрее, но по ходу у команд разное число сыгранных матчей.")}
+              </p>
             </>
           )}
         </>
