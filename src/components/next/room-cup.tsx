@@ -285,7 +285,7 @@ function MatchBox({ m, cup, ctx }: { m: Match; cup: ViewCup; ctx: Ctx }) {
           ))}
           {m.state !== "done" && <em>{t(STATE[m.state])}</em>}
         </p>
-        {isHost && m.state !== "done" && cup.state === "playing" && (
+        {isHost && m.state === "playing" && cup.state === "playing" && (
           <ForceResult m={m} cup={cup} ctx={ctx} />
         )}
         {href ? (

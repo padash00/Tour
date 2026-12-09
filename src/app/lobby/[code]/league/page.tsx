@@ -140,9 +140,9 @@ export default async function LeaguePage(props: { params: Promise<{ code: string
                   const href = m.code ? `/lobby/${m.code}` : m.game ? `/lobbies/games/${m.game}` : null;
                   return (
                     <li key={m.id} data-state={m.state}>
-                      <span data-won={m.winner !== null && m.winner === m.a ? "1" : undefined}>{m.a === null ? "?" : cup.names[m.a]}</span>
+                      <span data-won={m.winner !== null && m.winner === m.a ? "1" : undefined} title={m.a === null ? undefined : cup.names[m.a]}>{m.a === null ? "?" : cup.names[m.a]}</span>
                       <b>{sc ? `${sc[0]}:${sc[1]}` : m.state === "playing" ? t("идёт") : m.state === "cancelled" ? (m.skipped ? t("снят") : t("отменён")) : "–"}</b>
-                      <span data-won={m.winner !== null && m.winner === m.b ? "1" : undefined}>{m.b === null ? "?" : cup.names[m.b]}</span>
+                      <span data-won={m.winner !== null && m.winner === m.b ? "1" : undefined} title={m.b === null ? undefined : cup.names[m.b]}>{m.b === null ? "?" : cup.names[m.b]}</span>
                       <small>
                         {m.maps.map((x) => mapLabel(x.map)).join(", ")}
                         {href && (
