@@ -28,7 +28,6 @@ export function VersionBar({ isNew }: { isNew: boolean }) {
       </button>
       {isNew && (
         <div className="nx-bar-tools">
-          <Link href="/news">{t("Что нового")}</Link>
           <Link href="/guard">{t("Античит")}</Link>
           <Link href="/help">{t("Как это работает")}</Link>
           <Link href="/tg">Telegram</Link>

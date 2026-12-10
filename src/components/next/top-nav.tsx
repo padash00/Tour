@@ -18,6 +18,7 @@ const ITEMS: NavItem[] = [
   { href: "/stats", label: tr("Рейтинг"), match: ["/stats", "/players", "/ranking"] },
   { href: "/teams", label: tr("Команды"), match: ["/teams", "/team", "/find", "/join"] },
   { href: "/chat", label: tr("Чат"), match: ["/chat"] },
+  { href: "/news", label: tr("Новости"), match: ["/news"] },
 ];
 
 export function TopNav() {

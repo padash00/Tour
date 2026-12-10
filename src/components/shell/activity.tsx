@@ -172,7 +172,7 @@ export function GlobalActivity() {
   const pathname = usePathname();
   if (!activity) return null;
   return (
-    <div className="hidden shrink-0 md:block">
+    <div className="hidden shrink-0 md:block" data-activity-pill>
       <ActivityPill activity={activity} more={moreActivity} current={pathname === activity.href.split("?")[0]} />
     </div>
   );
