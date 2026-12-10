@@ -20,7 +20,6 @@ export const PRIMARY_NAV: NavItem[] = [
 export const SECONDARY_NAV: { href: string; label: string }[] = [
   { href: "/players", label: tr("Игроки") },
   { href: "/find", label: tr("Поиск команды") },
-  { href: "/chat", label: tr("Чат") },
   { href: "/tg", label: tr("Telegram-чат") },
   { href: "/guard", label: tr("Античит F16 Guard") },
   { href: "/about", label: tr("О платформе") },

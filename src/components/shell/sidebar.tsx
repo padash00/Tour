@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, BookOpen, Medal, ChevronRight, CircleHelp, Newspaper, Copy, Crosshair, Crown, Home, MessagesSquare, Search, Shield, Trophy, User, UserRound, Users, type LucideIcon, LifeBuoy, Menu as MenuIcon } from "lucide-react";
+import { BarChart3, BookOpen, Medal, ChevronRight, CircleHelp, Newspaper, Copy, Crosshair, Crown, Home, Search, Shield, Trophy, User, UserRound, Users, type LucideIcon, LifeBuoy, Menu as MenuIcon } from "lucide-react";
 import { useSyncExternalStore, type ReactNode } from "react";
 import { BrandLogo } from "../brand";
 import { Avatar, Timer, cn } from "@/components/ds";
@@ -40,7 +40,6 @@ export const GROUPS: { title: string; items: SideItem[] }[] = [
       { href: "/ranking", label: tr("Рейтинг команд"), hint: tr("лучшие команды по турнирам"), match: ["/ranking"], Icon: Medal },
       { href: "/teams", label: tr("Команды"), hint: tr("составы и капитаны"), match: ["/teams", "/team", "/join"], Icon: Shield },
       { href: "/find", label: tr("Поиск команды"), hint: tr("найти тиммейтов"), match: ["/find"], Icon: Search },
-      { href: "/chat", label: tr("Чат"), hint: tr("общение игроков"), match: ["/chat"], Icon: MessagesSquare },
       { href: "/players", label: tr("Игроки"), hint: tr("все игроки сайта"), match: ["/players"], Icon: UserRound },
     ],
   },
