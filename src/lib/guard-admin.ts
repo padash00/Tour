@@ -444,15 +444,21 @@ export async function guardActivity() {
 }
 
 /** Последние снимки окна игры всех игроков (пульт «Античит»): ссылки на час, ник, когда, кто попросил */
-export async function latestShots(limit = 12) {
+export async function latestShots(limit = 48) {
   const { data } = await db().from("guard_events").select("id, device_id, player_id, steam_id, kind, detail, ip, created_at").eq("kind", "shot").order("id", { ascending: false }).limit(limit * 2);
   const rows = ((data ?? []) as GuardEventRow[]).filter((e) => typeof (e.detail as { path?: string }).path === "string").slice(0, limit);
   const links = await shotLinks(rows);
   const ids = [...new Set(rows.map((r) => r.player_id).filter((x): x is string => !!x))];
-  const { data: names } = ids.length ? await db().from("players").select("id, nickname").in("id", ids) : { data: [] };
-  const nick = new Map((names ?? []).map((n) => [n.id, n.nickname]));
-  return links.map((l) => {
+  const { data: names } = ids.length ? await db().from("players").select("id, nickname, steam_id, avatar_url").in("id", ids) : { data: [] };
+  const who = new Map((names ?? []).map((n) => [n.id, n]));
+  // по игрокам: у кого свежее снимок — тот выше
+  const groups = new Map<string, { player: { id: string; nickname: string; steam_id: string; avatar_url: string | null } | null; shots: typeof links }>();
+  for (const l of links) {
     const e = rows.find((r) => r.id === l.id)!;
-    return { ...l, player: e.player_id, nickname: e.player_id ? (nick.get(e.player_id) ?? null) : null };
-  });
+    const key = e.player_id ?? `device:${e.device_id}`;
+    const g = groups.get(key) ?? { player: e.player_id ? (who.get(e.player_id) ?? null) : null, shots: [] };
+    g.shots.push(l);
+    groups.set(key, g);
+  }
+  return [...groups.values()];
 }

@@ -108,7 +108,7 @@ export default async function AdminGuardPage(props: PageProps<"/admin/guard">) {
       </div>
 
       <Panel
-        title={`Снимки окна игры${shots.length ? ` · ${shots.length}` : ""}`}
+        title={`Снимки окна игры — по игрокам${shots.length ? ` · ${shots.length}` : ""}`}
         action={
           <Link href="/admin/guard/settings" className="text-[14px] font-semibold text-accent hover:underline">
             {settings.shots === "random" ? "случайно в матче — включено" : settings.shots === "request" ? "только по запросу" : "выключены"}
@@ -120,25 +120,47 @@ export default async function AdminGuardPage(props: PageProps<"/admin/guard">) {
             {settings.shots === "off" ? "Снимки выключены — включите в настройках." : "Снимков пока нет: Guard снимает окно CS2 во время живого матча на наших серверах, 3–4 раза за карту."}
           </p>
         ) : (
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
-            {shots.map((s) => (
-              <div key={s.id} className={`${ADMIN_CARD} overflow-hidden`}>
-                <a href={s.url} target="_blank" rel="noreferrer" className="block">
-                  {/* eslint-disable-next-line @next/next/no-img-element -- снимок из закрытого хранилища по ссылке на час */}
-                  <img src={s.url} alt={`Снимок ${s.nickname ?? ""}`} className="aspect-video w-full object-cover" loading="lazy" />
-                </a>
-                <div className="flex items-center justify-between gap-2 px-3 py-2 text-[13px]">
-                  {s.player ? (
-                    <Link href={`/admin/guard/${s.player}`} className="truncate font-semibold text-fg hover:text-accent">
-                      {s.nickname ?? "игрок"}
-                    </Link>
-                  ) : (
-                    <span className="text-fg-3">—</span>
-                  )}
-                  <span className="num shrink-0 text-fg-3">{formatDateTime(s.at)}</span>
+          <div className="space-y-4">
+            {shots.map((g, gi) => {
+              const l = g.player ? now.find((x) => x.steam === g.player!.steam_id) : null;
+              return (
+                <div key={g.player?.id ?? gi} className={`${ADMIN_CARD} p-3`}>
+                  <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+                    {g.player ? (
+                      <Link href={`/admin/guard/${g.player.id}`} className="flex items-center gap-2.5 text-[16px] font-bold text-fg hover:text-accent">
+                        <Avatar src={g.player.avatar_url} name={g.player.nickname} size={28} />
+                        {g.player.nickname}
+                      </Link>
+                    ) : (
+                      <span className="font-semibold text-fg-3">игрок не вошёл в Guard</span>
+                    )}
+                    {g.player && <span className="num text-[13px] text-fg-3">Steam {g.player.steam_id}</span>}
+                    <span className="inline-flex items-center gap-1.5 text-[14px]">
+                      <Dot tone={l?.status === "ok" ? "ok" : l ? "warn" : "muted"} />
+                      {l ? (GUARD_STATUS[l.status] ?? l.status) : "Guard не в сети"}
+                    </span>
+                    <span className="text-[13px] text-fg-3">снимков: {g.shots.length}</span>
+                    {g.player && (
+                      <Link href={`/admin/guard/${g.player.id}`} className="ml-auto text-[14px] font-semibold text-accent hover:underline">
+                        Журнал игрока
+                      </Link>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-6">
+                    {g.shots.map((s) => (
+                      <a key={s.id} href={s.url} target="_blank" rel="noreferrer" className="group block overflow-hidden rounded-control border border-line-subtle">
+                        {/* eslint-disable-next-line @next/next/no-img-element -- снимок из закрытого хранилища по ссылке на час */}
+                        <img src={s.url} alt={`Снимок ${g.player?.nickname ?? ""}`} className="aspect-video w-full object-cover transition group-hover:opacity-90" loading="lazy" />
+                        <div className="num px-2 py-1 text-[12px] text-fg-3">
+                          {formatDateTime(s.at)}
+                          {s.by ? ` · ${s.by}` : ""}
+                        </div>
+                      </a>
+                    ))}
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </Panel>
