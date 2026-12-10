@@ -339,7 +339,9 @@ export async function beat(input: BeatIn, rawIp: string | null) {
   hub.noted.set(id, noted);
   if (fresh.length) {
     await guardEvent({ device: id, player: d.player_id, steam, kind: "flag", detail: { flags: fresh }, ip: now.ip });
-    void guardAlert(d.player_id, steam, "flag", `Находка проверки: ${fresh.join("; ")}`);
+    // удалённый доступ (в клубах на всех ПК) — без сообщения админам
+    const loud = fresh.filter((f) => !f.startsWith("remote:"));
+    if (loud.length) void guardAlert(d.player_id, steam, "flag", `Находка проверки: ${loud.join("; ")}`);
   }
   hub.last.set(id, now);
   // в базу — не чаще раза в минуту на устройство

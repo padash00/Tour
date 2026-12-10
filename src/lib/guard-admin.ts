@@ -82,8 +82,11 @@ export function scoreOf(input: {
   const flags = new Set<string>();
   for (const e of fresh) if (e.kind === "flag") for (const f of ((e.detail as { flags?: string[] }).flags ?? [])) flags.add(f);
   const strong = [...flags].filter((f) => STRONG.includes(f.split(":")[0]));
-  const weak = [...flags].filter((f) => !STRONG.includes(f.split(":")[0]));
+  // удалённый доступ — только для сведения: в компьютерных клубах RustDesk/TeamViewer/VNC стоят на всех ПК
+  const info = [...flags].filter((f) => f.startsWith("remote:"));
+  const weak = [...flags].filter((f) => !STRONG.includes(f.split(":")[0]) && !f.startsWith("remote:"));
   for (const f of strong.slice(0, 3)) marks.push({ text: flagText(f), pts: 5, level: "high" });
+  if (info.length) marks.push({ text: `удалённый доступ: ${info.map((f) => f.slice(7)).join(", ")} (в клубах обычно)`, pts: 0, level: "low" });
   if (weak.length) marks.push({ text: weak.length === 1 ? flagText(weak[0]) : `находки Guard: ${weak.length}`, pts: Math.min(6, 2 * weak.length), level: "mid" });
   const signs = (input.checkMaps ?? CHECK_MIN_MAPS) >= CHECK_MIN_MAPS ? input.checkSigns : [];
   if (signs.length === 1) marks.push({ text: `демки: ${SIGN_LABEL[signs[0]]}`, pts: 1, level: "low" });
