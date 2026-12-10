@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, BookOpen, Medal, ChevronRight, CircleHelp, Copy, Crosshair, Crown, Home, MessagesSquare, Search, Shield, Trophy, User, UserRound, Users, type LucideIcon, LifeBuoy, Menu as MenuIcon } from "lucide-react";
+import { BarChart3, BookOpen, Medal, ChevronRight, CircleHelp, Newspaper, Copy, Crosshair, Crown, Home, MessagesSquare, Search, Shield, Trophy, User, UserRound, Users, type LucideIcon, LifeBuoy, Menu as MenuIcon } from "lucide-react";
 import { useSyncExternalStore, type ReactNode } from "react";
 import { BrandLogo } from "../brand";
 import { Avatar, Timer, cn } from "@/components/ds";
@@ -47,6 +47,7 @@ export const GROUPS: { title: string; items: SideItem[] }[] = [
 ];
 
 export const HELP = [
+  { href: "/news", label: tr("Что нового"), Icon: Newspaper },
   { href: "/help", label: tr("Как это работает"), Icon: CircleHelp },
   { href: "/rules", label: tr("Правила и FAQ"), Icon: BookOpen },
   { href: "/support", label: tr("Поддержка"), Icon: LifeBuoy },

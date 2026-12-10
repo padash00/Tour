@@ -225,6 +225,11 @@ const kk: Record<string, string> = {
   "В этом лобби строгий античит: включите защиту Windows — окно F16 Guard покажет, что именно (tournament.f16-arena.kz/guard#security)":
     "Бұл лоббиде қатаң античит: Windows қорғанысын қосыңыз — F16 Guard терезесі нені екенін көрсетеді (tournament.f16-arena.kz/guard#security)",
   "F16 Guard · чисто": "F16 Guard · таза",
+  "Что нового": "Не жаңа",
+  "Темы": "Тақырыптар",
+  "Все": "Барлығы",
+  "Пока записей нет": "Әзірге жазба жоқ",
+  "Сайт": "Сайт",
 };
 
 export default kk;

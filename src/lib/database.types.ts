@@ -673,6 +673,39 @@ export type Database = {
         }
         Relationships: []
       }
+      news_posts: {
+        Row: {
+          body: string
+          created_at: string
+          created_by: string | null
+          id: number
+          images: string[]
+          published_at: string
+          tag: string
+          title: string
+        }
+        Insert: {
+          body: string
+          created_at?: string
+          created_by?: string | null
+          id?: number
+          images?: string[]
+          published_at?: string
+          tag?: string
+          title: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          created_by?: string | null
+          id?: number
+          images?: string[]
+          published_at?: string
+          tag?: string
+          title?: string
+        }
+        Relationships: []
+      }
       guard_devices: {
         Row: {
           ban_reason: string | null
