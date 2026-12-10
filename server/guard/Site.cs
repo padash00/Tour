@@ -183,7 +183,7 @@ internal sealed class Site
             if (Program.Debug && Input.Listening) Program.Log($"мышь: устройства {mc}, программы {mi}");
             var gf = GameFiles.Take();
             var p = new Payload(Probe.SteamId(), Probe.Cs2Running(), Version, Probe.LanAddresses(), Checks.Flags().Concat(Sweep.Flags()).Distinct().Take(20).ToList(), Pending, Sweep.Version,
-                Input.Listening ? mc : null, Input.Listening ? mi : null, Interlocked.Exchange(ref probeAnswer, null), gf);
+                Input.Listening ? mc : null, Input.Listening ? mi : null, probeAnswer, gf);
             payload = JsonSerializer.Serialize(p, Json.Default.Payload);
             sig = Convert.ToBase64String(key!.SignData(Encoding.UTF8.GetBytes($"{nonce}.{payload}"), HashAlgorithmName.SHA256));
         }
@@ -205,6 +205,8 @@ internal sealed class Site
             Pending = null;
             LoginCode = r.login;
             if (r.status != null) Account = r.account;
+            // ответ на проверку целостности дошёл с этой отметкой — больше не шлём (не дошёл — пошлём снова)
+            if (payload.Contains("\"pr\":")) probeAnswer = null;
         }
         if (r.every is > 2 and < 120) Every = r.every.Value;
         if (r.status != null) Status = r.status;

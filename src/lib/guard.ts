@@ -241,7 +241,12 @@ export async function beat(input: BeatIn, rawIp: string | null) {
   if (!/^[0-9a-f-]{36}$/.test(id)) return { error: "device" as const };
   let d = await device(id);
   if (!d) return { error: "device" as const };
-  if (!input.nonce) return { nonce: newNonce(id), every: BEAT_SECONDS };
+  if (!input.nonce) {
+    // Guard запустился заново (перезапуск, автообновление): вопрос целостности прошлому процессу больше не действует
+    hub.probes.delete(id);
+    hub.tampered.delete(id);
+    return { nonce: newNonce(id), every: BEAT_SECONDS };
+  }
   const want = hub.nonces.get(id);
   hub.nonces.delete(id);
   if (!want || want.nonce !== input.nonce || want.exp < Date.now()) return { nonce: newNonce(id), every: BEAT_SECONDS, error: "nonce" as const };
@@ -287,7 +292,8 @@ export async function beat(input: BeatIn, rawIp: string | null) {
         hub.tampered.set(id, now0 + TAMPER_MS);
         siteFlag(id, "tamper:Guard на ПК изменён");
       }
-    } else if (++probe.missed >= 3) {
+    } else if (++probe.missed >= 6) {
+      // ответа нет минуту, хотя отметки идут — переделанный Guard молчит
       hub.probes.delete(id);
       hub.tampered.set(id, now0 + TAMPER_MS);
       siteFlag(id, "tamper:Guard не отвечает на проверку");
