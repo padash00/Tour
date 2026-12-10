@@ -194,6 +194,7 @@ export function TournamentForm({
   const [cover, setCover] = useState<string | null>(t?.cover_url ?? null);
   const [overtime, setOvertime] = useState(t?.overtime ?? true);
   const [knife, setKnife] = useState(t?.knife_round ?? true);
+  const [guard, setGuard] = useState(t?.guard ?? false);
   // стороны «по пикам»: на пикнутой карте сторону выбирает соперник, решающая — нож
   const [sideChoice, setSideChoice] = useState(t?.side_choice ?? false);
   const [timeouts, setTimeouts] = useState(t?.timeouts_per_team ?? 4);
@@ -314,6 +315,7 @@ export function TournamentForm({
       <input type="hidden" name="checkin_closes_at" value={checkinClose} />
       {overtime && <input type="hidden" name="overtime" value="on" />}
       {knife && <input type="hidden" name="knife_round" value="on" />}
+      {guard && <input type="hidden" name="guard" value="on" />}
       {sideChoice && <input type="hidden" name="side_choice" value="on" />}
       <input type="hidden" name="timeouts_per_team" value={timeouts} />
       <input type="hidden" name="timeout_seconds" value={timeoutSec} />
@@ -633,6 +635,17 @@ export function TournamentForm({
                   </p>
                 </div>
               )}
+              <div>
+                <Label>Античит F16 Guard</Label>
+                <Segmented
+                  value={guard ? "on" : "off"}
+                  onChange={(v) => setGuard(v === "on")}
+                  options={[{ value: "off", label: "Без античита" }, { value: "on", label: "Только с F16 Guard" }]}
+                />
+                <p className="mt-1.5 text-[13.5px] text-fg-3">
+                  {guard ? "Сервер матча пустит только игроков с работающим F16 Guard на том же компьютере; без него — предупреждение и кик через 25 секунд" : "Играть можно без античита"}
+                </p>
+              </div>
               <div>
                 <Label>Овертайм (если счёт 12:12)</Label>
                 <Segmented

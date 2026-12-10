@@ -196,6 +196,7 @@ export default async function AdminTournamentPage(props: PageProps<"/admin/tourn
               <BarCell label="Карт в матче" value={`BO${t.default_best_of}`} hint={`в финале BO${t.final_best_of}`} />
               <BarCell label="Выбор сторон" value={t.side_choice ? "По пикам" : t.knife_round ? "Нож" : "Заданы"} />
               <BarCell label="Овертайм" value={t.overtime ? "Есть" : "Нет"} />
+              <BarCell label="Античит" value={t.guard ? "F16 Guard" : "Нет"} />
               <BarCell label="Тактические паузы" value={t.timeouts_per_team} hint={`по ${t.timeout_seconds} с`} />
               <BarCell label="Технические паузы" value={t.tech_pauses} hint={`по ${Math.round(t.tech_pause_seconds / 60)} мин`} />
             </div>

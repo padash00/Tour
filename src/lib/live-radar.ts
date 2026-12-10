@@ -6,6 +6,8 @@
  * Хранится в памяти процесса сайта (одна копия; после перезапуска сайта — с текущего раунда).
  */
 
+import { aimFrame } from "./guard-aim";
+
 type P = (number | string | null)[];
 type Round = {
   n: number; start: number; freezeEnd: number; end: number; winner: "T" | "CT" | null; reason: string | null; aSide: "T" | "CT" | null;
@@ -58,7 +60,14 @@ export function pushLive(key: string, inst: string, msgs: Msg[]) {
       case "f":
         // кадры пошли посреди раунда (сервер или сайт перезапустились) — открываем раунд сами
         if (!s.current) s.current = blankRound(Number(m.n ?? (d.rounds.at(-1)?.n ?? 0) + 1), Number(m.tick), null);
-        if (Array.isArray(m.p)) s.current.frames.push([Number(m.tick), m.p as P[]]);
+        if (Array.isArray(m.p)) {
+          s.current.frames.push([Number(m.tick), m.p as P[]]);
+          // F16 Guard: поворот прицела каждого игрока — сравнить с движением мыши на его ПК
+          for (const row of m.p as P[]) {
+            const steam = d.players[Number(row[0])]?.steamid;
+            if (steam) aimFrame(steam, Number(m.tick), Number(row[5]), Number(row[6]) > 0);
+          }
+        }
         break;
       case "kill":
         s.current?.kills.push(m.k);

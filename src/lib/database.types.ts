@@ -544,6 +544,57 @@ export type Database = {
         }
         Relationships: []
       }
+      guard_game_files: {
+        Row: {
+          build: string
+          devices: number
+          first_seen: string
+          name: string
+          sha256: string
+        }
+        Insert: {
+          build: string
+          devices?: number
+          first_seen?: string
+          name: string
+          sha256: string
+        }
+        Update: {
+          build?: string
+          devices?: number
+          first_seen?: string
+          name?: string
+          sha256?: string
+        }
+        Relationships: []
+      }
+      guard_reviews: {
+        Row: {
+          by_id: string | null
+          created_at: string
+          id: number
+          note: string | null
+          player_id: string
+          verdict: string
+        }
+        Insert: {
+          by_id?: string | null
+          created_at?: string
+          id?: number
+          note?: string | null
+          player_id: string
+          verdict: string
+        }
+        Update: {
+          by_id?: string | null
+          created_at?: string
+          id?: number
+          note?: string | null
+          player_id?: string
+          verdict?: string
+        }
+        Relationships: []
+      }
       guard_rules: {
         Row: {
           created_at: string
@@ -2995,6 +3046,7 @@ export type Database = {
           is_private: boolean
           kk: Json
           knife_round: boolean
+          guard: boolean
           side_choice: boolean
           location: string | null
           map_pool: string[]
@@ -3054,6 +3106,7 @@ export type Database = {
           is_private?: boolean
           kk?: Json
           knife_round?: boolean
+          guard?: boolean
           side_choice?: boolean
           location?: string | null
           map_pool?: string[]
@@ -3113,6 +3166,7 @@ export type Database = {
           is_private?: boolean
           kk?: Json
           knife_round?: boolean
+          guard?: boolean
           side_choice?: boolean
           location?: string | null
           map_pool?: string[]

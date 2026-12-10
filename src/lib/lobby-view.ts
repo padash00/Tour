@@ -1,4 +1,5 @@
 import "server-only";
+import { guardState } from "./guard";
 import { db } from "./supabase";
 import { getMapImages } from "./settings";
 import { getT } from "./i18n/server";
@@ -55,6 +56,8 @@ export type ViewMember = {
   online: boolean;
   /** на сервере TeamSpeak клуба с привязкой к профилю — бот переведёт его в комнату команды */
   voice: boolean;
+  /** F16 Guard на его ПК работает и он в нём вошёл — щит у ника */
+  guard: boolean;
   /** «Десятка»: тир по ELO (null — не «Десятка» или рейтинга нет) и отметка организатора о взносе */
   tier: TierKey | null;
   paid: boolean;
@@ -411,6 +414,7 @@ export async function buildLobbyView(code: string, viewer: Player | null, opts: 
 
   // подсказки из «Микса» — из кэша; если он недоступен, комната работает без них
   const mixLoad = hidden ? Promise.resolve({ players: {} as Record<string, TwentyBrief>, fit: null }) : twentyBriefs().catch(() => ({ players: {} as Record<string, TwentyBrief>, fit: null }));
+  const guarded = hidden ? {} : guardState(members.map((m) => m.player.steam_id));
   const [inVoice, { data: msgs }, { data: bans }, { data: past }, mapImages, mixData] = await Promise.all([
     hidden ? new Set<string>() : voiceOnline(members.map((m) => m.player_id)),
     access === "ok" && !watch
@@ -497,6 +501,7 @@ export async function buildLobbyView(code: string, viewer: Player | null, opts: 
     members: hidden
       ? []
       : members.map((m) => {
+          const shield = guarded[m.player.steam_id]?.ok ?? false;
           const pot = lobby.settings.pot;
           // «Десятка»: ELO, с которым игрок допущен (зафиксированное на старте выбора), а не текущее из профиля
           const admitted = pot ? (lobby.settings.pot_elo[m.player_id] ?? null) : null;
@@ -515,6 +520,7 @@ export async function buildLobbyView(code: string, viewer: Player | null, opts: 
             ready: m.ready,
             online: isOnline(m),
             voice: inVoice.has(m.player_id),
+            guard: shield,
             // допущенный игрок с ELO ниже 2200 — тир D: уровень уже проверен на входе; без рейтинга FACEIT — тоже D
             tier: !pot ? null : admitted ? (tierOf(admitted, 10) ?? "D") : !elo ? "D" : tierOf(elo, m.player.faceit_level),
             paid: pot && lobby.settings.pot_paid.includes(m.player_id),

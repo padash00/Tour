@@ -2,7 +2,10 @@ import "server-only";
 import { createHash, createPublicKey, randomBytes, randomInt, verify } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import path from "node:path";
+import { ANALYSIS_BUCKET } from "./analysis";
+import { aimCheck } from "./guard-aim";
 import { guardRules } from "./guard-rules";
+import { notifyTelegram } from "./telegram";
 import { db } from "./supabase";
 
 /**
@@ -43,7 +46,7 @@ export function latestClient() {
   }
 }
 
-export type GuardStatus = "ok" | "logged_out" | "no_steam" | "wrong_steam" | "banned" | "outdated";
+export type GuardStatus = "ok" | "logged_out" | "no_steam" | "wrong_steam" | "banned" | "outdated" | "tampered";
 type Device = { id: string; public_key: string; player_id: string | null; banned: boolean; ban_reason: string | null };
 type Account = { id: string; steam_id: string; nickname: string; avatar_url: string | null; created_at: string };
 type Live = { deviceId: string; at: number; status: GuardStatus; cs2: boolean; flags: string[]; ips: string[]; version: string };
@@ -59,9 +62,37 @@ type Hub = {
   last: Map<string, { status: string; steam: string | null; ip: string | null; flags: string }>;
   /** находки, уже записанные в журнал, по устройству */
   noted: Map<string, Set<string>>;
+  /** когда админам последний раз писали в Telegram — по игроку и виду */
+  alerts: Map<string, number>;
+  /** время прошлой подписанной отметки устройства — отрезок для сравнения мыши с прицелом */
+  lastAt: Map<string, number>;
+  /** проверка целостности: что Guard должен ответить, когда спросили, сколько раз не ответил */
+  probes: Map<string, { expect: string; at: number; missed: number }>;
+  /** Guard не прошёл проверку целостности — до этого времени статус tampered */
+  tampered: Map<string, number>;
+  /** находки, которые нашёл сам сайт (файлы игры, мышь), по устройству */
+  siteFlags: Map<string, Set<string>>;
+  /** снимок окна игры: одноразовый токен, кто попросил; и кто ждёт снимка по просьбе администратора */
+  shots: Map<string, { token: string; at: number; by: string }>;
+  shotWanted: Map<string, string>;
+  /** какие суммы файлов игры устройство уже учло (build|name|sha) */
+  filesSeen: Set<string>;
+  /** у каких устройств уже просили суммы файлов игры; когда последний раз задавали вопрос целостности */
+  filesAsked: Set<string>;
+  probeAt: Map<string, number>;
 };
 const g = globalThis as { __f16Guard?: Hub };
-const hub: Hub = (g.__f16Guard ??= { nonces: new Map(), live: new Map(), devices: new Map(), accounts: new Map(), seen: new Map(), last: new Map(), noted: new Map() });
+const hub: Hub = (g.__f16Guard ??= { nonces: new Map(), live: new Map(), devices: new Map(), accounts: new Map(), seen: new Map(), last: new Map(), noted: new Map(), alerts: new Map(), lastAt: new Map(), probes: new Map(), tampered: new Map(), siteFlags: new Map(), shots: new Map(), shotWanted: new Map(), filesSeen: new Set(), filesAsked: new Set(), probeAt: new Map() });
+hub.filesAsked ??= new Set();
+hub.probeAt ??= new Map();
+hub.alerts ??= new Map();
+hub.lastAt ??= new Map();
+hub.probes ??= new Map();
+hub.tampered ??= new Map();
+hub.siteFlags ??= new Map();
+hub.shots ??= new Map();
+hub.shotWanted ??= new Map();
+hub.filesSeen ??= new Set();
 // хаб мог остаться от прежней версии кода (горячая перезагрузка) — новые поля добавляем
 hub.noted ??= new Map();
 hub.last ??= new Map();
@@ -70,6 +101,37 @@ hub.last ??= new Map();
 export async function guardEvent(e: { device: string | null; player: string | null; steam?: string | null; kind: string; detail?: Record<string, unknown>; ip?: string | null }) {
   try {
     await db().from("guard_events").insert({ device_id: e.device, player_id: e.player, steam_id: e.steam ?? null, kind: e.kind, detail: (e.detail ?? {}) as never, ip: e.ip ?? null });
+  } catch {}
+}
+
+/** Настройки античита в app_settings (пульт → «Античит» → «Настройки») */
+export const GUARD_SETTINGS = { tg: "GUARD_TG", shots: "GUARD_SHOTS" } as const;
+let settingsCache: { at: number; v: { tg: boolean; shots: "off" | "request" | "random" } } | null = null;
+export async function guardSettings() {
+  if (settingsCache && Date.now() - settingsCache.at < 30_000) return settingsCache.v;
+  const { data } = await db().from("app_settings").select("key, value").in("key", Object.values(GUARD_SETTINGS));
+  const m = new Map((data ?? []).map((r) => [r.key, String(r.value ?? "")]));
+  const raw = m.get(GUARD_SETTINGS.shots);
+  const shots: "off" | "request" | "random" = raw === "request" || raw === "random" ? raw : "off";
+  const v = { tg: m.get(GUARD_SETTINGS.tg) !== "off", shots };
+  settingsCache = { at: Date.now(), v };
+  return v;
+}
+export const forgetGuardSettings = () => (settingsCache = null);
+
+/** Админам в Telegram: находка Guard или кик. Не чаще раза в 30 минут на игрока и вид; выключается в настройках */
+export async function guardAlert(player: string | null, steam: string | null, kind: string, text: string) {
+  try {
+    if (!(await guardSettings()).tg) return;
+    const key = `${player ?? steam}:${kind}`;
+    if (Date.now() - (hub.alerts.get(key) ?? 0) < 30 * 60_000) return;
+    hub.alerts.set(key, Date.now());
+    const [{ data: admins }, { data: p }] = await Promise.all([
+      db().from("players").select("id").eq("is_admin", true),
+      player ? db().from("players").select("nickname").eq("id", player).maybeSingle() : Promise.resolve({ data: null }),
+    ]);
+    const who = p?.nickname ?? steam ?? "игрок";
+    await notifyTelegram((admins ?? []).map((a) => a.id), `F16 Guard: ${who}`, text, player ? `/admin/guard/${player}` : "/admin/guard");
   } catch {}
 }
 
@@ -157,7 +219,15 @@ export async function confirmLogin(code: string, playerId: string): Promise<stri
 }
 
 type BeatIn = { deviceId?: unknown; nonce?: unknown; payload?: unknown; sig?: unknown };
-type Payload = { steam?: string; cs2?: boolean; v?: string; flags?: string[]; lan?: string[]; act?: "login" | "logout"; rv?: string };
+type Payload = {
+  steam?: string; cs2?: boolean; v?: string; flags?: string[]; lan?: string[]; act?: "login" | "logout"; rv?: string;
+  /** мышь от устройств и вставленная программами с прошлой отметки (Raw Input, пока запущена CS2) */
+  mc?: number; mi?: number;
+  /** ответ на проверку целостности Guard */
+  pr?: string | null;
+  /** суммы файлов игры: сборка Steam и файл → SHA-256 */
+  gf?: { b?: string; f?: Record<string, string> };
+};
 
 /**
  * Отметка Guard. Без nonce — только выдать вызов (первая отметка после запуска).
@@ -207,9 +277,36 @@ export async function beat(input: BeatIn, rawIp: string | null) {
   const acc = await account(d.player_id);
   const steam = typeof p.steam === "string" && /^7656\d{13}$/.test(p.steam) ? p.steam : null;
   const version = String(p.v ?? "0").slice(0, 20);
+  // ── проверка целостности Guard: ответ на прошлый вопрос
+  const now0 = Date.now();
+  const probe = hub.probes.get(id);
+  if (probe) {
+    if (typeof p.pr === "string") {
+      hub.probes.delete(id);
+      if (p.pr !== probe.expect) {
+        hub.tampered.set(id, now0 + TAMPER_MS);
+        siteFlag(id, "tamper:Guard на ПК изменён");
+      }
+    } else if (++probe.missed >= 3) {
+      hub.probes.delete(id);
+      hub.tampered.set(id, now0 + TAMPER_MS);
+      siteFlag(id, "tamper:Guard не отвечает на проверку");
+    }
+  }
+  const tampered = (hub.tampered.get(id) ?? 0) > now0;
+  // ── мышь против прицела (только пока идёт игра и есть 2D-поток матча)
+  const from = hub.lastAt.get(id) ?? now0 - BEAT_SECONDS * 1000;
+  hub.lastAt.set(id, now0);
+  const accSteam = (await account(d.player_id))?.steam_id;
+  if (accSteam && typeof p.mc === "number" && typeof p.mi === "number") for (const f of aimCheck(accSteam, p.mc, p.mi, from, now0)) siteFlag(id, f);
+  // ── файлы игры
+  if (p.gf?.f && typeof p.gf.b === "string") for (const f of await gameFiles(id, p.gf.b.slice(0, 20), p.gf.f)) siteFlag(id, f);
+
   const status: GuardStatus = d.banned
     ? "banned"
-    : !newer(version, MIN_VERSION)
+    : tampered
+      ? "tampered"
+      : !newer(version, MIN_VERSION)
       ? "outdated"
       : !acc
         ? "logged_out"
@@ -218,7 +315,7 @@ export async function beat(input: BeatIn, rawIp: string | null) {
           : steam !== acc.steam_id
             ? "wrong_steam"
             : "ok";
-  const flags = Array.isArray(p.flags) ? p.flags.map(String).slice(0, 20) : [];
+  const flags = [...new Set([...(hub.siteFlags.get(id) ?? []), ...(Array.isArray(p.flags) ? p.flags.map(String).slice(0, 20) : [])])].slice(0, 30);
   const lan = Array.isArray(p.lan) ? p.lan.map(String).filter((x) => IPV4.test(x)).slice(0, 8) : [];
   const ips = [...new Set([...(ip && IPV4.test(ip) ? [ip] : []), ...lan])];
   if (acc) hub.live.set(acc.steam_id, { deviceId: id, at: Date.now(), status, cs2: !!p.cs2, flags, ips, version });
@@ -234,7 +331,10 @@ export async function beat(input: BeatIn, rawIp: string | null) {
   const fresh = flags.filter((f) => !noted.has(f));
   for (const f of fresh) noted.add(f);
   hub.noted.set(id, noted);
-  if (fresh.length) await guardEvent({ device: id, player: d.player_id, steam, kind: "flag", detail: { flags: fresh }, ip: now.ip });
+  if (fresh.length) {
+    await guardEvent({ device: id, player: d.player_id, steam, kind: "flag", detail: { flags: fresh }, ip: now.ip });
+    void guardAlert(d.player_id, steam, "flag", `Находка проверки: ${fresh.join("; ")}`);
+  }
   hub.last.set(id, now);
   // в базу — не чаще раза в минуту на устройство
   if (Date.now() - (hub.seen.get(id) ?? 0) > 60_000) {
@@ -243,10 +343,29 @@ export async function beat(input: BeatIn, rawIp: string | null) {
   }
   // списки поиска — только когда у Guard устаревшие (rv — их версия у него)
   const rules = await guardRules();
+  // новый вопрос целостности — раз в минуту, если это свежая версия (её файл есть у сайта)
+  const latest = latestClient();
+  let probeOut: { o: number; l: number; s: string } | null = null;
+  if (latest && latest.version === version && newer(version, "1.2.0") && !hub.probes.has(id) && now0 - (hub.probeAt.get(id) ?? 0) > 60_000) {
+    const q = makeProbe();
+    if (q) {
+      hub.probes.set(id, { expect: q.expect, at: now0, missed: 0 });
+      hub.probeAt.set(id, now0);
+      probeOut = q.ask;
+    }
+  }
+  // снимок окна игры: по просьбе администратора или случайно во время игры (если включено)
+  const shot = await shotFor(id, !!p.cs2);
+  // суммы файлов игры: устройство их ещё не присылало
+  const gfAsk = !!p.cs2 && newer(version, "1.2.0") && !hub.filesAsked.has(id) && !p.gf;
+  if (gfAsk) hub.filesAsked.add(id);
   return {
     nonce: newNonce(id),
     every: BEAT_SECONDS,
     rules: p.rv === rules.v ? null : rules,
+    probe: probeOut,
+    shot,
+    gf: gfAsk || null,
     status,
     ban: d.banned ? d.ban_reason : null,
     login,
@@ -276,4 +395,108 @@ export function guardOnline(): number {
   let n = 0;
   for (const l of hub.live.values()) if (Date.now() - l.at <= ALIVE_SECONDS * 1000) n++;
   return n;
+}
+
+// ───────────────────────── проверки, которые делает сайт
+
+/** Guard не прошёл проверку целостности — столько не пускаем (статус tampered) */
+const TAMPER_MS = 10 * 60_000;
+
+/** Находка, которую нашёл сам сайт (держится до перезапуска сайта; в журнал — один раз, как и находки Guard) */
+function siteFlag(device: string, flag: string) {
+  const set = hub.siteFlags.get(device) ?? new Set<string>();
+  set.add(flag);
+  hub.siteFlags.set(device, set);
+}
+
+let exeCache: { mtime: number; bytes: Buffer } | null = null;
+/** Вопрос целостности: случайный кусок файла свежей версии Guard и соль; ответ — SHA-256(соль + кусок) */
+function makeProbe(): { ask: { o: number; l: number; s: string }; expect: string } | null {
+  try {
+    const file = path.join(process.cwd(), "public", "guard", "F16Guard.exe");
+    const mtime = statSync(file).mtimeMs;
+    if (!exeCache || exeCache.mtime !== mtime) exeCache = { mtime, bytes: readFileSync(file) };
+    const l = 4096;
+    if (exeCache.bytes.length <= l) return null;
+    const o = randomInt(0, exeCache.bytes.length - l);
+    const s = randomBytes(12).toString("base64url");
+    const expect = createHash("sha256").update(s, "utf8").update(exeCache.bytes.subarray(o, o + l)).digest("hex");
+    return { ask: { o, l, s }, expect };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Суммы файлов игры с ПК: учитываем у себя (сколько устройств с такой суммой в этой сборке игры) и сравниваем —
+ * сумма, которой нет больше ни у кого, когда у других (от 3 устройств) одна и та же, — подменённый файл игры.
+ */
+async function gameFiles(device: string, build: string, files: Record<string, string>): Promise<string[]> {
+  const out: string[] = [];
+  if (!/^\d{1,12}$/.test(build)) return out;
+  const list = Object.entries(files).filter(([n, s]) => /^[a-z0-9_.]{1,40}$/.test(n) && /^[0-9a-f]{64}$/.test(s)).slice(0, 16);
+  for (const [name, sha] of list) {
+    const key = `${device}|${build}|${name}|${sha}`;
+    if (!hub.filesSeen.has(key)) {
+      hub.filesSeen.add(key);
+      try {
+        const { data: row } = await db().from("guard_game_files").select("devices").eq("build", build).eq("name", name).eq("sha256", sha).maybeSingle();
+        if (row) await db().from("guard_game_files").update({ devices: row.devices + 1 }).eq("build", build).eq("name", name).eq("sha256", sha);
+        else await db().from("guard_game_files").insert({ build, name, sha256: sha, devices: 1 });
+      } catch {}
+    }
+  }
+  try {
+    const { data } = await db().from("guard_game_files").select("name, sha256, devices").eq("build", build).in("name", list.map(([n]) => n));
+    for (const [name, sha] of list) {
+      const rows = (data ?? []).filter((r) => r.name === name);
+      const top = rows.reduce<(typeof rows)[number] | null>((a, r) => (!a || r.devices > a.devices ? r : a), null);
+      const mine = rows.find((r) => r.sha256 === sha);
+      if (top && top.sha256 !== sha && top.devices >= 3 && (mine?.devices ?? 1) <= 1) out.push(`gamefile:${name}`);
+    }
+  } catch {}
+  return out;
+}
+
+/** Снимок окна игры: токен для Guard, если администратор попросил или выпала случайная проверка во время игры */
+async function shotFor(device: string, cs2: boolean): Promise<string | null> {
+  const mode = (await guardSettings()).shots;
+  if (mode === "off" || !cs2) return null;
+  const by = hub.shotWanted.get(device) ?? (mode === "random" && Math.random() < 1 / 90 ? "случайная проверка" : null);
+  if (!by) return null;
+  hub.shotWanted.delete(device);
+  const token = randomBytes(18).toString("base64url");
+  hub.shots.set(device, { token, at: Date.now(), by });
+  return token;
+}
+
+/** Пульт: попросить снимок окна игры с этого устройства (Guard пришлёт со следующей отметкой, если игра на переднем плане) */
+export function requestShot(device: string, by: string) {
+  hub.shotWanted.set(device, by);
+}
+
+/** Снимок от Guard: токен одноразовый и свежий, подпись ключом устройства над `${token}.${sha256}` (или `${token}.none`) */
+export async function acceptShot(input: { device: string; token: string; sig: string; none: boolean; png: Uint8Array }): Promise<string | null> {
+  const want = hub.shots.get(input.device);
+  if (!want || want.token !== input.token || Date.now() - want.at > 120_000) return "token";
+  hub.shots.delete(input.device);
+  const d = await device(input.device);
+  if (!d) return "device";
+  const sum = input.none ? "none" : createHash("sha256").update(input.png).digest("hex");
+  let good = false;
+  try {
+    const key = createPublicKey({ key: Buffer.from(d.public_key, "base64"), format: "der", type: "spki" });
+    good = verify("sha256", Buffer.from(`${input.token}.${sum}`), { key, dsaEncoding: "ieee-p1363" }, Buffer.from(input.sig, "base64"));
+  } catch {}
+  if (!good) return "sig";
+  if (input.none) {
+    await guardEvent({ device: input.device, player: d.player_id, kind: "shot", detail: { none: true, by: want.by } });
+    return null;
+  }
+  if (input.png.length < 100 || input.png.length > 8_000_000 || input.png[0] !== 0x89 || input.png[1] !== 0x50) return "png";
+  const file = `guard-shots/${input.device}/${Date.now()}.png`;
+  const { error } = await db().storage.from(ANALYSIS_BUCKET).upload(file, input.png, { contentType: "image/png", upsert: false });
+  if (error) return "store";
+  await guardEvent({ device: input.device, player: d.player_id, kind: "shot", detail: { path: file, by: want.by, size: input.png.length } });
+  return null;
 }

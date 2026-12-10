@@ -487,6 +487,7 @@ async function Overview({ t, lite, mapImages, side }: { t: Tournament; lite: Tou
         facts={[
             { label: tx("Стороны"), value: t.side_choice ? tx("По пикам, решающая карта — нож") : t.knife_round ? tx("Ножевой раунд") : tx("Фиксированные") },
             { label: tx("Овертайм"), value: t.overtime ? tx("MR3 при {score}", { score: mode.size === 2 ? "8:8" : "12:12" }) : tx("Нет") },
+            ...(t.guard ? [{ label: tx("Античит"), value: tx("только с F16 Guard") }] : []),
             { label: tx("Тактические паузы"), value: <span className="num">{tx("{n} × {s} с", { n: t.timeouts_per_team, s: t.timeout_seconds })}</span> },
             { label: tx("Технические паузы"), value: <span className="num">{tx("{n} × {m} мин", { n: t.tech_pauses, m: Math.round(t.tech_pause_seconds / 60) })}</span> },
             ...(t.map_pool.some((map) => /^de_/i.test(map.split("@")[0]))
@@ -589,6 +590,7 @@ async function Overview({ t, lite, mapImages, side }: { t: Tournament; lite: Tou
           items={[
             { label: tx("Стороны"), value: t.side_choice ? tx("По пикам, решающая карта — нож") : t.knife_round ? tx("Ножевой раунд") : tx("Фиксированные") },
             { label: tx("Овертайм"), value: t.overtime ? tx("MR3 при {score}", { score: mode.size === 2 ? "8:8" : "12:12" }) : tx("Нет") },
+            ...(t.guard ? [{ label: tx("Античит"), value: tx("только с F16 Guard") }] : []),
             { label: tx("Тактические паузы"), value: <span className="num">{tx("{n} × {s} с", { n: t.timeouts_per_team, s: t.timeout_seconds })}</span> },
             { label: tx("Технические паузы"), value: <span className="num">{tx("{n} × {m} мин", { n: t.tech_pauses, m: Math.round(t.tech_pause_seconds / 60) })}</span> },
             ...(t.map_pool.some((map) => /^de_/i.test(map.split("@")[0]))

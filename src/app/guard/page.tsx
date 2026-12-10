@@ -85,6 +85,7 @@ const MY: Record<string, { text: string; good?: boolean }> = {
   wrong_steam: { text: tr("В Steam на компьютере с Guard другой аккаунт") },
   banned: { text: tr("Компьютер заблокирован в F16 Guard") },
   outdated: { text: tr("Старая версия Guard — скачайте новую") },
+  tampered: { text: tr("Guard на вашем компьютере изменён — скачайте его заново с этой страницы") },
 };
 
 function sizeMb(): string | null {

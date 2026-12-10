@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { guardEvent, guardState } from "@/lib/guard";
+import { guardAlert, guardEvent, guardState } from "@/lib/guard";
 import { db } from "@/lib/supabase";
 import { checkBearer } from "@/lib/server/state";
 
@@ -25,6 +25,7 @@ export async function POST(request: NextRequest) {
   if (!/^7656\d{13}$/.test(steam)) return NextResponse.json({ error: "steam" }, { status: 400 });
   const { data: p } = await db().from("players").select("id").eq("steam_id", steam).maybeSingle();
   const { data: d } = p ? await db().from("guard_devices").select("id").eq("player_id", p.id).order("last_seen_at", { ascending: false }).limit(1).maybeSingle() : { data: null };
+  void guardAlert(p?.id ?? null, steam, "kick", `Сервер ${String(body.server ?? "")} отключил из матча: ${String(body.reason ?? "").slice(0, 200)}`);
   await guardEvent({ device: d?.id ?? null, player: p?.id ?? null, steam, kind: "kick", detail: { reason: String(body.reason ?? "").slice(0, 200), server: String(body.server ?? "").slice(0, 20), match: String(body.match ?? "").slice(0, 20) } });
   return NextResponse.json({ ok: true });
 }

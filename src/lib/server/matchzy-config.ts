@@ -74,6 +74,8 @@ export async function buildMatchzyConfig(matchId: string) {
     // Адрес отправки событий агент выставляет отдельно через RCON.
     cvars: {
       mp_overtime_enable: m.tournament.overtime ? 1 : 0,
+      // F16 Guard: сервер пускает только игроков с работающим античитом (FakeConVar<bool> принимает 1/0)
+      matchzy_f16_guard: m.tournament.guard ? 1 : 0,
       mp_overtime_maxrounds: 6,
       mp_team_timeout_max: m.tournament.timeouts_per_team,
       mp_team_timeout_time: m.tournament.timeout_seconds,
@@ -135,13 +137,14 @@ export function isAimMap(map: string) {
 }
 
 export async function matchEnforce(matchId: string) {
-  const { data } = await db().from("matches").select("matchzy_id, tournament_id, tournament:tournaments(format, overtime, timeouts_per_team, timeout_seconds)").eq("id", matchId).single();
+  const { data } = await db().from("matches").select("matchzy_id, tournament_id, tournament:tournaments(format, overtime, guard, timeouts_per_team, timeout_seconds)").eq("id", matchId).single();
   const row = data;
   if (!row) return null;
   const { data: maps } = await db().from("match_maps").select("map_number, map_name").eq("match_id", matchId).order("map_number");
   const cvars = {
     ...modeCvars(row.tournament.format, (maps ?? []).map((x) => x.map_name)),
     mp_overtime_enable: row.tournament.overtime ? 1 : 0,
+    matchzy_f16_guard: row.tournament.guard ? 1 : 0,
     mp_overtime_maxrounds: 6,
     mp_team_timeout_max: row.tournament.timeouts_per_team,
     mp_team_timeout_time: row.tournament.timeout_seconds,

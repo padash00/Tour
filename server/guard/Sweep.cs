@@ -62,13 +62,15 @@ internal static unsafe class Sweep
     {
         while (true)
         {
-            wake.WaitOne(60_000);
+            // при запущенной игре чаще: файлы игры считаются сразу после её запуска
+            wake.WaitOne(Checks.GamePid() != null ? 15_000 : 60_000);
             try { Tick(); } catch (Exception e) { Program.Log($"проверка папок: {e.GetType().Name}: {e.Message}"); }
         }
     }
 
     private static void Tick()
     {
+        GameFiles.Tick();
         Rules r;
         lock (gate) r = rules;
         if (r.v.Length == 0) return;

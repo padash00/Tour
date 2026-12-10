@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { grantCheckAccess, revokeCheckAccess } from "@/app/actions/checks";
 import { Button, EmptyState, Input, cn } from "@/components/ds";
-import { clubNorm, flagsOf, totalsOf, type CheckCard, type CheckMoment, type CheckPlayer, type CheckResult, type SignKey } from "@/lib/checks";
+import { KIND, KIND_ORDER, SIGN_LABEL, clubNorm, momentText, flagsOf, totalsOf, type CheckCard, type CheckMoment, type CheckPlayer, type CheckResult, type SignKey } from "@/lib/checks";
 import { mapLabel } from "@/lib/maps";
 import { SectionHead } from "./panels";
 
@@ -18,46 +18,7 @@ const when = (at: string) => `${at.slice(8, 10)}.${at.slice(5, 7)} ${at.slice(11
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 const show = (v: number | null | undefined, unit = "") => (v == null ? "—" : `${v}${unit}`);
 
-const SIGN_LABEL: Record<SignKey, string> = {
-  aim5: "прицел на враге за стеной",
-  tracksPerMap: "слежение за стеной",
-  preaimShare: "прицел стоит на выходе",
-  ttdCold: "реакция",
-  fast: "реакция быстрее 160 мс",
-  snapsNoMouse: "рывки без мыши",
-  noMouse: "повороты без мыши",
-  hs: "доля в голову",
-  wallCold: "прострелы без информации",
-};
 
-const KIND: Record<string, string> = {
-  track: "Слежение за стеной",
-  preaim: "Прицел стоял на выходе",
-  fast: "Быстрая реакция",
-  snap: "Рывок прицела",
-  snap0: "Рывок без мыши",
-  wallkill: "Прострел без информации",
-  smokekill: "Через дым без информации",
-  bhop: "Прыжки подряд",
-};
-/** самые весомые моменты — первыми */
-const KIND_ORDER = ["snap0", "track", "wallkill", "fast", "smokekill", "preaim", "snap", "bhop"];
-
-function momentText(m: CheckMoment, name: (i: number | null) => string): string {
-  const d = m.d ?? {};
-  const v = name(m.v);
-  switch (m.k) {
-    case "track": return `Вёл прицелом игрока ${v} за стеной ${d.sec} с: тот сместился на ${d.sweep}°, прицел шёл за ним. Дистанция ${d.dist}. Команда его не видела и не слышала.`;
-    case "preaim": return `${v} вышел — прицел уже стоял на нём (${d.ang}° от цели, дистанция ${d.dist}). Информации о нём не было.`;
-    case "fast": return `Урон по ${v} через ${d.ms} мс после его появления. Информации о нём не было.`;
-    case "snap": return `Прицел перенесён на ${d.deg}° за 60 мс и сразу попадание в ${v}${d.hs ? " в голову" : ""}. После выстрела прицел сдвинулся на ${d.after}°.`;
-    case "snap0": return `Прицел перенесён на ${d.deg}° за 60 мс и попадание в ${v}${d.hs ? " в голову" : ""} — мышь в эти тики не двигалась.`;
-    case "wallkill": return `Убил ${v} прострелом (${d.w})${d.hs ? " в голову" : ""}. Команда не видела его последние 4 с.`;
-    case "smokekill": return `Убил ${v} сквозь дым (${d.w})${d.hs ? " в голову" : ""}. Команда не видела его последние 4 с.`;
-    case "bhop": return "Три и больше прыжков подряд без задержки на земле.";
-    default: return m.k;
-  }
-}
 
 function Th({ children, title }: { children: ReactNode; title?: string }) {
   return <th title={title} className="whitespace-nowrap px-2.5 py-2 text-right text-micro font-semibold uppercase tracking-[0.08em] text-fg-3 first:text-left">{children}</th>;

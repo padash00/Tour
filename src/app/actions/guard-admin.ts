@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import type { ActionResult } from "@/components/forms";
 import { requireAdmin } from "@/lib/auth";
 import { audit } from "@/lib/audit";
+import { GUARD_SETTINGS, forgetGuardSettings, guardSettings, requestShot } from "@/lib/guard";
 import { banHardware, unbanHardware } from "@/lib/guard-admin";
 import { forgetRules, normalizeRule } from "@/lib/guard-rules";
 import { db } from "@/lib/supabase";
@@ -57,4 +58,59 @@ export async function guardRuleDeleteAction(_prev: ActionResult, formData: FormD
   if (data) await audit(admin.id, "guard.rule.delete", { type: "guard_rule", id: `${data.kind}:${data.value}`.slice(0, 80) });
   revalidatePath("/admin/guard/rules");
   return { success: "Убрано" };
+}
+
+const VERDICTS = ["clean", "watch", "ban"] as const;
+
+/** Разбор (как Overwatch): вердикт по игроку. «Бан» блокирует все его ПК по железу */
+export async function guardReviewAction(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
+  const admin = await requireAdmin("/admin/guard");
+  const playerId = String(formData.get("player") ?? "");
+  const verdict = String(formData.get("verdict") ?? "") as (typeof VERDICTS)[number];
+  const note = String(formData.get("note") ?? "").trim().slice(0, 300) || null;
+  if (!/^[0-9a-f-]{36}$/.test(playerId) || !VERDICTS.includes(verdict)) return { error: "Неверный вердикт" };
+  if (verdict === "ban" && !note) return { error: "Для бана нужна причина — её увидит игрок" };
+  const { error } = await db().from("guard_reviews").insert({ player_id: playerId, verdict, note, by_id: admin.id });
+  if (error) return { error: "Не сохранилось" };
+  let banned = 0;
+  if (verdict === "ban") {
+    const { data: devs } = await db().from("guard_devices").select("fingerprint").eq("player_id", playerId);
+    const { data: past } = await db().from("guard_events").select("device_id").eq("player_id", playerId).not("device_id", "is", null).limit(500);
+    const ids = [...new Set((past ?? []).map((e) => e.device_id!))];
+    const { data: more } = ids.length ? await db().from("guard_devices").select("fingerprint").in("id", ids) : { data: [] };
+    for (const fp of new Set([...(devs ?? []), ...(more ?? [])].map((d) => d.fingerprint).filter((x): x is string => !!x))) banned += await banHardware(fp, note!, admin.nickname);
+    // и сам аккаунт — как «Заблокирован» в пульте «Игроки»
+    await db().from("players").update({ is_banned: true }).eq("id", playerId);
+  }
+  await audit(admin.id, `guard.review.${verdict}`, { type: "player", id: playerId }, { note, banned });
+  revalidatePath("/admin/guard", "layout");
+  return { success: verdict === "ban" ? `Аккаунт заблокирован, ПК с Guard — ${banned}` : verdict === "clean" ? "Отмечен как чистый" : "Под наблюдением" };
+}
+
+/** Попросить снимок окна игры с ПК игрока: Guard пришлёт со следующей отметкой, если игра запущена и на переднем плане */
+export async function guardShotAction(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
+  const admin = await requireAdmin("/admin/guard");
+  const device = String(formData.get("device") ?? "");
+  if (!/^[0-9a-f-]{36}$/.test(device)) return { error: "Неизвестный ПК" };
+  if ((await guardSettings()).shots === "off") return { error: "Снимки выключены: Античит → Настройки" };
+  requestShot(device, admin.nickname);
+  await audit(admin.id, "guard.shot", { type: "guard_device", id: device });
+  return { success: "Попросил снимок — придёт в журнал через 10–20 секунд, если игра на переднем плане" };
+}
+
+/** Настройки античита: Telegram админам, снимки окна игры */
+export async function guardSettingsAction(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
+  const admin = await requireAdmin("/admin/guard");
+  const tg = formData.get("tg") === "on" ? "on" : "off";
+  const shotsRaw = String(formData.get("shots") ?? "off");
+  const shots = shotsRaw === "request" || shotsRaw === "random" ? shotsRaw : "off";
+  const now = new Date().toISOString();
+  await db().from("app_settings").upsert([
+    { key: GUARD_SETTINGS.tg, value: tg, updated_by: admin.id, updated_at: now },
+    { key: GUARD_SETTINGS.shots, value: shots, updated_by: admin.id, updated_at: now },
+  ]);
+  forgetGuardSettings();
+  await audit(admin.id, "guard.settings", undefined, { tg, shots });
+  revalidatePath("/admin/guard/settings");
+  return { success: "Сохранено" };
 }

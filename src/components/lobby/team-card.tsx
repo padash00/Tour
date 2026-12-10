@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { AdminBadge } from "@/components/admin-badge";
-import { Crown, Headphones } from "lucide-react";
+import { Crown, Headphones, ShieldCheck } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import * as A from "@/app/actions/lobby";
 import type { LiveStat, LobbyView, ViewMember } from "@/lib/lobby-view";
@@ -294,6 +294,11 @@ export function PlayerLine({
           {plus && !big && <PlusBadge label={t("Подписка F16")} level={m.plusLevel?.label} />}
           <MixTierChip tier={m.mix?.tier} t={t} />
           <DayStreak n={m.mix?.dayStreak} t={t} />
+          {m.guard && (
+            <span className="shrink-0 text-ok" title={t("F16 Guard работает")}>
+              <ShieldCheck className="size-3.5" aria-label={t("F16 Guard работает")} />
+            </span>
+          )}
           {m.voice && (
             <span className="shrink-0 text-ok" title={t("В TeamSpeak — бот переведёт в комнату команды")}>
               <Headphones className="size-3.5" aria-label={t("в голосе")} />

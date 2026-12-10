@@ -103,7 +103,7 @@ assert.deepEqual(await G.registerDevice(d.spki, "a".repeat(64), "1.0.0"), { devi
   await G.confirmLogin(c2.login!, twin.id);
   const ov = await A.guardOverview();
   const mine = ov.rows.find((r) => r.player.id === me.id)!;
-  assert.ok(mine.marks.some((m) => m.startsWith("ПК общий")), "a PC shared by two accounts is suspicious");
+  assert.ok(mine.marks.some((m) => m.text.startsWith("ПК общий")), "a PC shared by two accounts is suspicious");
   const page = await A.guardPlayer(me.id);
   assert.ok(page!.others.some((o) => o.id === twin.id), "the journal lists the other account of this PC");
   // бан ПК из пульта — следующая отметка уже banned, новая установка Guard на этом железе тоже в бане
@@ -115,6 +115,100 @@ assert.deepEqual(await G.registerDevice(d.spki, "a".repeat(64), "1.0.0"), { devi
   assert.notEqual((await signedBeat(id, d, {})).status, "banned");
   assert.ok((await events(id)).includes("ban") && (await events(id)).includes("unban"));
   ok("Admin journal: a shared PC is flagged, a hardware ban works at once and survives a reinstall, unban restores");
+}
+
+// ── мышь против прицела: поворот без мыши и мышь, которую двигает программа (по 2D-потоку матча)
+{
+  const Aim = await import("../src/lib/guard-aim");
+  Aim.aimReset();
+  const S = "76561199000000777";
+  const t0 = 1_000_000_000;
+  // 10 с, 8 кадров в секунду: игрок поворачивается на 2° за кадр (160° за отметку)
+  const turn = (from: number, deg: number, alive = true) => {
+    for (let i = 0; i < 80; i++) Aim.aimFrame(S, 64 * 1000 + Math.floor((from - t0) / 1000) * 64 + i * 8, (i * deg) % 360, alive, from + i * 125);
+  };
+  turn(t0, 2);
+  assert.ok((Aim.aimTurned(S, t0, t0 + 10_000) ?? 0) >= 150, "rotation is summed from the stream");
+  assert.deepEqual(Aim.aimCheck(S, 5000, 0, t0, t0 + 10_000), [], "turning with the mouse is normal");
+  for (let k = 1; k <= 3; k++) {
+    turn(t0 + k * 10_000, 2);
+    Aim.aimCheck(S, 0, 0, t0 + k * 10_000, t0 + (k + 1) * 10_000);
+  }
+  assert.ok(Aim.aimCheck(S, 0, 0, t0 + 40_000, t0 + 40_000).some((f) => f.startsWith("aim:")), "three turns without the mouse are a find");
+  Aim.aimReset();
+  turn(t0, 2, false);
+  assert.equal(Aim.aimTurned(S, t0, t0 + 10_000), null, "a dead player's view is not counted");
+  turn(t0, 2);
+  Aim.aimCheck(S, 3000, 900, t0, t0 + 10_000);
+  turn(t0 + 10_000, 2);
+  assert.ok(Aim.aimCheck(S, 3000, 900, t0 + 10_000, t0 + 20_000).some((f) => f.startsWith("inject:")), "mouse moved by a program is a find");
+  ok("Mouse vs aim: turns without the mouse and program-moved mouse are finds; dead players and normal play are not");
+}
+
+// ── файлы игры: сумма, которой нет ни у кого, когда у остальных одна и та же — подменённый файл
+{
+  const good = "a".repeat(64), bad = "b".repeat(64);
+  const devs: string[] = [];
+  for (let i = 0; i < 4; i++) {
+    const dv = device();
+    const r = await G.registerDevice(dv.spki, String(i).repeat(64), "1.2.0");
+    const did = "deviceId" in r ? r.deviceId! : "";
+    devs.push(did);
+    const out = await signedBeat(did, dv, { v: "1.2.0", gf: { b: "777", f: { "client.dll": i < 3 ? good : bad } } });
+    if (i < 3) assert.ok(!(out as { status?: string }).status?.startsWith("x"));
+  }
+  const ev = await sql.query<{ detail: { flags: string[] } }>("select detail from guard_events where device_id = $1 and kind = 'flag'", [devs[3]]);
+  assert.ok(ev.rows.some((r) => r.detail.flags.includes("gamefile:client.dll")), "the odd client.dll is flagged");
+  const ev0 = await sql.query("select 1 from guard_events where device_id = $1 and kind = 'flag'", [devs[0]]);
+  assert.equal(ev0.rows.length, 0, "the common file is not flagged");
+  ok("Game files: a hash nobody else has (while 3+ share another) is flagged; the common one is not");
+}
+
+// ── снимок окна игры: только по одноразовому токену и с подписью устройства; выключено — не просим
+{
+  const dv = device();
+  const r = await G.registerDevice(dv.spki, "c".repeat(64), "1.2.0");
+  const did = "deviceId" in r ? r.deviceId! : "";
+  G.requestShot(did, "Администратор");
+  assert.equal((await signedBeat(did, dv, { v: "1.2.0", cs2: true })).shot ?? null, null, "shots are off by default");
+  await sql.query("insert into app_settings(key, value) values('GUARD_SHOTS', 'request') on conflict (key) do update set value = excluded.value");
+  G.forgetGuardSettings();
+  G.requestShot(did, "Администратор");
+  const token = (await signedBeat(did, dv, { v: "1.2.0", cs2: true })).shot!;
+  assert.ok(token, "an admin request gives Guard a one-time token");
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, ...new Array(200).fill(1)]);
+  const sum = (await import("node:crypto")).createHash("sha256").update(png).digest("hex");
+  assert.equal(await G.acceptShot({ device: did, token, sig: dv.signBeat(token, "x"), none: false, png }), "sig", "a wrong signature is refused");
+  G.requestShot(did, "Администратор");
+  const token2 = (await signedBeat(did, dv, { v: "1.2.0", cs2: true })).shot!;
+  const res = await G.acceptShot({ device: did, token: token2, sig: dv.signBeat(token2, sum), none: false, png });
+  // в тестовой базе нет хранилища — снимок доходит до записи файла
+  assert.ok(res === null || res === "store", `a signed shot is accepted (${res})`);
+  assert.equal(await G.acceptShot({ device: did, token: token2, sig: dv.signBeat(token2, sum), none: false, png }), "token", "a token works once");
+  await sql.query("delete from app_settings where key = 'GUARD_SHOTS'");
+  G.forgetGuardSettings();
+  ok("Game window snapshots: off by default; a one-time token and the device signature are required");
+}
+
+// ── разбор: счёт, очередь и вердикт
+{
+  const marks = A.scoreOf({ events: [{ kind: "flag", detail: { flags: ["mem:loader.exe", "site:neverlose.cc"] } }, { kind: "kick", detail: {} }], sharedWith: 0, checkSigns: ["snapsNoMouse"] });
+  const score = marks.reduce((a, m) => a + m.pts, 0);
+  assert.equal(score, 5 + 2 + 3 + 1, "strong find 5, weak 2, a demo sign 3, a kick 1");
+  // находка у игрока с Guard → в очереди; вердикт «чист» после неё — из очереди уходит
+  const dv = device();
+  const r = await G.registerDevice(dv.spki, "e".repeat(64), "1.2.0");
+  const did = "deviceId" in r ? r.deviceId! : "";
+  const code = (await signedBeat(did, dv, { v: "1.2.0", act: "login" })).login!;
+  const sus = await one<{ id: string }>("insert into players(steam_id, nickname) values('76561190000000555', 'suspect') returning id");
+  await G.confirmLogin(code, sus.id);
+  await signedBeat(did, dv, { v: "1.2.0", steam: "76561190000000555", flags: ["mem:loader.exe"] });
+  let row = (await A.guardOverview()).rows.find((x) => x.player.id === sus.id)!;
+  assert.ok(row.queue && row.score >= A.QUEUE_SCORE, "a strong find puts the player in the review queue");
+  await sql.query("insert into guard_reviews(player_id, verdict, note) values($1, 'clean', 'смотрел демку')", [sus.id]);
+  row = (await A.guardOverview()).rows.find((x) => x.player.id === sus.id)!;
+  assert.ok(!row.queue && row.review?.verdict === "clean", "a verdict after the find takes the player out of the queue");
+  ok("Review: score adds up, a strong find queues the player, a verdict clears the queue");
 }
 
 // ── старая версия Guard не пропускается

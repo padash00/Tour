@@ -174,6 +174,50 @@ export const CHECK_SIGNS = [
 ] as const;
 export type SignKey = (typeof CHECK_SIGNS)[number]["key"];
 
+/** Виды моментов проверки словами */
+export const KIND: Record<string, string> = {
+  track: "Слежение за стеной",
+  preaim: "Прицел стоял на выходе",
+  fast: "Быстрая реакция",
+  snap: "Рывок прицела",
+  snap0: "Рывок без мыши",
+  wallkill: "Прострел без информации",
+  smokekill: "Через дым без информации",
+  bhop: "Прыжки подряд",
+};
+/** самые весомые моменты — первыми */
+export const KIND_ORDER = ["snap0", "track", "wallkill", "fast", "smokekill", "preaim", "snap", "bhop"];
+
+export function momentText(m: CheckMoment, name: (i: number | null) => string): string {
+  const d = m.d ?? {};
+  const v = name(m.v);
+  switch (m.k) {
+    case "track": return `Вёл прицелом игрока ${v} за стеной ${d.sec} с: тот сместился на ${d.sweep}°, прицел шёл за ним. Дистанция ${d.dist}. Команда его не видела и не слышала.`;
+    case "preaim": return `${v} вышел — прицел уже стоял на нём (${d.ang}° от цели, дистанция ${d.dist}). Информации о нём не было.`;
+    case "fast": return `Урон по ${v} через ${d.ms} мс после его появления. Информации о нём не было.`;
+    case "snap": return `Прицел перенесён на ${d.deg}° за 60 мс и сразу попадание в ${v}${d.hs ? " в голову" : ""}. После выстрела прицел сдвинулся на ${d.after}°.`;
+    case "snap0": return `Прицел перенесён на ${d.deg}° за 60 мс и попадание в ${v}${d.hs ? " в голову" : ""} — мышь в эти тики не двигалась.`;
+    case "wallkill": return `Убил ${v} прострелом (${d.w})${d.hs ? " в голову" : ""}. Команда не видела его последние 4 с.`;
+    case "smokekill": return `Убил ${v} сквозь дым (${d.w})${d.hs ? " в голову" : ""}. Команда не видела его последние 4 с.`;
+    case "bhop": return "Три и больше прыжков подряд без задержки на земле.";
+    default: return m.k;
+  }
+}
+
+/** Признаки словами (вкладка «Проверка», пульт «Античит») */
+export const SIGN_LABEL: Record<SignKey, string> = {
+  aim5: "прицел на враге за стеной",
+  tracksPerMap: "слежение за стеной",
+  preaimShare: "прицел стоит на выходе",
+  ttdCold: "реакция",
+  fast: "реакция быстрее 160 мс",
+  snapsNoMouse: "рывки без мыши",
+  noMouse: "повороты без мыши",
+  hs: "доля в голову",
+  wallCold: "прострелы без информации",
+};
+
+
 /** Норма клуба: медиана и граница «1 из 20» по игрокам, сыгравшим от 3 проверенных карт */
 export function clubNorm(totals: CheckTotals[]): Record<SignKey, { median: number; edge: number } | null> {
   const base = totals.filter((t) => t.maps >= 3);

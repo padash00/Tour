@@ -14,14 +14,14 @@ internal static unsafe class Checks
 {
     private static readonly object gate = new();
     private static List<string> flags = new();
-    private static long modulesAt, windowsAt;
-    private static List<string> moduleFlags = new(), windowFlags = new();
+    private static long modulesAt, windowsAt, handlesAt;
+    private static List<string> moduleFlags = new(), windowFlags = new(), handleFlags = new();
     private static readonly Dictionary<string, bool> signedCache = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Проверка на стенде: проверки сразу, без расписания</summary>
     public static List<string> ScanNow()
     {
-        lock (gate) { modulesAt = windowsAt = 0; }
+        lock (gate) { modulesAt = windowsAt = handlesAt = 0; }
         return Flags();
     }
 
@@ -35,13 +35,15 @@ internal static unsafe class Checks
             {
                 moduleFlags.Clear();
                 windowFlags.Clear();
+                handleFlags.Clear();
                 flags = new();
                 return flags;
             }
             long now = Environment.TickCount64;
             if (now - modulesAt > 30_000) { modulesAt = now; moduleFlags = ScanModules(game.Value); }
             if (now - windowsAt > 10_000) { windowsAt = now; windowFlags = ScanWindows(game.Value); }
-            flags = moduleFlags.Concat(windowFlags).Distinct().Take(20).ToList();
+            if (now - handlesAt > 30_000) { handlesAt = now; handleFlags = ScanHandles(game.Value); }
+            flags = handleFlags.Concat(moduleFlags).Concat(windowFlags).Distinct().Take(20).ToList();
             return flags;
         }
     }
@@ -151,6 +153,73 @@ internal static unsafe class Checks
         return v;
     }
 
+    // ── кто открыл память игры ──
+
+    /// <summary>
+    /// Программы, у которых открыт доступ к памяти игры (чтение или запись) — так работают внешние читы. Без драйвера
+    /// Windows не говорит, к какому процессу открыт доступ, поэтому: берём из таблицы описателей всё, что выдано на процесс
+    /// с правом чтения/записи памяти, копируем описатель к себе и спрашиваем, чей он. Это выходит у программ, запущенных
+    /// без прав администратора (их и большинство «бесплатных» читов); подписанные программы (Steam, Discord, видеодрайвер) — не находка.
+    /// </summary>
+    public static List<string> ScanHandles(int gamePid)
+    {
+        var outp = new List<string>();
+        int self = Environment.ProcessId;
+        nint mine = OpenProcess(0x1000, false, gamePid);
+        if (mine == 0) return outp;
+        int len = 8 << 20;
+        nint buf = Marshal.AllocHGlobal(len);
+        try
+        {
+            int st;
+            while ((st = NtQuerySystemInformation(64, (void*)buf, len, out int need)) == unchecked((int)0xC0000004))
+            {
+                Marshal.FreeHGlobal(buf);
+                len = need + (1 << 20);
+                buf = Marshal.AllocHGlobal(len);
+            }
+            if (st != 0) return outp;
+            long n = *(long*)buf;
+            var e = (HANDLE_ENTRY*)(buf + 16);
+            // тип «процесс» — по своему же описателю на игру
+            ushort procType = 0;
+            for (long i = 0; i < n; i++)
+                if ((int)e[i].Pid == self && e[i].Handle == mine) { procType = e[i].Type; break; }
+            if (procType == 0) return outp;
+            var seen = new HashSet<int>();
+            var names = new Dictionary<int, string?>();
+            for (long i = 0; i < n; i++)
+            {
+                ref var x = ref e[i];
+                int pid = (int)x.Pid;
+                if (x.Type != procType || pid == self || pid == gamePid || pid <= 4 || (x.Access & 0x38) == 0 || seen.Contains(pid)) continue; // VM_OPERATION|VM_READ|VM_WRITE
+                nint owner = OpenProcess(0x40 | 0x1000, false, pid); // PROCESS_DUP_HANDLE
+                if (owner == 0) continue; // запущена от администратора — без драйвера не проверить
+                try
+                {
+                    if (!DuplicateHandle(owner, x.Handle, GetCurrentProcess(), out nint dup, 0x1000, false, 0)) continue;
+                    int target = GetProcessId(dup);
+                    CloseHandle(dup);
+                    if (target != gamePid) continue;
+                    seen.Add(pid);
+                    string? path = GameFiles.ExePath(pid);
+                    if (path == null || IsTrustedModule(path) || SignedOnce(path)) continue;
+                    outp.Add($"mem:{Path.GetFileName(path)}");
+                }
+                finally { CloseHandle(owner); }
+            }
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(buf);
+            CloseHandle(mine);
+        }
+        return outp;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct HANDLE_ENTRY { public nint Object, Pid, Handle; public uint Access; public ushort Trace, Type; public uint Attributes, Reserved; }
+
     // ── окна поверх игры и окна, скрытые от записи экрана ──
 
     /// <summary>Программы, чьи прозрачные окна поверх игры — норма (оверлеи, запись, уведомления)</summary>
@@ -254,7 +323,11 @@ internal static unsafe class Checks
 
     [DllImport("kernel32.dll")] private static extern nint OpenProcess(uint access, bool inherit, int pid);
     [DllImport("kernel32.dll")] private static extern bool CloseHandle(nint h);
+    [DllImport("kernel32.dll")] private static extern nint GetCurrentProcess();
+    [DllImport("kernel32.dll")] private static extern int GetProcessId(nint h);
+    [DllImport("kernel32.dll")] private static extern bool DuplicateHandle(nint srcProc, nint src, nint dstProc, out nint dst, uint access, bool inherit, uint options);
     [DllImport("ntdll.dll")] private static extern int NtQueryInformationProcess(nint h, int cls, void* info, int len, out int ret);
+    [DllImport("ntdll.dll")] private static extern int NtQuerySystemInformation(int cls, void* info, int len, out int ret);
     [DllImport("kernel32.dll", SetLastError = true)] private static extern nint CreateToolhelp32Snapshot(uint flags, uint pid);
     [DllImport("kernel32.dll")] private static extern bool Module32FirstW(nint snap, ref MODULEENTRY32W me);
     [DllImport("kernel32.dll")] private static extern bool Module32NextW(nint snap, ref MODULEENTRY32W me);

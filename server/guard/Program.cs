@@ -14,6 +14,7 @@ namespace F16Guard;
 /// </summary>
 internal static unsafe class Program
 {
+    public static readonly bool Debug = Environment.GetEnvironmentVariable("F16GUARD_DEBUG") == "1";
     public static readonly string Home = Environment.GetEnvironmentVariable("F16GUARD_HOME") is { Length: > 0 } h ? h : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "F16Guard");
     private static readonly string Installed = Path.Combine(Home, "F16Guard.exe");
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -65,10 +66,18 @@ internal static unsafe class Program
             var net = Sweep.ScanDns(rules);
             long netMs = sw.ElapsedMilliseconds;
             var files = Sweep.ScanFiles(rules);
+            // игра (или процесс, который за неё выдаёт F16GUARD_TESTGAME): снимок окна и суммы файлов
+            var shotPng = Shot.Capture();
+            if (shotPng != null) File.WriteAllBytes(Path.Combine(Home, "selftest-shot.png"), shotPng);
+            var gamePid = Checks.GamePid();
+            var gameExe = gamePid != null ? GameFiles.ExePath(gamePid.Value) : null;
+            var gameRep = gameExe != null ? GameFiles.Compute(gameExe) : null;
             var proc = Process.GetCurrentProcess();
             File.WriteAllLines(Path.Combine(Home, "selftest-checks.txt"), [$"игра: {Checks.GamePid()}", $"время: {gameMs} мс", .. found,
                 $"кэш DNS: {dnsNames} имён, {netMs} мс", .. net,
                 $"папки: {Sweep.LastScanFiles} записей, {Sweep.LastScanMs} мс", .. Sweep.LastScanDetail, .. files,
+                $"снимок: {(shotPng == null ? $"нет ({Shot.LastReason})" : $"{shotPng.Length / 1024} КБ")}",
+                $"файлы игры: {(gameRep == null ? "нет" : $"сборка {gameRep.b}, {string.Join(", ", gameRep.f.Select(kv => $"{kv.Key} {kv.Value[..8]}"))}")}",
                 $"процессор всего: {proc.TotalProcessorTime.TotalMilliseconds:0} мс, память: {proc.PeakWorkingSet64 >> 20} МБ"]);
             return 0;
         }
@@ -93,6 +102,7 @@ internal static unsafe class Program
         new Thread(() => { quit.WaitOne(); PostMessageW(window, WM_DESTROY, 0, 0); }) { IsBackground = true }.Start();
         new Thread(BeatLoop) { IsBackground = true }.Start();
         Sweep.Start();
+        Input.Start();
         while (GetMessageW(out var msg, 0, 0, 0) > 0)
         {
             TranslateMessage(ref msg);

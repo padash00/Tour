@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Headphones, Plus } from "lucide-react";
+import { Headphones, Plus, ShieldCheck } from "lucide-react";
 import { useState, type CSSProperties, type ReactNode } from "react";
 import * as A from "@/app/actions/lobby";
 import { Button, Dialog, Status, cn, lobbyStatus } from "@/components/ds";
@@ -140,6 +140,7 @@ export function RoomCard({ m, ctx, captain, live, children }: { m: ViewMember; c
         {mark && <em>{mark}</em>}
         <strong>{m.nickname}</strong>
         <small>
+          {m.guard && <ShieldCheck className="size-3.5 text-ok" aria-label={t("F16 Guard работает")} />}
           {m.voice && <Headphones className="size-3.5" aria-label={t("в голосе")} />} {line}
         </small>
       </Link>

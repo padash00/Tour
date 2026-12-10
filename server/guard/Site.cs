@@ -12,8 +12,11 @@ internal sealed record RegisterOut(string? deviceId, string? error);
 internal sealed record BeatIn(string deviceId, string? nonce, string? payload, string? sig);
 internal sealed record Account(string nickname, string? avatar, string? since, string steam);
 internal sealed record Update(string version, string sha256, string url);
-internal sealed record BeatOut(string? nonce, int? every, string? status, string? ban, string? error, string? login, Account? account, Update? update, Rules? rules);
-internal sealed record Payload(string? steam, bool cs2, string v, List<string> lan, List<string> flags, string? act, string? rv);
+internal sealed record ProbeReq(long o, int l, string s);
+internal sealed record BeatOut(string? nonce, int? every, string? status, string? ban, string? error, string? login, Account? account, Update? update, Rules? rules, ProbeReq? probe, string? shot, bool? gf);
+/// <param name="mc">движение мыши от устройств с прошлой отметки</param><param name="mi">движение мыши, вставленное программами</param>
+/// <param name="pr">ответ на проверку целостности Guard</param><param name="gf">суммы файлов игры</param>
+internal sealed record Payload(string? steam, bool cs2, string v, List<string> lan, List<string> flags, string? act, string? rv, long? mc, long? mi, string? pr, GameReport? gf);
 internal sealed record Saved(string deviceId, string key);
 
 [JsonSerializable(typeof(RegisterIn))]
@@ -25,6 +28,8 @@ internal sealed record Saved(string deviceId, string key);
 [JsonSerializable(typeof(Account))]
 [JsonSerializable(typeof(Update))]
 [JsonSerializable(typeof(Rules))]
+[JsonSerializable(typeof(ProbeReq))]
+[JsonSerializable(typeof(GameReport))]
 [JsonSourceGenerationOptions(DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 internal partial class Json : JsonSerializerContext;
 
@@ -113,6 +118,57 @@ internal sealed class Site
         return file;
     }
 
+    private string? probeAnswer;
+
+    /// <summary>
+    /// Проверка, что Guard не подменён: сайт называет случайный кусок файла Guard и соль, Guard отвечает SHA-256(соль + кусок)
+    /// следующей подписанной отметкой. Сайт считает то же по своему файлу этой версии — переделанный Guard ответит иначе.
+    /// </summary>
+    public static string? Answer(ProbeReq p)
+    {
+        try
+        {
+            using var f = new FileStream(Environment.ProcessPath!, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            if (p.o < 0 || p.l <= 0 || p.l > 1 << 20 || p.o + p.l > f.Length) return "range";
+            var buf = new byte[p.l];
+            f.Position = p.o;
+            f.ReadExactly(buf);
+            using var h = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            h.AppendData(Encoding.UTF8.GetBytes(p.s));
+            h.AppendData(buf);
+            return Convert.ToHexString(h.GetHashAndReset()).ToLowerInvariant();
+        }
+        catch { return null; }
+    }
+
+    /// <summary>Снимок окна игры по просьбе сайта: подписан ключом устройства вместе с одноразовым токеном</summary>
+    private async Task SendShot(string token)
+    {
+        try
+        {
+            byte[]? png = Shot.Capture();
+            using var req = new HttpRequestMessage(HttpMethod.Post, "/api/guard/shot");
+            req.Headers.Add("x-device", deviceId);
+            req.Headers.Add("x-token", token);
+            if (png == null)
+            {
+                req.Headers.Add("x-none", "1"); // игра не на переднем плане — снимать нечего
+                req.Headers.Add("x-sig", Convert.ToBase64String(key!.SignData(Encoding.UTF8.GetBytes($"{token}.none"), HashAlgorithmName.SHA256)));
+                req.Content = new ByteArrayContent([]);
+            }
+            else
+            {
+                string sum = Convert.ToHexString(SHA256.HashData(png)).ToLowerInvariant();
+                req.Headers.Add("x-sig", Convert.ToBase64String(key!.SignData(Encoding.UTF8.GetBytes($"{token}.{sum}"), HashAlgorithmName.SHA256)));
+                req.Content = new ByteArrayContent(png);
+                req.Content.Headers.ContentType = new("image/png");
+            }
+            using var res = await http.SendAsync(req);
+            Program.Log($"снимок: {(png == null ? "игра не на переднем плане" : $"{png.Length / 1024} КБ")}, сайт {(int)res.StatusCode}");
+        }
+        catch (Exception e) { Program.Log($"снимок: {e.GetType().Name}"); }
+    }
+
     /// <summary>Одна отметка. false — сайт недоступен (попробуем снова)</summary>
     public async Task<bool> Beat()
     {
@@ -121,7 +177,11 @@ internal sealed class Site
         string? payload = null, sig = null;
         if (nonce != null)
         {
-            var p = new Payload(Probe.SteamId(), Probe.Cs2Running(), Version, Probe.LanAddresses(), Checks.Flags().Concat(Sweep.Flags()).Distinct().Take(20).ToList(), Pending, Sweep.Version);
+            var (mc, mi) = Input.Listening ? Input.Take() : (0L, 0L);
+            if (Program.Debug && Input.Listening) Program.Log($"мышь: устройства {mc}, программы {mi}");
+            var gf = GameFiles.Take();
+            var p = new Payload(Probe.SteamId(), Probe.Cs2Running(), Version, Probe.LanAddresses(), Checks.Flags().Concat(Sweep.Flags()).Distinct().Take(20).ToList(), Pending, Sweep.Version,
+                Input.Listening ? mc : null, Input.Listening ? mi : null, Interlocked.Exchange(ref probeAnswer, null), gf);
             payload = JsonSerializer.Serialize(p, Json.Default.Payload);
             sig = Convert.ToBase64String(key!.SignData(Encoding.UTF8.GetBytes($"{nonce}.{payload}"), HashAlgorithmName.SHA256));
         }
@@ -149,6 +209,9 @@ internal sealed class Site
         Ban = r.ban;
         Update = r.update;
         if (r.rules != null && r.error == null) Sweep.SetRules(r.rules);
+        if (r.probe != null) probeAnswer = Answer(r.probe);
+        if (r.gf == true) GameFiles.Resend();
+        if (r.shot is { Length: > 0 } token) _ = Task.Run(() => SendShot(token));
         return true;
     }
 }
