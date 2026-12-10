@@ -270,3 +270,10 @@ export function guardState(steamIds: string[]): Record<string, GuardCheck> {
   }
   return out;
 }
+
+/** Сколько Guard сейчас на связи (для страницы античита) */
+export function guardOnline(): number {
+  let n = 0;
+  for (const l of hub.live.values()) if (Date.now() - l.at <= ALIVE_SECONDS * 1000) n++;
+  return n;
+}

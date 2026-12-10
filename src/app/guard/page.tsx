@@ -1,7 +1,17 @@
 import type { Metadata } from "next";
-import { Container, PageTitle, buttonClass } from "@/components/ds";
+import Link from "next/link";
+import { statSync } from "node:fs";
+import path from "node:path";
+import { Download, EyeOff, Gauge, MonitorCheck, ShieldCheck, Wifi } from "lucide-react";
+import { Container, PageTitle, Section, Stack, buttonClass } from "@/components/ds";
+import { PageHead } from "@/components/next/page-head";
+import { getCurrentPlayer } from "@/lib/auth";
+import { guardOnline, guardState, latestClient } from "@/lib/guard";
 import { tr } from "@/lib/i18n/core";
 import { getT } from "@/lib/i18n/server";
+import { newUi } from "@/lib/ui-version-server";
+
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getT();
@@ -23,47 +33,199 @@ const STEPS = [
 ];
 
 const CHECKS = [
-  tr("что вы вошли в Guard своим аккаунтом, а в Steam на этом компьютере — тот же аккаунт"),
-  tr("что Guard запущен на том же компьютере, с которого вы играете"),
-  tr("подписанные отметки каждые 10 секунд: подделать или повторить их нельзя"),
-  tr("отпечаток железа — чтобы заблокированный игрок не вернулся с нового аккаунта"),
-  tr("пока запущена CS2: чужие программы внутри игры, прозрачные окна поверх неё, окна, скрытые от записи экрана"),
-  tr("заходил ли компьютер недавно на сайты продавцов читов"),
-  tr("нет ли известных читов и загрузчиков в Загрузках, на Рабочем столе, в Документах и AppData"),
+  {
+    Icon: ShieldCheck,
+    title: tr("Аккаунт и компьютер"),
+    items: [
+      tr("что вы вошли в Guard своим аккаунтом, а в Steam на этом компьютере — тот же аккаунт"),
+      tr("что Guard запущен на том же компьютере, с которого вы играете"),
+      tr("подписанные отметки каждые 10 секунд: подделать или повторить их нельзя"),
+      tr("отпечаток железа — чтобы заблокированный игрок не вернулся с нового аккаунта"),
+    ],
+  },
+  {
+    Icon: MonitorCheck,
+    title: tr("Во время игры"),
+    items: [tr("пока запущена CS2: чужие программы внутри игры, прозрачные окна поверх неё, окна, скрытые от записи экрана")],
+  },
+  {
+    Icon: Wifi,
+    title: tr("Сеть и файлы"),
+    items: [tr("заходил ли компьютер недавно на сайты продавцов читов"), tr("нет ли известных читов и загрузчиков в Загрузках, на Рабочем столе, в Документах и AppData")],
+  },
 ];
 
-/** F16 Guard: скачать античит и как он работает */
+const FAQ = [
+  { q: tr("Нужны права администратора или перезагрузка?"), a: tr("Нет. Guard ставится в папку вашего пользователя, без драйвера и без перезагрузки, и сам обновляется.") },
+  {
+    q: tr("Почему Windows предупреждает при запуске?"),
+    a: tr("У файла пока нет платной подписи издателя, поэтому SmartScreen его не знает. Скачивайте Guard только с этой страницы."),
+  },
+  {
+    q: tr("Он тормозит игру?"),
+    a: tr("Нет. Guard занимает около 35 МБ памяти и сотые доли процента процессора; проверку папок делает в фоновом режиме Windows."),
+  },
+  { q: tr("Где он нужен?"), a: tr("В лобби, где хост включил «Только с F16 Guard». В остальных играх можно играть и без него.") },
+  {
+    q: tr("Как его удалить?"),
+    a: tr("Параметры Windows → Приложения → F16 Guard → Удалить. Или кнопка «Выключить» в окне Guard, если он нужен только на сегодня."),
+  },
+  {
+    q: tr("Меня заблокировали по ошибке"),
+    a: tr("Находки Guard смотрит человек, автоматически Guard никого не банит. Если считаете бан ошибкой — напишите в поддержку."),
+    support: true,
+  },
+];
+
+const MY: Record<string, { text: string; good?: boolean }> = {
+  ok: { text: tr("Защита работает — можно заходить на сервер"), good: true },
+  offline: { text: tr("Guard не запущен на вашем компьютере") },
+  logged_out: { text: tr("Guard запущен, но вы не вошли в нём в аккаунт") },
+  no_steam: { text: tr("Guard работает, но Steam не запущен") },
+  wrong_steam: { text: tr("В Steam на компьютере с Guard другой аккаунт") },
+  banned: { text: tr("Компьютер заблокирован в F16 Guard") },
+  outdated: { text: tr("Старая версия Guard — скачайте новую") },
+};
+
+function sizeMb(): string | null {
+  try {
+    return (statSync(path.join(process.cwd(), "public", "guard", "F16Guard.exe")).size / 1048576).toFixed(1);
+  } catch {
+    return null;
+  }
+}
+
+/** F16 Guard: отдельная страница античита — скачать, состояние своего Guard, как начать, что проверяет, вопросы */
 export default async function GuardPage() {
   const t = await getT();
+  const [me, isNew] = await Promise.all([getCurrentPlayer(), newUi()]);
+  const latest = latestClient();
+  const size = sizeMb();
+  const mine = me ? (guardState([me.steam_id])[me.steam_id]?.reason ?? "offline") : null;
+  const my = mine ? (MY[mine] ?? MY.offline) : null;
+  const intro = t("Античит F16 Arena для CS2. В лобби, где хост включил «Только с F16 Guard», сервер пускает в матч только игроков с работающим Guard.");
+
+  const download = (
+    <a href="/guard/F16Guard.exe" download className={isNew ? "nx-headlink inline-flex items-center gap-2" : buttonClass("primary", "lg", "mt-5")}>
+      <Download className="size-5" />
+      {t("Скачать F16 Guard для Windows")}
+    </a>
+  );
+
   return (
-    <Container className="flex flex-col gap-6 pb-16 pt-8 sm:pt-10">
-      <div>
-        <PageTitle>{t("F16 Guard — античит")}</PageTitle>
-        <p className="mt-2 max-w-[760px] text-[15px] leading-relaxed text-fg-2">
-          {t("Античит F16 Arena для CS2. В лобби, где хост включил «Только с F16 Guard», сервер пускает в матч только игроков с работающим Guard.")}
-        </p>
-        <a href="/guard/F16Guard.exe" download className={buttonClass("primary", "lg", "mt-5")}>
-          {t("Скачать F16 Guard для Windows")}
-        </a>
-      </div>
-      <ol className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-        {STEPS.map((s, i) => (
-          <li key={s.title} className="flex flex-col gap-2 rounded-surface border border-line-subtle bg-surface p-5">
-            <span className="grid size-9 place-items-center rounded-full bg-accent text-[15px] font-extrabold text-accent-ink">{i + 1}</span>
-            <span className="text-[17px] font-bold text-fg">{t(s.title)}</span>
-            <span className="text-[15px] text-fg-2">{t(s.text)}</span>
-          </li>
-        ))}
-      </ol>
-      <section className="rounded-surface border border-line-subtle bg-surface p-5">
-        <h2 className="text-[17px] font-bold text-fg">{t("Что проверяет Guard")}</h2>
-        <ul className="mt-2 list-disc pl-5 text-[15px] text-fg-2">
-          {CHECKS.map((c) => (
-            <li key={c}>{t(c)}</li>
-          ))}
-        </ul>
-        <p className="mt-3 text-[14px] text-fg-3">{t("Guard не открывает ваши документы и переписку: в папках он смотрит только имена файлов и суммы программ, а на сайт отправляет лишь совпадения с известными читами. Компьютер почти не нагружает. Выключить его можно в окне Guard, но тогда сервер с античитом не пустит в матч.")}</p>
-      </section>
+    <Container className="pb-16 pt-6 sm:pt-8">
+      <Stack>
+        {isNew ? (
+          <>
+            <PageHead
+              title={t("F16 Guard — античит")}
+              map="de_nuke"
+              stats={[
+                ...(latest ? [{ value: latest.version, label: t("версия") }] : []),
+                ...(size ? [{ value: `${size} ${t("МБ")}`, label: t("один файл") }] : []),
+                { value: guardOnline(), label: t("сейчас под защитой") },
+              ]}
+            >
+              {download}
+            </PageHead>
+            <p className="max-w-[820px] text-[16px] leading-relaxed text-fg-2">{intro}</p>
+          </>
+        ) : (
+          <div>
+            <PageTitle>{t("F16 Guard — античит")}</PageTitle>
+            <p className="mt-2 max-w-[760px] text-[15px] leading-relaxed text-fg-2">{intro}</p>
+            {download}
+          </div>
+        )}
+
+        <Section title={t("Ваш Guard")}>
+          {my ? (
+            <>
+              <div className="flex flex-wrap items-center gap-3">
+                <span className={`size-3 rounded-full ${my.good ? "bg-ok" : "bg-warn"}`} aria-hidden />
+                <span className="text-[17px] font-semibold text-fg">{t(my.text)}</span>
+              </div>
+              {mine === "offline" && <p className="mt-2 text-[15px] text-fg-2">{t("Скачайте и запустите Guard, войдите в нём — и обновите эту страницу.")}</p>}
+            </>
+          ) : (
+            <p className="text-[15px] text-fg-2">
+              {t("Войдите на сайт, чтобы увидеть, работает ли Guard на вашем компьютере.")}{" "}
+              <Link href="/login?next=/guard" className="font-semibold text-accent hover:underline">
+                {t("Войти")}
+              </Link>
+            </p>
+          )}
+        </Section>
+
+        <Section title={t("Как начать")}>
+          <ol className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+            {STEPS.map((s, i) => (
+              <li key={s.title} className="flex flex-col gap-2 rounded-surface border border-line-subtle bg-surface-2 p-5">
+                <span className="grid size-9 place-items-center rounded-full bg-accent text-[15px] font-extrabold text-accent-ink">{i + 1}</span>
+                <span className="text-[17px] font-bold text-fg">{t(s.title)}</span>
+                <span className="text-[15px] text-fg-2">{t(s.text)}</span>
+              </li>
+            ))}
+          </ol>
+        </Section>
+
+        <Section title={t("Что проверяет Guard")}>
+          <div className="grid gap-4 lg:grid-cols-3">
+            {CHECKS.map((c) => (
+              <div key={c.title} className="rounded-surface border border-line-subtle bg-surface-2 p-5">
+                <div className="mb-3 flex items-center gap-2.5">
+                  <c.Icon className="size-5 text-accent" />
+                  <span className="text-[17px] font-bold text-fg">{t(c.title)}</span>
+                </div>
+                <ul className="list-disc space-y-1.5 pl-5 text-[15px] text-fg-2">
+                  {c.items.map((x) => (
+                    <li key={x}>{t(x)}</li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </Section>
+
+        <div className="grid gap-5 lg:grid-cols-2 lg:gap-6">
+          <Section title={t("Чего Guard не делает")}>
+            <ul className="space-y-3 text-[15px] text-fg-2">
+              <li className="flex gap-3">
+                <EyeOff className="mt-0.5 size-5 shrink-0 text-fg-3" />
+                <span>
+                  {t(
+                    "Guard не открывает ваши документы и переписку: в папках он смотрит только имена файлов и суммы программ, а на сайт отправляет лишь совпадения с известными читами. Компьютер почти не нагружает. Выключить его можно в окне Guard, но тогда сервер с античитом не пустит в матч.",
+                  )}
+                </span>
+              </li>
+              <li className="flex gap-3">
+                <Gauge className="mt-0.5 size-5 shrink-0 text-fg-3" />
+                <span>{t("Без драйвера и служб: после удаления на компьютере ничего не остаётся.")}</span>
+              </li>
+            </ul>
+          </Section>
+          <Section title={t("Частые вопросы")}>
+            <div className="divide-y divide-line-subtle">
+              {FAQ.map((f) => (
+                <details key={f.q} className="group py-3 first:pt-0 last:pb-0">
+                  <summary className="cursor-pointer list-none text-[16px] font-semibold text-fg group-open:text-accent">{t(f.q)}</summary>
+                  <p className="mt-2 text-[15px] text-fg-2">
+                    {t(f.a)}
+                    {f.support && (
+                      <>
+                        {" "}
+                        <Link href="/support" className="font-semibold text-accent hover:underline">
+                          {t("Поддержка")}
+                        </Link>
+                      </>
+                    )}
+                  </p>
+                </details>
+              ))}
+            </div>
+          </Section>
+        </div>
+      </Stack>
     </Container>
   );
 }

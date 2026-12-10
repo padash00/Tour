@@ -32,6 +32,7 @@ const TILES: Item[] = [
 const MORE: [href: string, label: string][] = [
   ["/find", tr("Поиск команды")],
   ["/players", tr("Игроки")],
+  ["/guard", tr("Античит F16 Guard")],
   ["/help", tr("Как это работает")],
   ["/rules", tr("Правила и FAQ")],
   ["/support", tr("Поддержка")],
