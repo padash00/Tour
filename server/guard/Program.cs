@@ -387,7 +387,7 @@ internal static unsafe class Program
         AppendMenuW(menu, MF_SEPARATOR, 0, null);
         AppendMenuW(menu, MF_STRING, CmdOpen, "Открыть окно F16 Guard");
         AppendMenuW(menu, MF_STRING, CmdSite, "Открыть сайт F16 Arena");
-        AppendMenuW(menu, MF_STRING, CmdQuit, "Выключить F16 Guard (сервер с античитом не пустит)");
+        // выключить Guard игрок не может — только удалить через «Приложения»: античит работает всегда, пока стоит
         GetCursorPos(out var p);
         SetForegroundWindow(window);
         int cmd = TrackPopupMenu(menu, TPM_RIGHTBUTTON | TPM_RETURNCMD, p.x, p.y, 0, window, 0);
