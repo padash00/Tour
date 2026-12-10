@@ -394,7 +394,7 @@ internal static unsafe class Program
         DestroyMenu(menu);
         if (cmd == CmdOpen) Ui.Show();
         if (cmd == CmdSite) Process.Start(new ProcessStartInfo(Site.Home) { UseShellExecute = true })?.Dispose();
-        if (cmd == CmdQuit) PostMessageW(window, WM_DESTROY, 0, 0);
+        if (cmd == CmdQuit) { Log("выход из меню в трее"); PostMessageW(window, WM_DESTROY, 0, 0); }
     }
 
     [UnmanagedCallersOnly]
