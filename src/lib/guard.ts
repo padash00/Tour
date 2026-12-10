@@ -402,7 +402,8 @@ export function guardState(steamIds: string[]): Record<string, GuardCheck> {
     const allowed = (allow.map.get(s) ?? 0) > Date.now();
     if (!l || Date.now() - l.at > ALIVE_SECONDS * 1000) out[s] = allowed ? { ok: true, reason: "ok", ips: [] } : { ok: false, reason: "offline", ips: [] };
     // отметка из пульта: Guard работает, но в клубе не видит Steam (оболочка клуба) — пускаем; чужой Steam, бан, подмена — нет
-    else if (allowed && l.status === "no_steam") out[s] = { ok: true, reason: "ok", ips: l.ips };
+    // админ отметил вручную: пускаем и без Steam, и с другим аккаунтом Steam (клубы); бан ПК и подменённый Guard — нет
+    else if (allowed && (l.status === "no_steam" || l.status === "wrong_steam")) out[s] = { ok: true, reason: "ok", ips: l.ips };
     else out[s] = { ok: l.status === "ok", reason: l.status, ips: l.ips };
   }
   return out;
