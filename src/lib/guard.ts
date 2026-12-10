@@ -511,3 +511,10 @@ export async function acceptShot(input: { device: string; token: string; sig: st
   await guardEvent({ device: input.device, player: d.player_id, kind: "shot", detail: { path: file, by: want.by, size: input.png.length } });
   return null;
 }
+
+/** Кто сейчас с Guard на связи: Steam, состояние, версия, находки, запущена ли CS2 (для пульта) */
+export function guardLive(): { steam: string; status: GuardStatus; version: string; flags: string[]; cs2: boolean; at: number }[] {
+  const out: { steam: string; status: GuardStatus; version: string; flags: string[]; cs2: boolean; at: number }[] = [];
+  for (const [steam, l] of hub.live) if (Date.now() - l.at <= ALIVE_SECONDS * 1000) out.push({ steam, status: l.status, version: l.version, flags: l.flags, cs2: l.cs2, at: l.at });
+  return out;
+}

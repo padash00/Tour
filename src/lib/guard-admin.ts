@@ -1,7 +1,7 @@
 import "server-only";
 import { KIND_ORDER, SIGN_LABEL, clubNorm, momentText, flagsOf, getCheck, listChecks, totalsOf, type SignKey } from "./checks";
 import { ANALYSIS_BUCKET } from "./analysis";
-import { forgetDevice, guardEvent, guardState } from "./guard";
+import { forgetDevice, guardEvent, guardLive, guardState } from "./guard";
 import { db } from "./supabase";
 
 /**
@@ -23,7 +23,8 @@ export type GuardDeviceRow = {
 
 export type GuardEventRow = { id: number; device_id: string | null; player_id: string | null; steam_id: string | null; kind: string; detail: Record<string, unknown>; ip: string | null; created_at: string };
 
-export type GuardMark = { text: string; pts: number };
+/** метка подозрительного: что, сколько весит и насколько серьёзно (high — красная, mid — оранжевая, low — серая) */
+export type GuardMark = { text: string; pts: number; level: "high" | "mid" | "low" };
 export type GuardReview = { verdict: "clean" | "watch" | "ban"; note: string | null; by: string | null; at: string };
 
 export type GuardPlayerRow = {
@@ -55,28 +56,44 @@ export const QUEUE_SCORE = 4;
 /** сильные находки Guard: подмена Guard, программа в памяти игры, мышь двигает программа, прицел без мыши, подменённые файлы игры */
 const STRONG = ["tamper", "mem", "inject", "aim", "gamefile", "hw"];
 
-/** Счёт подозрительности по журналу Guard и проверке демок. Цифры — повод посмотреть, а не приговор */
+/** от скольких проверенных карт признаки демок вообще учитываются: по одной-двум картам выбросы случайны */
+export const CHECK_MIN_MAPS = 3;
+/** со скольких баллов игрок «с подозрениями» */
+export const SUS_SCORE = 2;
+
+/**
+ * Счёт подозрительности по журналу Guard, проверке демок, жалобам и кикам. Цифры — повод посмотреть, а не приговор.
+ * Один признак демок за границей клуба бывает у честных (их 9, у каждого граница — верхние 5%), поэтому он весит 1;
+ * с двух признаков — по 3 за каждый, и игрок уходит в очередь. Находки Guard до вердикта «чист» уже разобраны — не в счёт.
+ */
 export function scoreOf(input: {
-  events: Pick<GuardEventRow, "kind" | "detail">[];
+  events: Pick<GuardEventRow, "kind" | "detail" | "created_at">[];
   sharedWith: number;
   checkSigns: SignKey[];
+  /** по скольким проверенным картам посчитаны признаки */
+  checkMaps?: number;
   /** сколько разных игроков пожаловались */
   reporters?: number;
+  /** когда админ последний раз отметил «чист»: находки до этого не считаем */
+  cleanAt?: string | null;
 }): GuardMark[] {
   const marks: GuardMark[] = [];
+  const fresh = input.cleanAt ? input.events.filter((e) => e.created_at > input.cleanAt!) : input.events;
   const flags = new Set<string>();
-  for (const e of input.events) if (e.kind === "flag") for (const f of ((e.detail as { flags?: string[] }).flags ?? [])) flags.add(f);
+  for (const e of fresh) if (e.kind === "flag") for (const f of ((e.detail as { flags?: string[] }).flags ?? [])) flags.add(f);
   const strong = [...flags].filter((f) => STRONG.includes(f.split(":")[0]));
   const weak = [...flags].filter((f) => !STRONG.includes(f.split(":")[0]));
-  if (strong.length) marks.push({ text: `сильные находки Guard: ${strong.length}`, pts: Math.min(15, 5 * strong.length) });
-  if (weak.length) marks.push({ text: `находки Guard: ${weak.length}`, pts: Math.min(8, 2 * weak.length) });
-  if (input.checkSigns.length) marks.push({ text: `проверка демок: ${input.checkSigns.map((k) => SIGN_LABEL[k]).join(", ")}`, pts: 3 * input.checkSigns.length });
-  if (input.reporters) marks.push({ text: `жалобы игроков: ${input.reporters}`, pts: Math.min(4, input.reporters) });
-  const kicks = input.events.filter((e) => e.kind === "kick").length;
-  if (kicks) marks.push({ text: `кики сервером: ${kicks}`, pts: Math.min(3, kicks) });
-  if (input.sharedWith) marks.push({ text: `ПК общий ещё с ${input.sharedWith} акк.`, pts: 2 });
-  if (input.events.some((e) => e.kind === "status" && (e.detail as { status?: string }).status === "wrong_steam")) marks.push({ text: "в Steam был другой аккаунт", pts: 1 });
-  return marks;
+  for (const f of strong.slice(0, 3)) marks.push({ text: flagText(f), pts: 5, level: "high" });
+  if (weak.length) marks.push({ text: weak.length === 1 ? flagText(weak[0]) : `находки Guard: ${weak.length}`, pts: Math.min(6, 2 * weak.length), level: "mid" });
+  const signs = (input.checkMaps ?? CHECK_MIN_MAPS) >= CHECK_MIN_MAPS ? input.checkSigns : [];
+  if (signs.length === 1) marks.push({ text: `демки: ${SIGN_LABEL[signs[0]]}`, pts: 1, level: "low" });
+  else for (const k of signs) marks.push({ text: `демки: ${SIGN_LABEL[k]}`, pts: 3, level: "mid" });
+  if (input.reporters) marks.push({ text: `жалобы игроков: ${input.reporters}`, pts: Math.min(4, input.reporters), level: input.reporters >= 2 ? "mid" : "low" });
+  const kicks = fresh.filter((e) => e.kind === "kick").length;
+  if (kicks) marks.push({ text: `кики сервером: ${kicks}`, pts: Math.min(3, kicks), level: "low" });
+  if (input.sharedWith) marks.push({ text: `ПК общий ещё с ${input.sharedWith} акк.`, pts: 2, level: "mid" });
+  if (fresh.some((e) => e.kind === "status" && (e.detail as { status?: string }).status === "wrong_steam")) marks.push({ text: "в Steam был другой аккаунт", pts: 1, level: "low" });
+  return marks.sort((x, y) => y.pts - x.pts);
 }
 
 let checkCache: { at: number; totals: ReturnType<typeof totalsOf>; norm: ReturnType<typeof clubNorm>; last: Map<string, string> } | null = null;
@@ -139,6 +156,7 @@ export async function guardOverview(): Promise<{ rows: GuardPlayerRow[]; devices
   // признаки проверки демок за нормой клуба — по Steam
   const signs = new Map<string, SignKey[]>();
   for (const t of checks.totals) {
+    if (t.maps < CHECK_MIN_MAPS) continue;
     const f = flagsOf(t, checks.norm);
     if (f.length) signs.set(t.steamid, f);
   }
@@ -155,8 +173,9 @@ export async function guardOverview(): Promise<{ rows: GuardPlayerRow[]; devices
     const mine = evs.filter((e) => e.player_id === p.id);
     const shared = new Set(myDevices.flatMap((d) => (d.fingerprint ? [...(fpPlayers.get(d.fingerprint) ?? [])] : [])).filter((x) => x !== p.id));
     const rep = reported.get(p.id);
-    const marks = scoreOf({ events: mine, sharedWith: shared.size, checkSigns: signs.get(p.steam_id) ?? [], reporters: rep?.who.size ?? 0 });
-    if (myDevices.some((d) => d.banned)) marks.unshift({ text: "ПК заблокирован", pts: 0 });
+    const review0 = reviews.get(p.id) ?? null;
+    const marks = scoreOf({ events: mine, sharedWith: shared.size, checkSigns: signs.get(p.steam_id) ?? [], reporters: rep?.who.size ?? 0, cleanAt: review0?.verdict === "clean" ? review0.at : null });
+    if (myDevices.some((d) => d.banned)) marks.unshift({ text: "ПК заблокирован", pts: 0, level: "high" });
     const score = marks.reduce((a, m) => a + m.pts, 0);
     // последняя улика: находка, кик или проверенная карта с признаками
     const evidence =
@@ -234,6 +253,8 @@ export async function guardPlayer(playerId: string) {
     events: (events ?? []).filter((e) => e.player_id === playerId) as GuardEventRow[],
     sharedWith: others.length,
     checkSigns: signs,
+    checkMaps: totals?.maps ?? 0,
+    cleanAt: reviews.find((r) => r.verdict === "clean")?.at ?? null,
     reporters: new Set(reports.map((r) => r.reporter?.id).filter(Boolean)).size,
   });
   return {
@@ -247,7 +268,7 @@ export async function guardPlayer(playerId: string) {
     marks,
     score: marks.reduce((a, m) => a + m.pts, 0),
     reviews,
-    check: { totals, norm: checks.norm, signs, cards: cards.length, moments: moments.slice(0, 12) },
+    check: { totals, norm: checks.norm, signs, cards: totals?.maps ?? cards.length, moments: moments.slice(0, 12) },
     shots: await shotLinks((events ?? []) as GuardEventRow[]),
     reports,
   };
@@ -339,4 +360,99 @@ export async function publicBans(limit = 50): Promise<{ id: string; nickname: st
     if (out.length >= limit) break;
   }
   return out;
+}
+
+/** Состояние Guard словами */
+export const GUARD_STATUS: Record<string, string> = {
+  ok: "защита работает",
+  offline: "не в сети",
+  logged_out: "не вошёл в аккаунт",
+  no_steam: "Steam не запущен",
+  wrong_steam: "в Steam другой аккаунт",
+  banned: "ПК заблокирован",
+  outdated: "старая версия Guard",
+  tampered: "Guard на ПК изменён — не пускаем 10 минут",
+};
+
+/** Строка журнала словами; me — чей это журнал (null — общая лента пульта) */
+export function guardEventText(e: GuardEventRow, me: string | null, nick: Record<string, string>): { text: string; bad?: boolean } {
+  const d = e.detail as Record<string, unknown>;
+  // событие другого аккаунта на этом же ПК
+  const other = me && e.player_id && e.player_id !== me ? (nick[e.player_id] ?? "другой аккаунт") : null;
+  if (other && e.kind === "login") return { text: `На этом ПК в Guard вошёл аккаунт ${other}`, bad: true };
+  if (other && e.kind === "logout") return { text: `Аккаунт ${other} вышел из Guard на этом ПК` };
+  switch (e.kind) {
+    case "register":
+      return { text: `Установил F16 Guard ${d.version ?? ""}${d.hwBanned ? " — на заблокированном ПК" : ""}`, bad: !!d.hwBanned };
+    case "login":
+      return { text: "Вошёл в Guard этим аккаунтом" };
+    case "logout":
+      return { text: "Вышел из аккаунта в Guard" };
+    case "status":
+      return { text: `Состояние: ${GUARD_STATUS[String(d.status)] ?? d.status}${d.version ? ` · версия ${d.version}` : ""}`, bad: d.status === "wrong_steam" || d.status === "banned" || d.status === "tampered" };
+    case "ip":
+      return { text: "Сменился адрес" };
+    case "flag":
+      return { text: `Находка проверки: ${(d.flags as string[] | undefined)?.map(flagText).join("; ") ?? ""}`, bad: true };
+    case "kick":
+      return { text: `Сервер отключил из матча: ${d.reason ?? ""}${d.server ? ` (${d.server})` : ""}`, bad: true };
+    case "shot":
+      return d.none ? { text: `Снимок не сделан: игра была не на переднем плане${d.by ? ` (${d.by})` : ""}` } : { text: `Снимок окна игры${d.by ? ` — ${d.by}` : ""}` };
+    case "ban":
+      return { text: `ПК заблокирован${d.by ? ` — ${d.by}` : ""}${d.reason ? `: ${d.reason}` : ""}`, bad: true };
+    case "unban":
+      return { text: `Бан ПК снят${d.by ? ` — ${d.by}` : ""}` };
+    default:
+      return { text: e.kind };
+  }
+}
+
+
+/** Пульт «Античит», верх страницы: кто сейчас с Guard и лента — кто когда поставил, вошёл, что нашлось, кики, жалобы */
+export async function guardActivity() {
+  const live = guardLive();
+  const [{ data: events }, { data: reports }, { data: livePlayers }] = await Promise.all([
+    db().from("guard_events").select("id, device_id, player_id, steam_id, kind, detail, ip, created_at").neq("kind", "ip").order("id", { ascending: false }).limit(60),
+    db().from("guard_reports").select("id, reporter_id, player_id, lobby_code, round, note, created_at").order("id", { ascending: false }).limit(20),
+    live.length ? db().from("players").select("id, nickname, steam_id, avatar_url").in("steam_id", live.map((l) => l.steam)) : Promise.resolve({ data: [] }),
+  ]);
+  const ids = [...new Set([...(events ?? []).map((e) => e.player_id), ...(reports ?? []).flatMap((r) => [r.reporter_id, r.player_id])].filter((x): x is string => !!x))];
+  const { data: names } = ids.length ? await db().from("players").select("id, nickname").in("id", ids) : { data: [] };
+  const nick = Object.fromEntries((names ?? []).map((n) => [n.id, n.nickname]));
+  const bySteam = new Map((livePlayers ?? []).map((p) => [p.steam_id, p]));
+  type Item = { at: string; player: string | null; nickname: string | null; text: string; bad: boolean; ip: string | null };
+  const feed: Item[] = [
+    ...((events ?? []) as GuardEventRow[]).map((e) => {
+      const d = guardEventText(e, null, nick);
+      return { at: e.created_at, player: e.player_id, nickname: e.player_id ? (nick[e.player_id] ?? null) : null, text: d.text, bad: !!d.bad, ip: e.ip };
+    }),
+    ...(reports ?? []).map((r) => ({
+      at: r.created_at,
+      player: r.player_id,
+      nickname: nick[r.player_id] ?? null,
+      text: `Жалоба от ${nick[r.reporter_id] ?? "игрока"}: лобби ${r.lobby_code ?? "—"}${r.round ? `, раунд ${r.round}` : ""}${r.note ? ` — ${r.note}` : ""}`,
+      bad: true,
+      ip: null,
+    })),
+  ]
+    .sort((a, b) => (a.at < b.at ? 1 : -1))
+    .slice(0, 60);
+  const now = live
+    .map((l) => ({ ...l, player: bySteam.get(l.steam) ?? null }))
+    .sort((a, b) => Number(a.status === "ok") - Number(b.status === "ok") || (a.player?.nickname ?? "").localeCompare(b.player?.nickname ?? ""));
+  return { feed, now };
+}
+
+/** Последние снимки окна игры всех игроков (пульт «Античит»): ссылки на час, ник, когда, кто попросил */
+export async function latestShots(limit = 12) {
+  const { data } = await db().from("guard_events").select("id, device_id, player_id, steam_id, kind, detail, ip, created_at").eq("kind", "shot").order("id", { ascending: false }).limit(limit * 2);
+  const rows = ((data ?? []) as GuardEventRow[]).filter((e) => typeof (e.detail as { path?: string }).path === "string").slice(0, limit);
+  const links = await shotLinks(rows);
+  const ids = [...new Set(rows.map((r) => r.player_id).filter((x): x is string => !!x))];
+  const { data: names } = ids.length ? await db().from("players").select("id, nickname").in("id", ids) : { data: [] };
+  const nick = new Map((names ?? []).map((n) => [n.id, n.nickname]));
+  return links.map((l) => {
+    const e = rows.find((r) => r.id === l.id)!;
+    return { ...l, player: e.player_id, nickname: e.player_id ? (nick.get(e.player_id) ?? null) : null };
+  });
 }

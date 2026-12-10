@@ -193,9 +193,13 @@ assert.deepEqual(await G.registerDevice(d.spki, "a".repeat(64), "1.0.0"), { devi
 
 // ── разбор: счёт, очередь и вердикт
 {
-  const marks = A.scoreOf({ events: [{ kind: "flag", detail: { flags: ["mem:loader.exe", "site:neverlose.cc"] } }, { kind: "kick", detail: {} }], sharedWith: 0, checkSigns: ["snapsNoMouse"] });
+  const marks = A.scoreOf({ events: [{ kind: "flag", detail: { flags: ["mem:loader.exe", "site:neverlose.cc"] }, created_at: "2026-12-10T10:00:00Z" }, { kind: "kick", detail: {}, created_at: "2026-12-10T10:00:00Z" }], sharedWith: 0, checkSigns: ["snapsNoMouse", "aim5"] });
   const score = marks.reduce((a, m) => a + m.pts, 0);
-  assert.equal(score, 5 + 2 + 3 + 1, "strong find 5, weak 2, a demo sign 3, a kick 1");
+  assert.equal(score, 5 + 2 + 3 + 3 + 1, "strong find 5, weak 2, two demo signs 3 each, a kick 1");
+  const single = A.scoreOf({ events: [], sharedWith: 0, checkSigns: ["hs"] });
+  assert.equal(single.reduce((a, m) => a + m.pts, 0), 1, "a single demo sign weighs 1 — honest players have one too");
+  assert.equal(A.scoreOf({ events: [], sharedWith: 0, checkSigns: ["hs", "aim5"], checkMaps: 2 }).length, 0, "signs from fewer than 3 maps are ignored");
+  assert.equal(A.scoreOf({ events: [{ kind: "flag", detail: { flags: ["mem:x.exe"] }, created_at: "2026-12-10T10:00:00Z" }], sharedWith: 0, checkSigns: [], cleanAt: "2026-12-10T11:00:00Z" }).length, 0, "finds before a «clean» verdict do not count");
   // находка у игрока с Guard → в очереди; вердикт «чист» после неё — из очереди уходит
   const dv = device();
   const r = await G.registerDevice(dv.spki, "e".repeat(64), "1.2.0");
