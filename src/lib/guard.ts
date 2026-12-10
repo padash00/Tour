@@ -333,6 +333,11 @@ export async function beat(input: BeatIn, rawIp: string | null) {
   if (!was || was.status !== now.status || was.steam !== now.steam) await guardEvent({ device: id, player: d.player_id, steam, kind: "status", detail: { status, version, lan }, ip: now.ip });
   else if (was.ip !== now.ip && now.ip) await guardEvent({ device: id, player: d.player_id, steam, kind: "ip", ip: now.ip });
   // находка пишется один раз на устройство: после перезапуска Guard (пока он заново ищет) та же находка — не новая
+  // после перезапуска сайта память пуста — берём уже записанные находки устройства из журнала, чтобы не повторять
+  if (!hub.noted.has(id)) {
+    const { data: old } = await db().from("guard_events").select("detail").eq("device_id", id).eq("kind", "flag").gte("created_at", new Date(Date.now() - 30 * 86_400_000).toISOString()).limit(200);
+    hub.noted.set(id, new Set((old ?? []).flatMap((e) => ((e.detail as { flags?: string[] }).flags ?? []).map(String))));
+  }
   const noted = hub.noted.get(id) ?? new Set<string>();
   const fresh = flags.filter((f) => !noted.has(f));
   for (const f of fresh) noted.add(f);
@@ -340,7 +345,8 @@ export async function beat(input: BeatIn, rawIp: string | null) {
   if (fresh.length) {
     await guardEvent({ device: id, player: d.player_id, steam, kind: "flag", detail: { flags: fresh }, ip: now.ip });
     // удалённый доступ (в клубах на всех ПК) — без сообщения админам
-    const loud = fresh.filter((f) => !f.startsWith("remote:"));
+    // в Telegram — только сильные находки (подмена Guard, память игры, мышь программой, прицел без мыши, файлы игры, устройства)
+    const loud = fresh.filter((f) => ["tamper", "mem", "inject", "aim", "gamefile", "hw"].includes(f.split(":")[0]));
     if (loud.length) void guardAlert(d.player_id, steam, "flag", `Находка проверки: ${loud.join("; ")}`);
   }
   hub.last.set(id, now);
