@@ -80,6 +80,15 @@ export function aimCheck(steam: string, mc: number, mi: number, from: number, to
   return out;
 }
 
+/** Игрок сейчас в живом матче на нашем сервере: его кадры шли в 2D-потоке за последнюю минуту */
+export function inLiveMatch(steam: string, now = Date.now()): boolean {
+  const t = state.tracks.get(steam);
+  if (!t) return false;
+  let last = 0;
+  for (const k of t.buckets.keys()) if (k > last) last = k;
+  return last >= sec(now) - 60;
+}
+
 /** Для тестов: забыть всё */
 export function aimReset() {
   state.tracks.clear();

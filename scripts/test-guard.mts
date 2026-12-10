@@ -129,6 +129,7 @@ assert.deepEqual(await G.registerDevice(d.spki, "a".repeat(64), "1.0.0"), { devi
   };
   turn(t0, 2);
   assert.ok((Aim.aimTurned(S, t0, t0 + 10_000) ?? 0) >= 150, "rotation is summed from the stream");
+  assert.ok(Aim.inLiveMatch(S, t0 + 20_000) && !Aim.inLiveMatch(S, t0 + 200_000), "a player is «in a live match» while his frames come");
   assert.deepEqual(Aim.aimCheck(S, 5000, 0, t0, t0 + 10_000), [], "turning with the mouse is normal");
   for (let k = 1; k <= 3; k++) {
     turn(t0 + k * 10_000, 2);

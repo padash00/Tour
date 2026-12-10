@@ -3,7 +3,7 @@ import { createHash, createPublicKey, randomBytes, randomInt, verify } from "nod
 import { readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { ANALYSIS_BUCKET } from "./analysis";
-import { aimCheck } from "./guard-aim";
+import { aimCheck, inLiveMatch } from "./guard-aim";
 import { guardRules } from "./guard-rules";
 import { notifyTelegram } from "./telegram";
 import { db } from "./supabase";
@@ -355,7 +355,7 @@ export async function beat(input: BeatIn, rawIp: string | null) {
     }
   }
   // снимок окна игры: по просьбе администратора или случайно во время игры (если включено)
-  const shot = await shotFor(id, !!p.cs2);
+  const shot = await shotFor(id, !!p.cs2, accSteam ?? null);
   // суммы файлов игры: устройство их ещё не присылало
   const gfAsk = !!p.cs2 && newer(version, "1.2.0") && !hub.filesAsked.has(id) && !p.gf;
   if (gfAsk) hub.filesAsked.add(id);
@@ -458,11 +458,16 @@ async function gameFiles(device: string, build: string, files: Record<string, st
   return out;
 }
 
-/** Снимок окна игры: токен для Guard, если администратор попросил или выпала случайная проверка во время игры */
-async function shotFor(device: string, cs2: boolean): Promise<string | null> {
+/**
+ * Снимок окна игры: токен для Guard, если администратор попросил или выпала случайная проверка.
+ * Случайная — только во время живого матча на нашем сервере (игрок есть в 2D-потоке): в среднем раз в 10 минут игры,
+ * 3–4 снимка за карту.
+ */
+async function shotFor(device: string, cs2: boolean, steam: string | null): Promise<string | null> {
   const mode = (await guardSettings()).shots;
   if (mode === "off" || !cs2) return null;
-  const by = hub.shotWanted.get(device) ?? (mode === "random" && Math.random() < 1 / 90 ? "случайная проверка" : null);
+  const live = !!steam && inLiveMatch(steam);
+  const by = hub.shotWanted.get(device) ?? (mode === "random" && live && Math.random() < 1 / 60 ? "случайная проверка в матче" : null);
   if (!by) return null;
   hub.shotWanted.delete(device);
   const token = randomBytes(18).toString("base64url");
