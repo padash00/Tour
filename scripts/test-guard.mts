@@ -131,6 +131,11 @@ assert.deepEqual(await G.registerDevice(d.spki, "a".repeat(64), "1.0.0"), { devi
   assert.ok((Aim.aimTurned(S, t0, t0 + 10_000) ?? 0) >= 150, "rotation is summed from the stream");
   assert.ok(Aim.inLiveMatch(S, t0 + 20_000) && !Aim.inLiveMatch(S, t0 + 200_000), "a player is «in a live match» while his frames come");
   assert.deepEqual(Aim.aimCheck(S, 5000, 0, t0, t0 + 10_000), [], "turning with the mouse is normal");
+  // Guard ни разу не видел мыши (игра от администратора) — не измеряем
+  const S2 = "76561199000000778";
+  for (let i = 0; i < 80; i++) Aim.aimFrame(S2, 64000 + i * 8, (i * 2) % 360, true, t0 + i * 125);
+  for (let k = 0; k < 5; k++) Aim.aimCheck(S2, 0, 0, t0 + k * 10_000, t0 + (k + 1) * 10_000);
+  assert.deepEqual(Aim.aimCheck(S2, 0, 0, t0 + 50_000, t0 + 60_000), [], "no mouse seen at all is «cannot measure», not a find");
   for (let k = 1; k <= 3; k++) {
     turn(t0 + k * 10_000, 2);
     Aim.aimCheck(S, 0, 0, t0 + k * 10_000, t0 + (k + 1) * 10_000);

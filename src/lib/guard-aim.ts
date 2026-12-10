@@ -11,8 +11,11 @@
 
 type Track = { yaw: number | null; tick: number; buckets: Map<number, number> };
 
-const holder = globalThis as { __f16Aim?: { tracks: Map<string, Track>; strikes: Map<string, { n: number; inj: number; at: number }> } };
-const state = (holder.__f16Aim ??= { tracks: new Map(), strikes: new Map() });
+type AimState = { tracks: Map<string, Track>; strikes: Map<string, { n: number; inj: number; at: number }>; mouseAt?: Map<string, number> };
+const holder = globalThis as { __f16Aim?: AimState };
+const state: AimState = (holder.__f16Aim ??= { tracks: new Map(), strikes: new Map() });
+/** когда Guard игрока последний раз видел движение мыши: не видел вовсе — измерить нельзя (CS2 от администратора, клубная оболочка) */
+const mouseAt: Map<string, number> = (state.mouseAt ??= new Map());
 
 /** поворот, который точно не сделать «случайно» без мыши за отметку, ° */
 export const NO_MOUSE_DEG = 120;
@@ -62,7 +65,11 @@ export function aimTurned(steam: string, from: number, to: number): number | nul
  */
 export function aimCheck(steam: string, mc: number, mi: number, from: number, to: number): string[] {
   const out: string[] = [];
-  const turned = aimTurned(steam, from, to);
+  if (mc > 0) mouseAt.set(steam, to);
+  // Guard не видел мыши ни разу за последние полчаса, хотя игрок играет — Windows не отдаёт ему ввод (игра запущена
+  // от администратора, оболочка клуба). Это «не могу измерить», а не находка
+  const measurable = to - (mouseAt.get(steam) ?? 0) < 30 * 60_000;
+  const turned = measurable ? aimTurned(steam, from, to) : null;
   const key = steam;
   const s = state.strikes.get(key) ?? { n: 0, inj: 0, at: to };
   if (to - s.at > 30 * 60_000) { s.n = 0; s.inj = 0; }
@@ -75,8 +82,9 @@ export function aimCheck(steam: string, mc: number, mi: number, from: number, to
     s.at = to;
   }
   state.strikes.set(key, s);
-  if (s.n >= STRIKES) out.push(`aim:прицел поворачивался без мыши (${s.n} раз)`);
-  if (s.inj >= 2) out.push(`inject:мышь двигает программа (${s.inj} раз)`);
+  // без числа в тексте: одна и та же находка пишется в журнал один раз
+  if (s.n >= STRIKES) out.push("aim:прицел поворачивался без мыши");
+  if (s.inj >= 2) out.push("inject:мышь двигает программа");
   return out;
 }
 
@@ -93,4 +101,5 @@ export function inLiveMatch(steam: string, now = Date.now()): boolean {
 export function aimReset() {
   state.tracks.clear();
   state.strikes.clear();
+  mouseAt.clear();
 }

@@ -81,6 +81,8 @@ export function scoreOf(input: {
   const fresh = input.cleanAt ? input.events.filter((e) => e.created_at > input.cleanAt!) : input.events;
   const flags = new Set<string>();
   for (const e of fresh) if (e.kind === "flag") for (const f of ((e.detail as { flags?: string[] }).flags ?? [])) flags.add(f);
+  // «прицел без мыши (N раз)» — старая проверка 10.12.2026, ошибалась у игр от администратора: не считаем
+  for (const f of [...flags]) if (/^(aim|inject):.*\(\d+ раз\)$/.test(f)) flags.delete(f);
   const strong = [...flags].filter((f) => STRONG.includes(f.split(":")[0]));
   // удалённый доступ — только для сведения: в компьютерных клубах RustDesk/TeamViewer/VNC стоят на всех ПК
   const info = [...flags].filter((f) => f.startsWith("remote:"));
