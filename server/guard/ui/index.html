@@ -29,10 +29,6 @@ body { font: 15px/1.4 "Golos", system-ui, sans-serif; color: var(--ink); backgro
 header { background: var(--night); display: flex; align-items: stretch; height: 56px; padding-left: 18px; border-bottom: 3px solid var(--orange); flex: none; }
 header img { height: 20px; align-self: center; cursor: pointer; }
 header .tab { margin-left: 14px; display: flex; align-items: center; padding: 0 22px 0 18px; background: var(--orange); color: #111; font: 800 15px "Exo 2"; letter-spacing: .06em; text-transform: uppercase; clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%); }
-.quit { margin-left: auto; align-self: center; margin-right: 14px; height: 32px; display: flex; align-items: center; gap: 7px; padding: 0 14px 0 12px; background: rgba(229,50,45,.14); color: #ff7a74; border: 0; box-shadow: inset 0 0 0 1.5px var(--bad); font: 800 13px "Exo 2"; cursor: pointer; }
-.quit svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 2.4; stroke-linecap: round; }
-.quit:hover { background: rgba(229,50,45,.28); color: #fff; }
-.quit.sure { background: var(--bad); color: #fff; }
 
 main { flex: none; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
 
@@ -87,7 +83,6 @@ main { flex: none; padding: 16px; display: flex; flex-direction: column; gap: 12
 <header>
   <img src="logo.svg" alt="F16 Arena" id="logo" title="Открыть F16 Arena">
   <div class="tab">Guard</div>
-  <button class="quit" id="quit" title="Выключить F16 Guard"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg><span id="quitText">Выключить</span></button>
 </header>
 <main>
   <section class="login" id="login" hidden>
@@ -179,16 +174,6 @@ $("loginBtn").onclick = () => post("login").then(tick);
 $("again").onclick = () => post("login");
 $("logout").onclick = () => post("logout").then(() => setTimeout(tick, 600));
 $("logo").onclick = () => post("open-site");
-let sure = 0;
-$("quit").onclick = () => {
-  if (!sure) {
-    sure = setTimeout(() => { sure = 0; $("quit").classList.remove("sure"); $("quitText").textContent = "Выключить"; }, 4000);
-    $("quit").classList.add("sure");
-    $("quitText").textContent = "Точно выключить?";
-    return;
-  }
-  post("quit");
-};
 // окно подстраивает высоту под содержимое (плашка бана, вход): сообщаем Guard, сколько нужно
 let sentH = 0;
 const fit = () => {

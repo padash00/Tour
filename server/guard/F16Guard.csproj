@@ -13,7 +13,7 @@
     <UseSystemResourceKeys>true</UseSystemResourceKeys>
     <AssemblyName>F16Guard</AssemblyName>
     <RootNamespace>F16Guard</RootNamespace>
-    <Version>1.2.0</Version>
+    <Version>1.2.1</Version>
     <Product>F16 Guard</Product>
     <Company>F16 Arena</Company>
     <Description>F16 Guard — античит F16 Arena</Description>
