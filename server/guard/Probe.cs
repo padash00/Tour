@@ -41,7 +41,41 @@ internal static class Probe
                 return (SteamBase + (uint)account).ToString();
         }
         catch { }
-        return null;
+        // В компьютерных клубах Steam часто запускает оболочка клуба от другого пользователя Windows — записи в реестре
+        // текущего пользователя нет. Тогда: Steam запущен → аккаунт, вошедший последним, из config\loginusers.vdf
+        // (папка — из реестра или по самому запущенному steam.exe).
+        try { return RecentSteamId(); } catch { return null; }
+    }
+
+    private static string? RecentSteamId()
+    {
+        string? dir = SteamDir();
+        if (dir == null)
+        {
+            foreach (var p in System.Diagnostics.Process.GetProcessesByName("steam"))
+            {
+                string? exe = GameFiles.ExePath(p.Id);
+                p.Dispose();
+                if (exe != null) { dir = Path.GetDirectoryName(exe); break; }
+            }
+        }
+        else if (!Running("steam")) return null;
+        if (dir == null) return null;
+        string f = Path.Combine(dir, "config", "loginusers.vdf");
+        if (!File.Exists(f)) return null;
+        string text = File.ReadAllText(f);
+        // «MostRecent 1» есть в старых версиях Steam; в новых — время последнего входа (timestamp): берём самый свежий
+        string? best = null;
+        long bestAt = -1;
+        foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(text, @"""(7656\d{13})""\s*\{([^}]*)\}"))
+        {
+            string body = m.Groups[2].Value;
+            if (System.Text.RegularExpressions.Regex.IsMatch(body, @"""MostRecent""\s+""1""")) return m.Groups[1].Value;
+            var ts = System.Text.RegularExpressions.Regex.Match(body, @"""timestamp""\s+""(\d+)""");
+            long at = ts.Success && long.TryParse(ts.Groups[1].Value, out var v) ? v : 0;
+            if (at > bestAt) { bestAt = at; best = m.Groups[1].Value; }
+        }
+        return best;
     }
 
     /// <summary>Папка Steam (там кэш аватаров и список аккаунтов)</summary>
