@@ -3,7 +3,7 @@ import { guardRuleAddAction, guardRuleDeleteAction } from "@/app/actions/guard-a
 import { AdminHeader, Panel } from "@/components/admin/control";
 import { ActionForm, SubmitButton } from "@/components/forms";
 import { requireAdmin } from "@/lib/auth";
-import { BUILTIN_DOMAINS, BUILTIN_FILES } from "@/lib/guard-rules";
+import { BUILTIN_DEVICES, BUILTIN_DOMAINS, BUILTIN_FILES } from "@/lib/guard-rules";
 import { db } from "@/lib/supabase";
 
 export const metadata: Metadata = { title: "Что ищет Guard — F16 Control" };
@@ -23,6 +23,13 @@ const SECTIONS = [
     hint: "Часть имени без пробелов. Ищется в Загрузках, на Рабочем столе, в Документах и AppData: файлы .exe .dll .sys .zip .rar .7z .lua и папки.",
     placeholder: "loadername",
     builtin: BUILTIN_FILES,
+  },
+  {
+    kind: "device",
+    title: "Устройства",
+    hint: "Платы для читов через вторую машину (DMA) и «аим-приставки». Начало ИД оборудования из «Диспетчера устройств» → «Сведения» → «ИД оборудования». Проверяется, пока запущена CS2.",
+    placeholder: "USB\\VID_1234&PID_5678",
+    builtin: BUILTIN_DEVICES,
   },
   {
     kind: "hash",

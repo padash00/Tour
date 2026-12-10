@@ -6,7 +6,10 @@ import { Download, EyeOff, Gauge, MonitorCheck, ShieldCheck, Wifi } from "lucide
 import { Container, PageTitle, Section, Stack, buttonClass } from "@/components/ds";
 import { PageHead } from "@/components/next/page-head";
 import { getCurrentPlayer } from "@/lib/auth";
+import { Avatar } from "@/components/ui";
+import { formatDate } from "@/lib/format";
 import { guardOnline, guardState, latestClient } from "@/lib/guard";
+import { publicBans } from "@/lib/guard-admin";
 import { tr } from "@/lib/i18n/core";
 import { getT } from "@/lib/i18n/server";
 import { newUi } from "@/lib/ui-version-server";
@@ -99,7 +102,7 @@ function sizeMb(): string | null {
 /** F16 Guard: отдельная страница античита — скачать, состояние своего Guard, как начать, что проверяет, вопросы */
 export default async function GuardPage() {
   const t = await getT();
-  const [me, isNew] = await Promise.all([getCurrentPlayer(), newUi()]);
+  const [me, isNew, bans] = await Promise.all([getCurrentPlayer(), newUi(), publicBans().catch(() => [])]);
   const latest = latestClient();
   const size = sizeMb();
   const mine = me ? (guardState([me.steam_id])[me.steam_id]?.reason ?? "offline") : null;
@@ -186,6 +189,25 @@ export default async function GuardPage() {
               </div>
             ))}
           </div>
+        </Section>
+
+        <Section title={t("Заблокированы античитом")} description={t("Решение принимает администратор после разбора демки и находок Guard.")}>
+          {bans.length === 0 ? (
+            <p className="text-[15px] text-fg-3">{t("Пока никого")}</p>
+          ) : (
+            <ul className="divide-y divide-line-subtle">
+              {bans.map((b) => (
+                <li key={b.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 first:pt-0 last:pb-0">
+                  <Link href={`/players/${b.steam_id}`} className="flex items-center gap-2.5 font-semibold text-fg hover:text-accent">
+                    <Avatar src={b.avatar_url} name={b.nickname} size={28} />
+                    {b.nickname}
+                  </Link>
+                  <span className="num text-[14px] text-fg-3">{formatDate(b.at)}</span>
+                  {b.reason && <span className="w-full text-[14px] text-fg-2 sm:w-auto sm:flex-1 sm:text-right">{b.reason}</span>}
+                </li>
+              ))}
+            </ul>
+          )}
         </Section>
 
         <div className="grid gap-5 lg:grid-cols-2 lg:gap-6">

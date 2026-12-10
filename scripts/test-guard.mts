@@ -212,6 +212,24 @@ assert.deepEqual(await G.registerDevice(d.spki, "a".repeat(64), "1.0.0"), { devi
   ok("Review: score adds up, a strong find queues the player, a verdict clears the queue");
 }
 
+// ── жалобы игроков и публичный список банов
+{
+  const victim = await one<{ id: string }>("insert into players(steam_id, nickname) values('76561190000000666', 'reported') returning id");
+  for (const r of [me.id, twin.id]) await sql.query("insert into guard_reports(reporter_id, player_id, lobby_code, round) values($1, $2, 'ABCD', 7)", [r, victim.id]);
+  const row = (await A.guardOverview()).rows.find((x) => x.player.id === victim.id)!;
+  assert.ok(row && row.marks.some((m) => m.text === "жалобы игроков: 2"), "two different reporters count as 2");
+  await sql.query("insert into guard_reviews(player_id, verdict, note) values($1, 'ban', 'aimlock на демке')", [victim.id]);
+  await sql.query("update players set is_banned = true where id = $1", [victim.id]);
+  const bans = await A.publicBans();
+  assert.ok(bans.some((b) => b.id === victim.id && b.reason === "aimlock на демке"), "a ban verdict appears in the public list");
+  await sql.query("update players set is_banned = false where id = $1", [victim.id]);
+  assert.ok(!(await A.publicBans()).some((b) => b.id === victim.id), "an unbanned player leaves the list");
+  const R = await import("../src/lib/guard-rules");
+  assert.equal(R.normalizeRule("device", "USB\\VID_1A86&PID_7523"), "usb\\vid_1a86&pid_7523");
+  assert.equal(R.normalizeRule("device", "something"), null);
+  ok("Reports count by distinct players; the public ban list shows ban verdicts of still-banned accounts; device rules normalise");
+}
+
 // ── старая версия Guard не пропускается
 {
   assert.equal((await signedBeat(id, d, { v: "0.9.0" })).status, "outdated");
@@ -228,6 +246,7 @@ assert.deepEqual(await G.registerDevice(d.spki, "a".repeat(64), "1.0.0"), { devi
   assert.equal(R.normalizeRule("hash", "AB".repeat(32)), "ab".repeat(32));
   const first = await signedBeat(id, d, {});
   assert.ok(first.rules && first.rules.domains.includes("neverlose.cc") && first.rules.files.includes("neverlose"), "a Guard without lists gets the built-in ones");
+  assert.ok(first.rules!.devices.includes("pci\\ven_10ee"), "built-in device list (DMA boards) is sent too");
   assert.equal((await signedBeat(id, d, { rv: first.rules!.v })).rules, null, "an up-to-date Guard gets nothing extra");
   await sql.query("insert into guard_rules(kind, value) values('domain', 'cheat-shop.example')");
   R.forgetRules();

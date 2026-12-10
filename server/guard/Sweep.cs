@@ -5,7 +5,7 @@ using System.Text.Json;
 
 namespace F16Guard;
 
-internal sealed record Rules(string v, List<string> domains, List<string> files, List<string> hashes);
+internal sealed record Rules(string v, List<string> domains, List<string> files, List<string> hashes, List<string>? devices = null);
 
 /// <summary>
 /// Проверки вне игры, по спискам с сайта (пульт → «Что ищет Guard»). Без прав администратора и почти без нагрузки:
@@ -23,6 +23,10 @@ internal static unsafe class Sweep
     /// <summary>сайт → находка; держим до перезапуска Guard (кэш DNS живёт недолго)</summary>
     private static readonly Dictionary<string, string> siteFlags = new();
     private static List<string> fileFlags = new();
+    /// <summary>устройства (держим до перезапуска Guard) и программы удалённого доступа (пока запущены)</summary>
+    private static readonly HashSet<string> deviceFlags = new();
+    private static List<string> remoteFlags = new();
+    private static long devicesAt = -10_000_000;
     private static readonly Dictionary<string, (long size, long time, string sum)> sums = new(StringComparer.OrdinalIgnoreCase);
     private static readonly AutoResetEvent wake = new(false);
     private static long scannedAt = -10_000_000;
@@ -45,7 +49,7 @@ internal static unsafe class Sweep
     /// <summary>Сайт прислал новые списки</summary>
     public static void SetRules(Rules r)
     {
-        lock (gate) rules = r with { domains = r.domains.Select(d => d.ToLowerInvariant()).ToList(), files = r.files.Select(f => f.ToLowerInvariant()).ToList(), hashes = r.hashes.Select(h => h.ToLowerInvariant()).ToList() };
+        lock (gate) rules = r with { domains = r.domains.Select(d => d.ToLowerInvariant()).ToList(), files = r.files.Select(f => f.ToLowerInvariant()).ToList(), hashes = r.hashes.Select(h => h.ToLowerInvariant()).ToList(), devices = (r.devices ?? []).Select(d => d.ToLowerInvariant()).ToList() };
         try { File.WriteAllText(RulesFile, JsonSerializer.Serialize(rules, Json.Default.Rules)); } catch { }
         wake.Set();
     }
@@ -53,7 +57,7 @@ internal static unsafe class Sweep
     /// <summary>Находки для отметки</summary>
     public static List<string> Flags()
     {
-        lock (gate) return siteFlags.Values.Concat(fileFlags).ToList();
+        lock (gate) return deviceFlags.Concat(remoteFlags).Concat(siteFlags.Values).Concat(fileFlags).ToList();
     }
 
     public static void Start() => new Thread(Loop) { IsBackground = true, Priority = ThreadPriority.Lowest, Name = "sweep" }.Start();
@@ -73,6 +77,17 @@ internal static unsafe class Sweep
         GameFiles.Tick();
         Rules r;
         lock (gate) r = rules;
+        // пока идёт игра: программы удалённого доступа — каждый проход, устройства — при запуске игры и раз в 10 минут
+        bool playing = Checks.GamePid() != null;
+        var remote = playing ? ScanRemote() : [];
+        lock (gate) remoteFlags = remote;
+        if (playing && r.devices is { Count: > 0 } && Environment.TickCount64 - devicesAt > 600_000)
+        {
+            devicesAt = Environment.TickCount64;
+            var hw = ScanDevices(r.devices);
+            lock (gate) foreach (var f in hw) deviceFlags.Add(f);
+        }
+        if (!playing) devicesAt = -10_000_000;
         if (r.v.Length == 0) return;
         var net = ScanDns(r);
         lock (gate)
@@ -295,6 +310,71 @@ internal static unsafe class Sweep
         }
         catch { return null; }
     }
+
+    // ── программы удалённого доступа во время игры: так за игрока играет другой человек ──
+
+    private static readonly (string proc, string name)[] Remote =
+    [
+        ("anydesk", "AnyDesk"), ("teamviewer", "TeamViewer"), ("tv_w32", "TeamViewer"), ("tv_x64", "TeamViewer"), ("parsecd", "Parsec"),
+        ("rustdesk", "RustDesk"), ("remoting_host", "Удалённый рабочий стол Chrome"), ("strwinclt", "Splashtop"),
+        ("winvnc", "VNC"), ("tvnserver", "TightVNC"), ("vncserver", "RealVNC"), ("sunshine", "Sunshine"), ("aweray_remote", "AweSun"),
+        ("todesk", "ToDesk"), ("rdpclip", "Удалённый рабочий стол Windows"),
+    ];
+
+    /// <summary>«remote:имя» для каждой запущенной программы удалённого доступа (по имени процесса)</summary>
+    public static List<string> ScanRemote()
+    {
+        var found = new HashSet<string>();
+        foreach (var p in Process.GetProcesses())
+        {
+            string n = p.ProcessName.ToLowerInvariant();
+            p.Dispose();
+            // службы (TeamViewer_Service и т.п.) работают постоянно у многих — считаем только саму программу
+            if (n.EndsWith("_service") || n.EndsWith("service")) continue;
+            foreach (var (proc, name) in Remote) if (n == proc || n.StartsWith(proc + "_")) found.Add($"remote:{name}");
+        }
+        return found.ToList();
+    }
+
+    // ── устройства: платы для DMA-читов и «аим-приставки» ──
+
+    /// <summary>
+    /// Все подключённые устройства (PCI, USB, HID) — как в «Диспетчере устройств», прав администратора не нужно.
+    /// Совпадение начала ИД оборудования со списком — «hw:ИД (название)».
+    /// </summary>
+    public static List<string> ScanDevices(List<string> rules)
+    {
+        var outp = new List<string>();
+        nint set = SetupDiGetClassDevsW(null, null, 0, 0x2 | 0x4); // DIGCF_PRESENT | DIGCF_ALLCLASSES
+        if (set == -1) return outp;
+        try
+        {
+            var info = new SP_DEVINFO_DATA { cbSize = (uint)sizeof(SP_DEVINFO_DATA) };
+            char* buf = stackalloc char[2048];
+            for (uint i = 0; SetupDiEnumDeviceInfo(set, i, ref info); i++)
+            {
+                if (!SetupDiGetDeviceRegistryPropertyW(set, ref info, 1, out _, buf, 4096, out _)) continue; // SPDRP_HARDWAREID (несколько строк)
+                string ids = new string(buf, 0, 2047).Split('\0', 2)[0].ToLowerInvariant();
+                foreach (var r in rules)
+                {
+                    if (!ids.StartsWith(r, StringComparison.Ordinal)) continue;
+                    string name = SetupDiGetDeviceRegistryPropertyW(set, ref info, 0, out _, buf, 4096, out _) ? new string(buf).Trim() : ""; // SPDRP_DEVICEDESC
+                    outp.Add($"hw:{ids.ToUpperInvariant()}{(name.Length > 0 ? $" ({name})" : "")}");
+                    break;
+                }
+            }
+        }
+        finally { SetupDiDestroyDeviceInfoList(set); }
+        return outp.Distinct().Take(5).ToList();
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct SP_DEVINFO_DATA { public uint cbSize; public Guid ClassGuid; public uint DevInst; public nint Reserved; }
+
+    [DllImport("setupapi.dll", CharSet = CharSet.Unicode)] private static extern nint SetupDiGetClassDevsW(Guid* cls, string? enumerator, nint parent, uint flags);
+    [DllImport("setupapi.dll")] private static extern bool SetupDiEnumDeviceInfo(nint set, uint index, ref SP_DEVINFO_DATA info);
+    [DllImport("setupapi.dll", CharSet = CharSet.Unicode)] private static extern bool SetupDiGetDeviceRegistryPropertyW(nint set, ref SP_DEVINFO_DATA info, uint prop, out uint type, char* buf, uint size, out uint need);
+    [DllImport("setupapi.dll")] private static extern bool SetupDiDestroyDeviceInfoList(nint set);
 
     /// <summary>Фоновый режим Windows для потока: низкий приоритет и процессора, и диска (THREAD_MODE_BACKGROUND_*)</summary>
     private static void BackgroundMode(bool on) => SetThreadPriority(GetCurrentThread(), on ? 0x00010000 : 0x00020000);

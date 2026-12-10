@@ -53,13 +53,15 @@ const DAY = 86_400_000;
 /** с этого счёта игрок попадает в очередь «на разбор» */
 export const QUEUE_SCORE = 4;
 /** сильные находки Guard: подмена Guard, программа в памяти игры, мышь двигает программа, прицел без мыши, подменённые файлы игры */
-const STRONG = ["tamper", "mem", "inject", "aim", "gamefile"];
+const STRONG = ["tamper", "mem", "inject", "aim", "gamefile", "hw"];
 
 /** Счёт подозрительности по журналу Guard и проверке демок. Цифры — повод посмотреть, а не приговор */
 export function scoreOf(input: {
   events: Pick<GuardEventRow, "kind" | "detail">[];
   sharedWith: number;
   checkSigns: SignKey[];
+  /** сколько разных игроков пожаловались */
+  reporters?: number;
 }): GuardMark[] {
   const marks: GuardMark[] = [];
   const flags = new Set<string>();
@@ -69,6 +71,7 @@ export function scoreOf(input: {
   if (strong.length) marks.push({ text: `сильные находки Guard: ${strong.length}`, pts: Math.min(15, 5 * strong.length) });
   if (weak.length) marks.push({ text: `находки Guard: ${weak.length}`, pts: Math.min(8, 2 * weak.length) });
   if (input.checkSigns.length) marks.push({ text: `проверка демок: ${input.checkSigns.map((k) => SIGN_LABEL[k]).join(", ")}`, pts: 3 * input.checkSigns.length });
+  if (input.reporters) marks.push({ text: `жалобы игроков: ${input.reporters}`, pts: Math.min(4, input.reporters) });
   const kicks = input.events.filter((e) => e.kind === "kick").length;
   if (kicks) marks.push({ text: `кики сервером: ${kicks}`, pts: Math.min(3, kicks) });
   if (input.sharedWith) marks.push({ text: `ПК общий ещё с ${input.sharedWith} акк.`, pts: 2 });
@@ -100,11 +103,20 @@ async function latestReviews(playerIds: string[]): Promise<Map<string, GuardRevi
 
 /** Все игроки с Guard и все, кого проверка демок вывела за норму клуба, — со счётом подозрительности и очередью разбора */
 export async function guardOverview(): Promise<{ rows: GuardPlayerRow[]; devices: number; online: number; queue: number }> {
-  const [{ data: devices }, { data: events }, checks] = await Promise.all([
+  const [{ data: devices }, { data: events }, checks, { data: reports }] = await Promise.all([
     db().from("guard_devices").select("id, fingerprint, version, banned, ban_reason, created_at, last_seen_at, last_steam_id, player_id"),
     db().from("guard_events").select("device_id, player_id, kind, detail, created_at").gte("created_at", new Date(Date.now() - 90 * DAY).toISOString()).limit(20000),
     checkSummary(),
+    db().from("guard_reports").select("reporter_id, player_id, created_at").gte("created_at", new Date(Date.now() - 90 * DAY).toISOString()).limit(5000),
   ]);
+  // жалобы: разные игроки на каждого
+  const reported = new Map<string, { who: Set<string>; last: string }>();
+  for (const r of reports ?? []) {
+    const x = reported.get(r.player_id) ?? { who: new Set<string>(), last: "" };
+    x.who.add(r.reporter_id);
+    if (r.created_at > x.last) x.last = r.created_at;
+    reported.set(r.player_id, x);
+  }
   const devs = (devices ?? []) as GuardDeviceRow[];
   const evs = (events ?? []) as Pick<GuardEventRow, "device_id" | "player_id" | "kind" | "detail" | "created_at">[];
   const byId = new Map(devs.map((d) => [d.id, d]));
@@ -130,7 +142,7 @@ export async function guardOverview(): Promise<{ rows: GuardPlayerRow[]; devices
     const f = flagsOf(t, checks.norm);
     if (f.length) signs.set(t.steamid, f);
   }
-  const playerIds = [...new Set([...devicePlayers.values()].flatMap((s) => [...s]))];
+  const playerIds = [...new Set([...[...devicePlayers.values()].flatMap((s) => [...s]), ...reported.keys()])];
   const [byIdRes, bySteamRes] = await Promise.all([
     playerIds.length ? db().from("players").select("id, nickname, steam_id, avatar_url").in("id", playerIds) : { data: [] },
     signs.size ? db().from("players").select("id, nickname, steam_id, avatar_url").in("steam_id", [...signs.keys()]) : { data: [] },
@@ -142,11 +154,13 @@ export async function guardOverview(): Promise<{ rows: GuardPlayerRow[]; devices
     const myDevices = [...devicePlayers].filter(([, s]) => s.has(p.id)).map(([d]) => byId.get(d)).filter((d): d is GuardDeviceRow => !!d);
     const mine = evs.filter((e) => e.player_id === p.id);
     const shared = new Set(myDevices.flatMap((d) => (d.fingerprint ? [...(fpPlayers.get(d.fingerprint) ?? [])] : [])).filter((x) => x !== p.id));
-    const marks = scoreOf({ events: mine, sharedWith: shared.size, checkSigns: signs.get(p.steam_id) ?? [] });
+    const rep = reported.get(p.id);
+    const marks = scoreOf({ events: mine, sharedWith: shared.size, checkSigns: signs.get(p.steam_id) ?? [], reporters: rep?.who.size ?? 0 });
     if (myDevices.some((d) => d.banned)) marks.unshift({ text: "ПК заблокирован", pts: 0 });
     const score = marks.reduce((a, m) => a + m.pts, 0);
     // последняя улика: находка, кик или проверенная карта с признаками
-    const evidence = [...mine.filter((e) => e.kind === "flag" || e.kind === "kick").map((e) => e.created_at), ...(signs.has(p.steam_id) ? [checks.last.get(p.steam_id) ?? ""] : [])].sort().at(-1) ?? "";
+    const evidence =
+      [...mine.filter((e) => e.kind === "flag" || e.kind === "kick").map((e) => e.created_at), ...(signs.has(p.steam_id) ? [checks.last.get(p.steam_id) ?? ""] : []), rep?.last ?? ""].sort().at(-1) ?? "";
     const review = reviews.get(p.id) ?? null;
     const l = live[p.steam_id];
     const lastSeen = myDevices.map((d) => d.last_seen_at).filter(Boolean).sort().at(-1) ?? null;
@@ -209,7 +223,19 @@ export async function guardPlayer(playerId: string) {
   moments.sort((a, b) => order(a.k) - order(b.k) || (a.card.at < b.card.at ? 1 : -1));
   const { data: reviewRows } = await db().from("guard_reviews").select("id, verdict, note, created_at, by:players!guard_reviews_by_id_fkey(nickname)").eq("player_id", playerId).order("created_at", { ascending: false }).limit(50);
   const reviews = ((reviewRows ?? []) as unknown as { id: number; verdict: GuardReview["verdict"]; note: string | null; created_at: string; by: { nickname: string } | null }[]).map((r) => ({ id: r.id, verdict: r.verdict, note: r.note, by: r.by?.nickname ?? null, at: r.created_at }));
-  const marks = scoreOf({ events: (events ?? []).filter((e) => e.player_id === playerId) as GuardEventRow[], sharedWith: others.length, checkSigns: signs });
+  const { data: reportRows } = await db()
+    .from("guard_reports")
+    .select("id, lobby_code, round, note, created_at, reporter:players!guard_reports_reporter_id_fkey(id, nickname)")
+    .eq("player_id", playerId)
+    .order("created_at", { ascending: false })
+    .limit(50);
+  const reports = ((reportRows ?? []) as unknown as { id: number; lobby_code: string | null; round: number | null; note: string | null; created_at: string; reporter: { id: string; nickname: string } | null }[]);
+  const marks = scoreOf({
+    events: (events ?? []).filter((e) => e.player_id === playerId) as GuardEventRow[],
+    sharedWith: others.length,
+    checkSigns: signs,
+    reporters: new Set(reports.map((r) => r.reporter?.id).filter(Boolean)).size,
+  });
   return {
     player,
     devices: devs,
@@ -223,6 +249,7 @@ export async function guardPlayer(playerId: string) {
     reviews,
     check: { totals, norm: checks.norm, signs, cards: cards.length, moments: moments.slice(0, 12) },
     shots: await shotLinks((events ?? []) as GuardEventRow[]),
+    reports,
   };
 }
 
@@ -273,6 +300,10 @@ export function flagText(f: string): string {
     case "inject":
     case "tamper":
       return what;
+    case "hw":
+      return `устройство для читов: ${what}`;
+    case "remote":
+      return `во время игры запущен удалённый доступ: ${what}`;
     case "gamefile":
       return `файл игры ${what} не такой, как у остальных игроков`;
     default:
@@ -288,6 +319,24 @@ async function shotLinks(events: GuardEventRow[]) {
     const d = e.detail as { path: string; by?: string };
     const { data } = await db().storage.from(ANALYSIS_BUCKET).createSignedUrl(d.path, 3600);
     if (data?.signedUrl) out.push({ id: e.id, at: e.created_at, by: d.by ?? null, url: data.signedUrl });
+  }
+  return out;
+}
+
+/** Публичный список: игроки, забаненные по разбору античита (последний вердикт — «бан», аккаунт всё ещё заблокирован) */
+export async function publicBans(limit = 50): Promise<{ id: string; nickname: string; steam_id: string; avatar_url: string | null; at: string; reason: string | null }[]> {
+  const { data } = await db()
+    .from("guard_reviews")
+    .select("player_id, verdict, note, created_at, player:players!guard_reviews_player_id_fkey(id, nickname, steam_id, avatar_url, is_banned)")
+    .order("created_at", { ascending: false })
+    .limit(2000);
+  const seen = new Set<string>();
+  const out: { id: string; nickname: string; steam_id: string; avatar_url: string | null; at: string; reason: string | null }[] = [];
+  for (const r of (data ?? []) as unknown as { player_id: string; verdict: string; note: string | null; created_at: string; player: { id: string; nickname: string; steam_id: string; avatar_url: string | null; is_banned: boolean } | null }[]) {
+    if (seen.has(r.player_id)) continue;
+    seen.add(r.player_id);
+    if (r.verdict === "ban" && r.player?.is_banned) out.push({ id: r.player.id, nickname: r.player.nickname, steam_id: r.player.steam_id, avatar_url: r.player.avatar_url, at: r.created_at, reason: r.note });
+    if (out.length >= limit) break;
   }
   return out;
 }

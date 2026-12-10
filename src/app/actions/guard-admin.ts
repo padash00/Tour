@@ -31,7 +31,7 @@ export async function guardUnbanAction(_prev: ActionResult, formData: FormData):
   return { success: "Бан ПК снят" };
 }
 
-const KINDS = ["domain", "file", "hash"] as const;
+const KINDS = ["domain", "file", "hash", "device"] as const;
 
 /** Пульт → «Античит» → «Что ищет Guard»: добавить сайт, имя файла или SHA-256. Guard получит со следующей отметкой */
 export async function guardRuleAddAction(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
@@ -39,7 +39,11 @@ export async function guardRuleAddAction(_prev: ActionResult, formData: FormData
   const kind = String(formData.get("kind") ?? "") as (typeof KINDS)[number];
   if (!KINDS.includes(kind)) return { error: "Неизвестный вид" };
   const value = normalizeRule(kind, String(formData.get("value") ?? ""));
-  if (!value) return { error: kind === "domain" ? "Нужен адрес сайта, например cheat.example" : kind === "file" ? "Нужна часть имени от 4 букв" : "Нужна SHA-256: 64 знака 0–9 a–f" };
+  if (!value)
+    return {
+      error:
+        kind === "domain" ? "Нужен адрес сайта, например cheat.example" : kind === "file" ? "Нужна часть имени от 4 букв" : kind === "device" ? "Нужен ИД оборудования, например USB\\VID_1234&PID_5678" : "Нужна SHA-256: 64 знака 0–9 a–f",
+    };
   const note = String(formData.get("note") ?? "").trim().slice(0, 200) || null;
   const { error } = await db().from("guard_rules").upsert({ kind, value, note }, { onConflict: "kind,value" });
   if (error) return { error: "Не сохранилось" };

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import * as A from "@/app/actions/lobby";
 import { Confirm } from "@/components/lobby/confirm";
+import { CheatReport } from "@/components/lobby/cheat-report";
 import { GuardBanner } from "@/components/lobby/guard-banner";
 import type { LobbyView, ViewMember } from "@/lib/lobby-view";
 import type { LobbySettings } from "@/lib/lobby-settings";
@@ -671,6 +672,8 @@ export function LobbyRoom({
           <div className="nx-room-grid">
             <div className="nx-room-main">
               {view.me && view.me.slot !== "spec" && <GuardBanner required={lobby.settings.guard} />}
+            {view.me && (view.game || view.history.length > 0) && <CheatReport code={code} members={view.members} meId={view.me.id} />}
+              {view.me && (view.game || view.history.length > 0) && <CheatReport code={code} members={view.members} meId={view.me.id} />}
               {view.cup?.myRoom && <MyMatchBanner room={view.cup.myRoom} />}
               {/* чей ход в выборе игроков — над самими игроками, отдельной плашки нет */}
               {phase !== "draft" && phase !== "closed" && (

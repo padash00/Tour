@@ -568,6 +568,36 @@ export type Database = {
         }
         Relationships: []
       }
+      guard_reports: {
+        Row: {
+          created_at: string
+          id: number
+          lobby_code: string | null
+          note: string | null
+          player_id: string
+          reporter_id: string
+          round: number | null
+        }
+        Insert: {
+          created_at?: string
+          id?: number
+          lobby_code?: string | null
+          note?: string | null
+          player_id: string
+          reporter_id: string
+          round?: number | null
+        }
+        Update: {
+          created_at?: string
+          id?: number
+          lobby_code?: string | null
+          note?: string | null
+          player_id?: string
+          reporter_id?: string
+          round?: number | null
+        }
+        Relationships: []
+      }
       guard_reviews: {
         Row: {
           by_id: string | null

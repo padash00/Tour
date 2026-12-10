@@ -64,7 +64,7 @@ export default async function AdminGuardPlayerPage(props: PageProps<"/admin/guar
   const { id } = await props.params;
   const g = await guardPlayer(id);
   if (!g) notFound();
-  const { player, devices, events, others, ips, nick, live, marks, score, reviews, check, shots } = g;
+  const { player, devices, events, others, ips, nick, live, marks, score, reviews, check, shots, reports } = g;
   const shotsOn = (await guardSettings()).shots !== "off";
   return (
     <div className="space-y-6">
@@ -249,6 +249,37 @@ export default async function AdminGuardPlayerPage(props: PageProps<"/admin/guar
           </div>
         )}
       </Panel>
+
+      {reports.length > 0 && (
+        <Panel title={`Жалобы игроков · ${reports.length}`}>
+          <ul className="space-y-2 text-[15px]">
+            {reports.map((r) => (
+              <li key={r.id} className="flex flex-wrap items-baseline gap-x-2">
+                {r.reporter ? (
+                  <Link href={`/admin/guard/${r.reporter.id}`} className="font-semibold text-fg hover:text-accent">
+                    {r.reporter.nickname}
+                  </Link>
+                ) : (
+                  <span className="text-fg-3">—</span>
+                )}
+                <span className="text-fg-3">
+                  {formatDateTime(r.created_at)}
+                  {r.lobby_code ? (
+                    <>
+                      {" · лобби "}
+                      <Link href={`/lobby/${r.lobby_code}`} className="text-accent hover:underline">
+                        {r.lobby_code}
+                      </Link>
+                    </>
+                  ) : null}
+                  {r.round ? ` · раунд ${r.round}` : ""}
+                </span>
+                {r.note && <span className="w-full text-fg-2">{r.note}</span>}
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      )}
 
       {shots.length > 0 && (
         <Panel title="Снимки окна игры">

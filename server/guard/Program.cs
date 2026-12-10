@@ -70,6 +70,11 @@ internal static unsafe class Program
             var net = Sweep.ScanDns(rules);
             long netMs = sw.ElapsedMilliseconds;
             var files = Sweep.ScanFiles(rules);
+            var devRules = (rules.devices ?? []).Concat((Environment.GetEnvironmentVariable("F16GUARD_TESTDEVICE") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries)).Select(x => x.ToLowerInvariant()).ToList();
+            sw.Restart();
+            var devs = Sweep.ScanDevices(devRules);
+            long devMs = sw.ElapsedMilliseconds;
+            var remote = Sweep.ScanRemote();
             // игра (или процесс, который за неё выдаёт F16GUARD_TESTGAME): снимок окна и суммы файлов
             var bench = Environment.GetEnvironmentVariable("F16GUARD_BENCHSHOT") == "1" ? Shot.Bench() : default;
             var shotPng = Shot.Capture();
@@ -81,6 +86,8 @@ internal static unsafe class Program
             File.WriteAllLines(Path.Combine(Home, "selftest-checks.txt"), [$"игра: {Checks.GamePid()}", $"время: {gameMs} мс", .. found,
                 $"кэш DNS: {dnsNames} имён, {netMs} мс", .. net,
                 $"папки: {Sweep.LastScanFiles} записей, {Sweep.LastScanMs} мс", .. Sweep.LastScanDetail, .. files,
+                $"устройства: {devMs} мс", .. devs,
+                $"удалённый доступ: {(remote.Count == 0 ? "нет" : string.Join(", ", remote))}",
                 $"замер снимка 1920×1080: захват {bench.grabMs} мс, сжатие {bench.encMs} мс, {bench.bytes / 1024} КБ",
                 $"снимок: {(shotPng == null ? $"нет ({Shot.LastReason})" : $"{shotPng.Length / 1024} КБ")}",
                 $"файлы игры: {(gameRep == null ? "нет" : $"сборка {gameRep.b}, {string.Join(", ", gameRep.f.Select(kv => $"{kv.Key} {kv.Value[..8]}"))}")}",

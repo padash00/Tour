@@ -9,8 +9,8 @@ import { db } from "./supabase";
  * когда их версия у него устарела, — новая версия Guard для этого не нужна.
  */
 
-export type RuleKind = "domain" | "file" | "hash";
-export type GuardRules = { v: string; domains: string[]; files: string[]; hashes: string[] };
+export type RuleKind = "domain" | "file" | "hash" | "device";
+export type GuardRules = { v: string; domains: string[]; files: string[]; hashes: string[]; devices: string[] };
 
 /** Платные читы для CS2 и места, где их берут. Совпадение — повод посмотреть, не приговор */
 export const BUILTIN_DOMAINS = [
@@ -51,6 +51,13 @@ export const BUILTIN_FILES = [
   "unknowncheats",
 ];
 
+/**
+ * Устройства — начало идентификатора оборудования Windows (как в «Диспетчере устройств» → «ИД оборудования»).
+ * PCI\VEN_10EE — плата на ПЛИС Xilinx: так устроены карты для читов через вторую машину (DMA); у игрока дома её не бывает.
+ * USB\VID_2508 — Cronus Zen / Cronus Max (Collective Minds): приставка, которая подменяет мышь и клавиатуру.
+ */
+export const BUILTIN_DEVICES = ["pci\\ven_10ee", "usb\\vid_2508"];
+
 /** Как правило хранится: домен без схемы и www, имя без пробелов, сумма — 64 hex */
 export function normalizeRule(kind: RuleKind, raw: string): string | null {
   let v = raw.trim().toLowerCase();
@@ -61,6 +68,10 @@ export function normalizeRule(kind: RuleKind, raw: string): string | null {
   if (kind === "file") {
     v = v.replace(/\s+/g, "");
     return v.length >= 4 && v.length <= 60 && !/[\\/:*?"<>|]/.test(v) ? v : null;
+  }
+  if (kind === "device") {
+    v = v.replace(/\s+/g, "").replace(/\//g, "\\");
+    return /^(pci|usb|hid)\\[a-z0-9_&\\]{4,80}$/.test(v) ? v : null;
   }
   return /^[0-9a-f]{64}$/.test(v) ? v : null;
 }
@@ -79,8 +90,9 @@ export async function guardRules(): Promise<GuardRules> {
   const domains = pick("domain", BUILTIN_DOMAINS);
   const files = pick("file", BUILTIN_FILES);
   const hashes = pick("hash", []);
-  const v = createHash("sha256").update(JSON.stringify([domains, files, hashes])).digest("hex").slice(0, 16);
-  cache = { at: Date.now(), rules: { v, domains, files, hashes } };
+  const devices = pick("device", BUILTIN_DEVICES);
+  const v = createHash("sha256").update(JSON.stringify([domains, files, hashes, devices])).digest("hex").slice(0, 16);
+  cache = { at: Date.now(), rules: { v, domains, files, hashes, devices } };
   return cache.rules;
 }
 
