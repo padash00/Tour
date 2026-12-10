@@ -396,12 +396,46 @@ export type GuardCheck = { ok: boolean; reason: GuardStatus | "offline"; ips: st
 /** Для сервера матча: у этих Steam (аккаунтов сайта) сейчас живой чистый Guard и с каких адресов. Адрес сверяет сам сервер */
 export function guardState(steamIds: string[]): Record<string, GuardCheck> {
   const out: Record<string, GuardCheck> = {};
+  void refreshAllow();
   for (const s of steamIds) {
     const l = hub.live.get(s);
-    if (!l || Date.now() - l.at > ALIVE_SECONDS * 1000) out[s] = { ok: false, reason: "offline", ips: [] };
+    const allowed = (allow.map.get(s) ?? 0) > Date.now();
+    if (!l || Date.now() - l.at > ALIVE_SECONDS * 1000) out[s] = allowed ? { ok: true, reason: "ok", ips: [] } : { ok: false, reason: "offline", ips: [] };
+    // отметка из пульта: Guard работает, но в клубе не видит Steam (оболочка клуба) — пускаем; чужой Steam, бан, подмена — нет
+    else if (allowed && l.status === "no_steam") out[s] = { ok: true, reason: "ok", ips: l.ips };
     else out[s] = { ok: l.status === "ok", reason: l.status, ips: l.ips };
   }
   return out;
+}
+
+/**
+ * «Пускать как с Guard» — отметка администратора на игрока до времени (app_settings GUARD_ALLOW: { steam: до когда }).
+ * Для клубов, где Guard не видит Steam. Чужой аккаунт Steam, бан ПК и подменённый Guard отметка не перекрывает.
+ */
+const allow: { map: Map<string, number>; at: number; loading: boolean } = ((globalThis as { __f16GuardAllow?: { map: Map<string, number>; at: number; loading: boolean } }).__f16GuardAllow ??= { map: new Map(), at: 0, loading: false });
+export async function refreshAllow(force = false) {
+  if (allow.loading || (!force && Date.now() - allow.at < 15_000)) return;
+  allow.loading = true;
+  try {
+    const { data } = await db().from("app_settings").select("value").eq("key", "GUARD_ALLOW").maybeSingle();
+    const parsed = data?.value ? (JSON.parse(String(data.value)) as Record<string, string>) : {};
+    allow.map = new Map(Object.entries(parsed).map(([s, until]) => [s, Date.parse(until)]));
+    allow.at = Date.now();
+  } catch {
+  } finally {
+    allow.loading = false;
+  }
+}
+export async function setAllow(steam: string, until: Date | null) {
+  await refreshAllow(true);
+  const next = Object.fromEntries([...allow.map].filter(([s, u]) => s !== steam && u > Date.now()).map(([s, u]) => [s, new Date(u).toISOString()]));
+  if (until) next[steam] = until.toISOString();
+  await db().from("app_settings").upsert({ key: "GUARD_ALLOW", value: JSON.stringify(next), updated_at: new Date().toISOString() });
+  await refreshAllow(true);
+}
+export function allowedUntil(steam: string): number | null {
+  const u = allow.map.get(steam) ?? 0;
+  return u > Date.now() ? u : null;
 }
 
 /** Сколько Guard сейчас на связи (для страницы античита) */

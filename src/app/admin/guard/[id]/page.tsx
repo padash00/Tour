@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { guardBanAction, guardReviewAction, guardShotAction, guardUnbanAction } from "@/app/actions/guard-admin";
-import { guardSettings } from "@/lib/guard";
+import { guardAllowAction, guardBanAction, guardReviewAction, guardShotAction, guardUnbanAction } from "@/app/actions/guard-admin";
+import { allowedUntil, guardSettings, refreshAllow } from "@/lib/guard";
 import { AdminHeader, ADMIN_CARD, Dot, Panel, TableBox } from "@/components/admin/control";
 import { ActionForm, SubmitButton } from "@/components/forms";
 import { Avatar, EmptyState } from "@/components/ui";
@@ -22,6 +22,8 @@ export default async function AdminGuardPlayerPage(props: PageProps<"/admin/guar
   if (!g) notFound();
   const { player, devices, events, others, ips, nick, live, marks, score, reviews, check, shots, reports } = g;
   const shotsOn = (await guardSettings()).shots !== "off";
+  await refreshAllow(true);
+  const allowed = allowedUntil(player.steam_id);
   return (
     <div className="space-y-6">
       <AdminHeader
@@ -42,9 +44,18 @@ export default async function AdminGuardPlayerPage(props: PageProps<"/admin/guar
           </span>
         }
         actions={
-          <Link href="/admin/guard" className="text-[15px] font-semibold text-accent hover:underline">
-            Все игроки
-          </Link>
+          <div className="flex flex-wrap items-center gap-3">
+            <ActionForm action={guardAllowAction}>
+              <input type="hidden" name="steam" value={player.steam_id} />
+              <input type="hidden" name="on" value={allowed ? "0" : "1"} />
+              <SubmitButton size="sm" variant={allowed ? "primary" : "secondary"}>
+                {allowed ? `✓ Пускаем как с Guard до ${new Date(allowed).toLocaleTimeString("ru-RU", { timeZone: "Asia/Almaty", hour: "2-digit", minute: "2-digit" })} — снять` : "Пускать как с Guard до 6 утра"}
+              </SubmitButton>
+            </ActionForm>
+            <Link href="/admin/guard" className="text-[15px] font-semibold text-accent hover:underline">
+              Все игроки
+            </Link>
+          </div>
         }
       />
 

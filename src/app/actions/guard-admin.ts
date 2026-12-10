@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import type { ActionResult } from "@/components/forms";
 import { requireAdmin } from "@/lib/auth";
 import { audit } from "@/lib/audit";
-import { GUARD_SETTINGS, forgetGuardSettings, guardSettings, requestShot } from "@/lib/guard";
+import { GUARD_SETTINGS, forgetGuardSettings, guardSettings, requestShot, setAllow } from "@/lib/guard";
 import { banHardware, unbanHardware } from "@/lib/guard-admin";
 import { forgetRules, normalizeRule } from "@/lib/guard-rules";
 import { db } from "@/lib/supabase";
@@ -117,4 +117,23 @@ export async function guardSettingsAction(_prev: ActionResult, formData: FormDat
   await audit(admin.id, "guard.settings", undefined, { tg, shots });
   revalidatePath("/admin/guard/settings");
   return { success: "Сохранено" };
+}
+
+/** «Пускать как с Guard» до 6 утра (Алматы) — для клуба, где Guard не видит Steam; или снять отметку */
+export async function guardAllowAction(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
+  const admin = await requireAdmin("/admin/guard");
+  const steam = String(formData.get("steam") ?? "");
+  if (!/^7656\d{13}$/.test(steam)) return { error: "Неизвестный игрок" };
+  const on = formData.get("on") === "1";
+  let until: Date | null = null;
+  if (on) {
+    // ближайшие 06:00 по Алматы (UTC+5)
+    const now = new Date();
+    until = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 1, 0, 0));
+    if (until <= now) until = new Date(until.getTime() + 86_400_000);
+  }
+  await setAllow(steam, until);
+  await audit(admin.id, on ? "guard.allow" : "guard.allow.off", { type: "player", id: steam });
+  revalidatePath("/admin/guard", "layout");
+  return { success: on ? "Пускаем как с Guard до 6 утра" : "Отметка снята" };
 }
