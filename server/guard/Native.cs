@@ -78,6 +78,11 @@ internal static unsafe partial class Native
     [DllImport("kernel32.dll")] public static extern nint LocalFree(nint mem);
 
     /// <summary>DPAPI: зашифровать или расшифровать для текущего пользователя Windows</summary>
+    /// <summary>Фоновый режим Windows для текущего потока: низкий приоритет процессора, диска и памяти</summary>
+    public static void BackgroundThread(bool on) => SetThreadPriority(GetCurrentThread(), on ? 0x00010000 : 0x00020000);
+    [DllImport("kernel32.dll")] private static extern bool SetThreadPriority(nint thread, int priority);
+    [DllImport("kernel32.dll")] private static extern nint GetCurrentThread();
+
     public static byte[] Dpapi(byte[] data, bool protect)
     {
         fixed (byte* p = data)

@@ -28,7 +28,19 @@ internal static unsafe class Shot
         ClientToScreen(fg, ref tl);
         int w = rc.Right - rc.Left, h = rc.Bottom - rc.Top;
         if (w < 64 || h < 64) { LastReason = $"окно {w}×{h}"; return null; }
-        int ow = Math.Min(MaxWidth, w), oh = (int)((long)h * ow / w);
+        var px = Grab(tl.X, tl.Y, w, h, out int ow, out int oh);
+        if (px == null) { LastReason = "StretchBlt"; return null; }
+        return Png(px, ow, oh);
+    }
+
+    /// <summary>
+    /// Кадр экрана в прямоугольнике, уменьшенный до MaxWidth: одно копирование видеокарта → память (десятки мс, игру
+    /// не останавливает — копирует Windows из уже собранного кадра). Пиксели BGRA, строки сверху вниз.
+    /// </summary>
+    private static byte[]? Grab(int x, int y, int w, int h, out int ow, out int oh)
+    {
+        ow = Math.Min(MaxWidth, w);
+        oh = (int)((long)h * ow / w);
         nint screen = GetDC(0), mem = CreateCompatibleDC(screen);
         var bi = new BITMAPINFOHEADER { biSize = (uint)sizeof(BITMAPINFOHEADER), biWidth = ow, biHeight = -oh, biPlanes = 1, biBitCount = 32 };
         nint bmp = CreateDIBSection(mem, ref bi, 0, out nint bits, 0, 0);
@@ -36,8 +48,10 @@ internal static unsafe class Shot
         try
         {
             SetStretchBltMode(mem, 4); // HALFTONE
-            if (!StretchBlt(mem, 0, 0, ow, oh, screen, tl.X, tl.Y, w, h, 0x00CC0020)) { LastReason = "StretchBlt"; return null; } // SRCCOPY
-            return Png((byte*)bits, ow, oh);
+            if (!StretchBlt(mem, 0, 0, ow, oh, screen, x, y, w, h, 0x00CC0020)) return null; // SRCCOPY
+            var px = new byte[ow * oh * 4];
+            Marshal.Copy(bits, px, 0, px.Length);
+            return px;
         }
         finally
         {
@@ -48,6 +62,17 @@ internal static unsafe class Shot
         }
     }
 
+    /// <summary>Только замер на этом ПК: сколько стоят захват и сжатие кадра 1920×1080 (картинка не сохраняется)</summary>
+    public static (long grabMs, long encMs, int bytes) Bench()
+    {
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var raw = Grab(0, 0, 1920, 1080, out int ow, out int oh);
+        long grab = sw.ElapsedMilliseconds;
+        sw.Restart();
+        var png = raw == null ? [] : Png(raw, ow, oh);
+        return (grab, sw.ElapsedMilliseconds, png.Length);
+    }
+
     private static byte[]? Window(nint hw)
     {
         if (!GetClientRect(hw, out RECT rc)) { LastReason = "нет окна"; return null; }
@@ -56,11 +81,22 @@ internal static unsafe class Shot
         var bi = new BITMAPINFOHEADER { biSize = (uint)sizeof(BITMAPINFOHEADER), biWidth = w, biHeight = -h, biPlanes = 1, biBitCount = 32 };
         nint bmp = CreateDIBSection(mem, ref bi, 0, out nint bits, 0, 0);
         nint old = SelectObject(mem, bmp);
-        try { return PrintWindow(hw, mem, 1 | 2) ? Png((byte*)bits, w, h) : null; } // PW_CLIENTONLY | PW_RENDERFULLCONTENT
+        try
+        {
+            if (!PrintWindow(hw, mem, 1 | 2)) return null; // PW_CLIENTONLY | PW_RENDERFULLCONTENT
+            var px = new byte[w * h * 4];
+            Marshal.Copy(bits, px, 0, px.Length);
+            return Png(px, w, h);
+        }
         finally { SelectObject(mem, old); DeleteObject(bmp); DeleteDC(mem); ReleaseDC(0, screen); }
     }
 
     /// <summary>PNG из BGRA-пикселей (строки сверху вниз): RGB без прозрачности, фильтр «вверх» сжимает лучше</summary>
+    private static byte[] Png(byte[] px, int w, int h)
+    {
+        fixed (byte* bgra = px) return Png(bgra, w, h);
+    }
+
     private static byte[] Png(byte* bgra, int w, int h)
     {
         var raw = new byte[(w * 3 + 1) * h];

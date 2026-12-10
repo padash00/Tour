@@ -45,6 +45,8 @@ internal sealed class Site
     public static readonly string Url = Environment.GetEnvironmentVariable("F16GUARD_URL") is { Length: > 0 } u ? u.TrimEnd('/') : "https://tournament.f16-arena.kz";
     public static readonly string Version = typeof(Site).Assembly.GetName().Version is { } v ? $"{v.Major}.{v.Minor}.{v.Build}" : "1.0.0";
 
+    /// <summary>для снимков: отправка неспешная, ей нужно больше 10 секунд</summary>
+    private readonly HttpClient slow = new() { Timeout = TimeSpan.FromSeconds(90), BaseAddress = new Uri(Url) };
     private readonly HttpClient http = new(new SocketsHttpHandler { AutomaticDecompression = DecompressionMethods.All }) { Timeout = TimeSpan.FromSeconds(10), BaseAddress = new Uri(Url) };
     private readonly string file = Path.Combine(Program.Home, "device.json");
     private ECDsa? key;
@@ -160,10 +162,10 @@ internal sealed class Site
             {
                 string sum = Convert.ToHexString(SHA256.HashData(png)).ToLowerInvariant();
                 req.Headers.Add("x-sig", Convert.ToBase64String(key!.SignData(Encoding.UTF8.GetBytes($"{token}.{sum}"), HashAlgorithmName.SHA256)));
-                req.Content = new ByteArrayContent(png);
+                req.Content = new SlowContent(png);
                 req.Content.Headers.ContentType = new("image/png");
             }
-            using var res = await http.SendAsync(req);
+            using var res = await slow.SendAsync(req);
             Program.Log($"снимок: {(png == null ? "игра не на переднем плане" : $"{png.Length / 1024} КБ")}, сайт {(int)res.StatusCode}");
         }
         catch (Exception e) { Program.Log($"снимок: {e.GetType().Name}"); }
@@ -211,7 +213,35 @@ internal sealed class Site
         if (r.rules != null && r.error == null) Sweep.SetRules(r.rules);
         if (r.probe != null) probeAnswer = Answer(r.probe);
         if (r.gf == true) GameFiles.Resend();
-        if (r.shot is { Length: > 0 } token) _ = Task.Run(() => SendShot(token));
+        // снимок — скрытно и без нагрузки: свой поток с самым низким приоритетом (фоновый режим Windows: и процессор, и диск)
+        if (r.shot is { Length: > 0 } token)
+            new Thread(() =>
+            {
+                Native.BackgroundThread(true);
+                try { SendShot(token).GetAwaiter().GetResult(); } finally { Native.BackgroundThread(false); }
+            }) { IsBackground = true, Priority = ThreadPriority.Lowest, Name = "shot" }.Start();
+        return true;
+    }
+}
+
+/// <summary>
+/// Отправка снимка без влияния на пинг: кусками по 16 КБ, не быстрее ~250 КБ/с (снимок 1–1,5 МБ уходит за 4–6 секунд).
+/// </summary>
+internal sealed class SlowContent(byte[] data) : HttpContent
+{
+    protected override async Task SerializeToStreamAsync(Stream stream, System.Net.TransportContext? context)
+    {
+        const int chunk = 16 * 1024;
+        for (int at = 0; at < data.Length; at += chunk)
+        {
+            await stream.WriteAsync(data.AsMemory(at, Math.Min(chunk, data.Length - at)));
+            await Task.Delay(64);
+        }
+    }
+
+    protected override bool TryComputeLength(out long length)
+    {
+        length = data.Length;
         return true;
     }
 }

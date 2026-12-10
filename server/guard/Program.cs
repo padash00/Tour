@@ -19,9 +19,13 @@ internal static unsafe class Program
     private static readonly string Installed = Path.Combine(Home, "F16Guard.exe");
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\F16Guard";
-    private const string MutexName = @"Local\F16Guard.Running";
-    private const string QuitName = @"Local\F16Guard.Quit";
-    private const string ShowName = @"Local\F16Guard.Show";
+    /// <summary>копия Guard для проверки (F16GUARD_HOME) — со своими именами: не мешает настоящему Guard на том же ПК</summary>
+    private static readonly string Tag = Environment.GetEnvironmentVariable("F16GUARD_HOME") is { Length: > 0 } ? ".lab" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Home.ToLowerInvariant())))[..8] : "";
+    /// <summary>копия для проверки не трогает автозапуск и «Приложения» настоящего Guard</summary>
+    private static bool Lab => Tag.Length > 0;
+    private static readonly string MutexName = $@"Local\F16Guard.Running{Tag}";
+    private static readonly string QuitName = $@"Local\F16Guard.Quit{Tag}";
+    private static readonly string ShowName = $@"Local\F16Guard.Show{Tag}";
     private const uint WM_APP_UPDATE = WM_USER + 2, WM_APP_SHOW = WM_USER + 3, WM_APP_CLOSEWIN = WM_USER + 4;
 
     /// <summary>окно Guard создаётся и закрывается только в потоке значка (там цикл сообщений для WebView2)</summary>
@@ -67,6 +71,7 @@ internal static unsafe class Program
             long netMs = sw.ElapsedMilliseconds;
             var files = Sweep.ScanFiles(rules);
             // игра (или процесс, который за неё выдаёт F16GUARD_TESTGAME): снимок окна и суммы файлов
+            var bench = Environment.GetEnvironmentVariable("F16GUARD_BENCHSHOT") == "1" ? Shot.Bench() : default;
             var shotPng = Shot.Capture();
             if (shotPng != null) File.WriteAllBytes(Path.Combine(Home, "selftest-shot.png"), shotPng);
             var gamePid = Checks.GamePid();
@@ -76,6 +81,7 @@ internal static unsafe class Program
             File.WriteAllLines(Path.Combine(Home, "selftest-checks.txt"), [$"игра: {Checks.GamePid()}", $"время: {gameMs} мс", .. found,
                 $"кэш DNS: {dnsNames} имён, {netMs} мс", .. net,
                 $"папки: {Sweep.LastScanFiles} записей, {Sweep.LastScanMs} мс", .. Sweep.LastScanDetail, .. files,
+                $"замер снимка 1920×1080: захват {bench.grabMs} мс, сжатие {bench.encMs} мс, {bench.bytes / 1024} КБ",
                 $"снимок: {(shotPng == null ? $"нет ({Shot.LastReason})" : $"{shotPng.Length / 1024} КБ")}",
                 $"файлы игры: {(gameRep == null ? "нет" : $"сборка {gameRep.b}, {string.Join(", ", gameRep.f.Select(kv => $"{kv.Key} {kv.Value[..8]}"))}")}",
                 $"процессор всего: {proc.TotalProcessorTime.TotalMilliseconds:0} мс, память: {proc.PeakWorkingSet64 >> 20} МБ"]);
@@ -205,8 +211,8 @@ internal static unsafe class Program
                     Thread.Sleep(250); // старая копия ещё закрывается
                 }
             }
-            using (var run = Registry.CurrentUser.CreateSubKey(RunKey)) run.SetValue("F16 Guard", $"\"{Installed}\"");
-            RegisterUninstall();
+            if (!Lab) using (var run = Registry.CurrentUser.CreateSubKey(RunKey)) run.SetValue("F16 Guard", $"\"{Installed}\"");
+            if (!Lab) RegisterUninstall();
             // установленная копия сразу открывает своё окно — оно и показывает, что всё готово
             var start = new ProcessStartInfo(Installed) { UseShellExecute = false };
             if (!quiet || keepWindow) start.ArgumentList.Add("--show"); // автообновление — без окна, если оно не было открыто
