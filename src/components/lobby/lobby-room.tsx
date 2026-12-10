@@ -640,7 +640,7 @@ export function LobbyRoom({
                 : lobby.visibility === "closed"
                   ? t("по паролю")
                   : t("приватное"),
-              t("хост {name}", { name: lobby.host_name }),
+              lobby.host_name ? t("хост {name}", { name: lobby.host_name }) : null,
             ]
               .filter(Boolean)
               .join(" · ")}
@@ -673,7 +673,6 @@ export function LobbyRoom({
             <div className="nx-room-main">
               {view.me && view.me.slot !== "spec" && <GuardBanner required={lobby.settings.guard} />}
             {view.me && (view.game || view.history.length > 0) && <CheatReport code={code} members={view.members} meId={view.me.id} />}
-              {view.me && (view.game || view.history.length > 0) && <CheatReport code={code} members={view.members} meId={view.me.id} />}
               {view.cup?.myRoom && <MyMatchBanner room={view.cup.myRoom} />}
               {/* чей ход в выборе игроков — над самими игроками, отдельной плашки нет */}
               {phase !== "draft" && phase !== "closed" && (

@@ -91,7 +91,7 @@ function useAlert(a: Activity | null) {
 }
 
 /** Сервер готов: копирует «connect адрес» — игрок вставляет в консоль CS2 (~) */
-function ConnectButton({ connect, compact }: { connect: string; compact?: boolean }) {
+function ConnectButton({ connect, compact, short }: { connect: string; compact?: boolean; short?: boolean }) {
   const toast = useToast();
   const t = useT();
   return (
@@ -111,7 +111,8 @@ function ConnectButton({ connect, compact }: { connect: string; compact?: boolea
       )}
     >
       <Copy className="size-4" />
-      <span className={cn("num", compact ? "hidden min-[370px]:inline" : undefined)}>{connect}</span>
+      {/* в шапке места мало: «IP», полный адрес — в подсказке и в уведомлении после копирования */}
+      <span className={cn("num", compact ? "hidden min-[370px]:inline" : undefined)}>{short ? "IP" : connect}</span>
     </button>
   );
 }
@@ -145,7 +146,7 @@ export function ActivityPill({ activity, more = 0, current }: { activity: Activi
           <More n={more} />
         </Link>
       </Tooltip>
-      {activity.connect && <ConnectButton connect={activity.connect} />}
+      {activity.connect && <ConnectButton connect={activity.connect} short />}
     </div>
   );
 }
@@ -171,7 +172,7 @@ export function GlobalActivity() {
   const pathname = usePathname();
   if (!activity) return null;
   return (
-    <div className="hidden min-w-0 md:block">
+    <div className="hidden shrink-0 md:block">
       <ActivityPill activity={activity} more={moreActivity} current={pathname === activity.href.split("?")[0]} />
     </div>
   );

@@ -256,16 +256,18 @@
   height: 100%;
   background: var(--c);
 }
+/* линии только сверху и снизу всего списка: под неполным последним рядом черта не обрывается */
 .nx-perks {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
   border-top: 1px solid var(--color-line);
+  border-bottom: 1px solid var(--color-line);
+  padding: 6px 0;
 }
 .nx-perks li {
   display: flex;
   gap: 18px;
-  padding: 18px 20px 18px 4px;
-  border-bottom: 1px solid var(--color-line);
+  padding: 16px 20px 16px 4px;
 }
 .nx-perks li > span {
   display: grid;
