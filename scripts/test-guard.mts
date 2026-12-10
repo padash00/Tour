@@ -239,6 +239,27 @@ assert.deepEqual(await G.registerDevice(d.spki, "a".repeat(64), "1.0.0"), { devi
   ok("Reports count by distinct players; the public ban list shows ban verdicts of still-banned accounts; device rules normalise");
 }
 
+// ── защита Windows по требованию пульта (как FACEIT): без требуемого — insecure; тестовая подпись ядра — находка
+{
+  const dv = device();
+  const r = await G.registerDevice(dv.spki, "f".repeat(64), "1.3.0");
+  const did = "deviceId" in r ? r.deviceId! : "";
+  const base = { v: "1.3.0", sec: { sb: true, tpm: true, hvci: false, ts: false, dbg: false } };
+  assert.notEqual((await signedBeat(did, dv, base)).status, "insecure", "nothing is required by default");
+  await sql.query("insert into app_settings(key, value) values('GUARD_REQUIRE', 'hvci') on conflict (key) do update set value = excluded.value");
+  G.forgetGuardSettings();
+  const out = await signedBeat(did, dv, base);
+  assert.equal(out.status, "insecure", "memory integrity off while required → insecure");
+  assert.deepEqual(out.req, ["hvci"], "Guard is told what is required");
+  assert.notEqual((await signedBeat(did, dv, { ...base, sec: { ...base.sec, hvci: true } })).status, "insecure", "turned on → passes");
+  await signedBeat(did, dv, { ...base, sec: { ...base.sec, hvci: true, ts: true } });
+  const ev = await sql.query<{ detail: { flags: string[] } }>("select detail from guard_events where device_id = $1 and kind = 'flag'", [did]);
+  assert.ok(ev.rows.some((e) => e.detail.flags.some((f) => f.startsWith("kernel:"))), "test signing of drivers is a find");
+  await sql.query("delete from app_settings where key = 'GUARD_REQUIRE'");
+  G.forgetGuardSettings();
+  ok("Windows security: required features block as «insecure» and are reported to Guard; test signing is a strong find");
+}
+
 // ── старая версия Guard не пропускается
 {
   assert.equal((await signedBeat(id, d, { v: "0.9.0" })).status, "outdated");

@@ -13,10 +13,11 @@ internal sealed record BeatIn(string deviceId, string? nonce, string? payload, s
 internal sealed record Account(string nickname, string? avatar, string? since, string steam);
 internal sealed record Update(string version, string sha256, string url);
 internal sealed record ProbeReq(long o, int l, string s);
-internal sealed record BeatOut(string? nonce, int? every, string? status, string? ban, string? error, string? login, Account? account, Update? update, Rules? rules, ProbeReq? probe, string? shot, bool? gf);
+internal sealed record BeatOut(string? nonce, int? every, string? status, string? ban, string? error, string? login, Account? account, Update? update, Rules? rules, ProbeReq? probe, string? shot, bool? gf, List<string>? req);
 /// <param name="mc">движение мыши от устройств с прошлой отметки</param><param name="mi">движение мыши, вставленное программами</param>
 /// <param name="pr">ответ на проверку целостности Guard</param><param name="gf">суммы файлов игры</param>
-internal sealed record Payload(string? steam, bool cs2, string v, List<string> lan, List<string> flags, string? act, string? rv, long? mc, long? mi, string? pr, GameReport? gf);
+internal sealed record SecState(bool sb, bool tpm, bool hvci, bool ts, bool dbg);
+internal sealed record Payload(string? steam, bool cs2, string v, List<string> lan, List<string> flags, string? act, string? rv, long? mc, long? mi, string? pr, GameReport? gf, SecState? sec);
 internal sealed record Saved(string deviceId, string key);
 
 [JsonSerializable(typeof(RegisterIn))]
@@ -29,6 +30,7 @@ internal sealed record Saved(string deviceId, string key);
 [JsonSerializable(typeof(Update))]
 [JsonSerializable(typeof(Rules))]
 [JsonSerializable(typeof(ProbeReq))]
+[JsonSerializable(typeof(SecState))]
 [JsonSerializable(typeof(GameReport))]
 [JsonSourceGenerationOptions(DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 internal partial class Json : JsonSerializerContext;
@@ -122,6 +124,15 @@ internal sealed class Site
 
     private string? probeAnswer;
 
+    /// <summary>Защита Windows для сайта: Secure Boot, TPM 2.0, «Целостность памяти», тестовая подпись и отладка ядра</summary>
+    private static SecState Sec()
+    {
+        var f = Probe.Security();
+        var ci = Probe.CodeIntegrity();
+        bool On(string k) => f.FirstOrDefault(x => x.key == k)?.ok ?? false;
+        return new SecState(On("sb"), On("tpm"), On("hvci"), ci.testSign, ci.debug);
+    }
+
     /// <summary>
     /// Проверка, что Guard не подменён: сайт называет случайный кусок файла Guard и соль, Guard отвечает SHA-256(соль + кусок)
     /// следующей подписанной отметкой. Сайт считает то же по своему файлу этой версии — переделанный Guard ответит иначе.
@@ -183,7 +194,7 @@ internal sealed class Site
             if (Program.Debug && Input.Listening) Program.Log($"мышь: устройства {mc}, программы {mi}");
             var gf = GameFiles.Take();
             var p = new Payload(Probe.SteamId(), Probe.Cs2Running(), Version, Probe.LanAddresses(), Checks.Flags().Concat(Sweep.Flags()).Distinct().Take(20).ToList(), Pending, Sweep.Version,
-                Input.Listening ? mc : null, Input.Listening ? mi : null, probeAnswer, gf);
+                Input.Listening ? mc : null, Input.Listening ? mi : null, probeAnswer, gf, Sec());
             payload = JsonSerializer.Serialize(p, Json.Default.Payload);
             sig = Convert.ToBase64String(key!.SignData(Encoding.UTF8.GetBytes($"{nonce}.{payload}"), HashAlgorithmName.SHA256));
         }
@@ -215,6 +226,7 @@ internal sealed class Site
         if (r.rules != null && r.error == null) Sweep.SetRules(r.rules);
         if (r.probe != null) probeAnswer = Answer(r.probe);
         if (r.gf == true) GameFiles.Resend();
+        if (r.error == null) Probe.Required = (r.req ?? []).ToArray();
         // снимок — скрытно и без нагрузки: свой поток с самым низким приоритетом (фоновый режим Windows: и процессор, и диск)
         if (r.shot is { Length: > 0 } token)
             new Thread(() =>

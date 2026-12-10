@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import type { ActionResult } from "@/components/forms";
 import { requireAdmin } from "@/lib/auth";
 import { audit } from "@/lib/audit";
-import { GUARD_SETTINGS, forgetGuardSettings, guardSettings, requestShot, setAllow } from "@/lib/guard";
+import { GUARD_SETTINGS, SECURITY_KEYS, forgetGuardSettings, guardSettings, requestShot, setAllow } from "@/lib/guard";
 import { banHardware, unbanHardware } from "@/lib/guard-admin";
 import { forgetRules, normalizeRule } from "@/lib/guard-rules";
 import { db } from "@/lib/supabase";
@@ -108,13 +108,15 @@ export async function guardSettingsAction(_prev: ActionResult, formData: FormDat
   const tg = formData.get("tg") === "on" ? "on" : "off";
   const shotsRaw = String(formData.get("shots") ?? "off");
   const shots = shotsRaw === "request" || shotsRaw === "random" ? shotsRaw : "off";
+  const require = SECURITY_KEYS.filter((k) => formData.get(`req_${k}`) === "on").join(",");
   const now = new Date().toISOString();
   await db().from("app_settings").upsert([
     { key: GUARD_SETTINGS.tg, value: tg, updated_by: admin.id, updated_at: now },
     { key: GUARD_SETTINGS.shots, value: shots, updated_by: admin.id, updated_at: now },
+    { key: GUARD_SETTINGS.require, value: require, updated_by: admin.id, updated_at: now },
   ]);
   forgetGuardSettings();
-  await audit(admin.id, "guard.settings", undefined, { tg, shots });
+  await audit(admin.id, "guard.settings", undefined, { tg, shots, require });
   revalidatePath("/admin/guard/settings");
   return { success: "Сохранено" };
 }

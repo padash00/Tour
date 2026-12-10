@@ -30,6 +30,26 @@ export default async function AdminGuardSettingsPage() {
             </span>
           </label>
         </Panel>
+        <Panel title="Защита Windows — требовать, как FACEIT">
+          <div className="space-y-3">
+            {[
+              { key: "sb", title: "Secure Boot", text: "Безопасная загрузка: Windows и драйверы с проверенной подписью с самого старта. Включается в BIOS/UEFI." },
+              { key: "tpm", title: "TPM 2.0", text: "Чип безопасности на материнской плате. Почти у всех ПК с 2017 года, иногда выключен в BIOS." },
+              { key: "hvci", title: "Целостность памяти", text: "Защита ядра от неподписанных драйверов — главный путь читов уровня ядра. Безопасность Windows → Безопасность устройства → Изоляция ядра, нужна перезагрузка." },
+            ].map((o) => (
+              <label key={o.key} className="flex items-start gap-3 text-[15px]">
+                <input type="checkbox" name={`req_${o.key}`} defaultChecked={s.require.includes(o.key as "sb")} className="mt-0.5 size-5 accent-[var(--color-accent)]" />
+                <span>
+                  <span className="font-semibold text-fg">Требовать {o.title}</span>
+                  <span className="block text-fg-2">{o.text}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+          <p className="mt-3 text-[13px] text-fg-3">
+            Без требуемого в лобби и турнирах с античитом нельзя занять место, а сервер отключит через 25 секунд. Guard покажет игроку, что включить, со ссылкой на инструкцию. Сначала проверьте ПК в зале: на старых материнских платах Secure Boot бывает выключен.
+          </p>
+        </Panel>
         <Panel title="Снимки окна игры">
           <div className="space-y-3">
             {SHOTS.map((o) => (

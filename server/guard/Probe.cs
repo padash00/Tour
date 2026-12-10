@@ -118,7 +118,10 @@ internal static class Probe
         return name;
     }
 
-    public sealed record Feature(string name, bool ok);
+    /// <param name="key">sb, tpm, hvci</param><param name="required">сайт требует это для игры с античитом</param>
+    public sealed record Feature(string key, string name, bool ok, bool required = false);
+    /// <summary>что сайт требует включить (из ответа на отметку): sb, tpm, hvci</summary>
+    public static volatile string[] Required = [];
     private static (long at, List<Feature> list)? security;
 
     /// <summary>
@@ -127,16 +130,40 @@ internal static class Probe
     /// </summary>
     public static List<Feature> Security()
     {
-        if (security is { } c && Environment.TickCount64 - c.at < 600_000) return c.list;
+        var req = Required;
+        if (security is { } c && Environment.TickCount64 - c.at < 120_000) return c.list.Select(f => f with { required = req.Contains(f.key) }).ToList();
         var list = new List<Feature>
         {
-            new("Secure Boot", RegDword(@"SYSTEM\CurrentControlSet\Control\SecureBoot\State", "UEFISecureBootEnabled") == 1),
-            new("TPM 2.0", Tpm2()),
-            new("Целостность памяти", RegDword(@"SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity", "Enabled") == 1),
+            new("sb", "Secure Boot", RegDword(@"SYSTEM\CurrentControlSet\Control\SecureBoot\State", "UEFISecureBootEnabled") == 1),
+            new("tpm", "TPM 2.0", Tpm2()),
+            new("hvci", "Целостность памяти", HvciRunning()),
         };
         security = (Environment.TickCount64, list);
-        return list;
+        return list.Select(f => f with { required = req.Contains(f.key) }).ToList();
     }
+
+    /// <summary>
+    /// Состояние проверки подписи Windows (NtQuerySystemInformation 103, без прав администратора): включена ли
+    /// «Целостность памяти» на самом деле (а не только в настройке), режим тестовой подписи и отладки ядра —
+    /// в них Windows загружает неподписанные драйверы, так ставят читы уровня ядра.
+    /// </summary>
+    public static (bool hvci, bool testSign, bool debug) CodeIntegrity()
+    {
+        try
+        {
+            var ci = new CI_INFO { Length = 8 };
+            if (NtQuerySystemInformation(103, ref ci, 8, out _) != 0) return (false, false, false);
+            return ((ci.Options & 0x400) != 0, (ci.Options & 0x2) != 0, (ci.Options & 0x80) != 0);
+        }
+        catch { return (false, false, false); }
+    }
+
+    private static bool HvciRunning() => CodeIntegrity().hvci || RegDword(@"SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity", "Running") == 1;
+
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct CI_INFO { public uint Length, Options; }
+    [System.Runtime.InteropServices.DllImport("ntdll.dll")]
+    private static extern int NtQuerySystemInformation(int cls, ref CI_INFO info, int len, out int ret);
 
     private static int? RegDword(string path, string name)
     {

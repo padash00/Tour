@@ -13,6 +13,7 @@ const REASON: Record<string, string> = {
   banned: "Компьютер заблокирован античитом",
   outdated: "F16 Guard устарел — скачайте новую версию",
   tampered: "F16 Guard на вашем компьютере изменён — скачайте его заново",
+  insecure: "Включите защиту Windows, которую требует античит (Secure Boot, TPM, «Целостность памяти»)",
 };
 
 /**

@@ -67,6 +67,9 @@ main { flex: none; padding: 16px; display: flex; flex-direction: column; gap: 12
 .chip.on svg circle { fill: var(--orange); }
 .chip.off { color: var(--ink-3); }
 .chip.off svg circle { fill: #c5c8ce; }
+.chip.need { color: var(--bad); border-color: var(--bad); }
+.chip.need svg circle { fill: var(--bad); }
+.chip.help { cursor: pointer; color: var(--orange); border-color: var(--orange); font-family: inherit; }
 
 /* строка состояния, как у FACEIT: точка, «Подключено», что сейчас ждём */
 .bar { flex: none; display: flex; align-items: center; gap: 10px; background: var(--night); color: #d7dade; padding: 0 16px; height: 44px; font-size: 13px; }
@@ -105,7 +108,7 @@ main { flex: none; padding: 16px; display: flex; flex-direction: column; gap: 12
   <div class="alert" id="alert" hidden><div><b id="alertTitle"></b><span id="alertText"></span></div></div>
 
   <section class="sec">
-    <h2>Рекомендуемая защита Windows</h2>
+    <h2 id="secTitle">Рекомендуемая защита Windows</h2>
     <div class="chips" id="chips"></div>
   </section>
 </main>
@@ -154,7 +157,11 @@ async function tick() {
   const key = JSON.stringify(d.security);
   if (key !== chipsKey) {
     chipsKey = key;
-    $("chips").innerHTML = d.security.map((f) => `<span class="chip ${f.ok ? "on" : "off"}">${f.ok ? CHECK : CROSS}${f.name}</span>`).join("");
+    $("chips").innerHTML = d.security.map((f) => `<span class="chip ${f.ok ? "on" : f.required ? "need" : "off"}">${f.ok ? CHECK : CROSS}${f.name}${!f.ok && f.required ? " — нужно включить" : ""}</span>`).join("")
+      + (d.security.some((f) => !f.ok && f.required) ? `<button class="chip help" id="secHelp">Как включить →</button>` : "");
+    $("secTitle").textContent = d.security.some((f) => f.required) ? "Защита Windows для игры с античитом" : "Рекомендуемая защита Windows";
+    const h = document.getElementById("secHelp");
+    if (h) h.onclick = () => post("open-help");
   }
   // строка состояния
   const good = d.online && acc && d.status === "ok";
@@ -166,6 +173,7 @@ async function tick() {
     : d.status === "outdated" ? "Обновите F16 Guard"
     : d.status === "wrong_steam" ? "В Steam другой аккаунт"
     : d.status === "no_steam" ? "Запустите Steam"
+    : d.status === "insecure" ? "Включите защиту Windows"
     : d.status !== "ok" ? "Защита не активна"
     : d.cs2 ? "CS2 под защитой" : "Ждём запуска CS2…";
   $("load").innerHTML = d.cpu == null ? "" : `${d.cpu < 0.01 ? "&lt;0.01" : d.cpu.toFixed(2)}% · ${Math.round(d.mem)} МБ`;

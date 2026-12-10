@@ -14,14 +14,14 @@ internal static unsafe class Checks
 {
     private static readonly object gate = new();
     private static List<string> flags = new();
-    private static long modulesAt, windowsAt, handlesAt;
-    private static List<string> moduleFlags = new(), windowFlags = new(), handleFlags = new();
+    private static long modulesAt, windowsAt, handlesAt, driversAt;
+    private static List<string> moduleFlags = new(), windowFlags = new(), handleFlags = new(), driverFlags = new();
     private static readonly Dictionary<string, bool> signedCache = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Проверка на стенде: проверки сразу, без расписания</summary>
     public static List<string> ScanNow()
     {
-        lock (gate) { modulesAt = windowsAt = handlesAt = 0; }
+        lock (gate) { modulesAt = windowsAt = handlesAt = driversAt = 0; }
         return Flags();
     }
 
@@ -36,6 +36,7 @@ internal static unsafe class Checks
                 moduleFlags.Clear();
                 windowFlags.Clear();
                 handleFlags.Clear();
+                driverFlags.Clear();
                 flags = new();
                 return flags;
             }
@@ -43,7 +44,8 @@ internal static unsafe class Checks
             if (now - modulesAt > 30_000) { modulesAt = now; moduleFlags = ScanModules(game.Value); }
             if (now - windowsAt > 10_000) { windowsAt = now; windowFlags = ScanWindows(game.Value); }
             if (now - handlesAt > 30_000) { handlesAt = now; handleFlags = ScanHandles(game.Value); }
-            flags = handleFlags.Concat(moduleFlags).Concat(windowFlags).Distinct().Take(20).ToList();
+            if (now - driversAt > 60_000) { driversAt = now; driverFlags = ScanDrivers(); }
+            flags = driverFlags.Concat(handleFlags).Concat(moduleFlags).Concat(windowFlags).Distinct().Take(20).ToList();
             return flags;
         }
     }
@@ -219,6 +221,50 @@ internal static unsafe class Checks
 
     [StructLayout(LayoutKind.Sequential)]
     private struct HANDLE_ENTRY { public nint Object, Pid, Handle; public uint Access; public ushort Trace, Type; public uint Attributes, Reserved; }
+
+    // ── драйверы: уязвимые драйверы, через которые читы получают доступ к ядру (kdmapper и подобные) ──
+
+    /// <summary>Драйверы, которые загружают ради доступа к памяти ядра; у обычного игрока их нет</summary>
+    private static readonly string[] BadDrivers = ["iqvw64e", "capcom", "gdrv", "dbutil_2_3", "mhyprot", "mhyprot2", "mhyprot3", "physmem", "winio", "winio64", "kprocesshacker", "ksysteminformer", "speedfan", "asio3", "eneio64", "kdmapper", "zemana", "zamguard"];
+
+    /// <summary>только проверка на этом ПК: какие ещё имена считать опасными</summary>
+    private static readonly string[] TestDrivers = (Environment.GetEnvironmentVariable("F16GUARD_TESTDRIVER") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries);
+
+    /// <summary>Загруженные драйверы (диспетчер служб, без прав администратора) — «driver:имя» для известных опасных</summary>
+    public static List<string> ScanDrivers()
+    {
+        var outp = new List<string>();
+        nint scm = OpenSCManagerW(null, null, 0x0004); // SC_MANAGER_ENUMERATE_SERVICE
+        if (scm == 0) return outp;
+        try
+        {
+            uint resume = 0;
+            QueryServiceStatusEx(scm, 0, 0x0000000B, 0x1, null, 0, out uint need, out uint count, ref resume, null); // SERVICE_DRIVER, SERVICE_ACTIVE
+            if (need == 0) return outp;
+            var buf = new byte[need + 4096];
+            resume = 0;
+            fixed (byte* b = buf)
+            {
+                if (!QueryServiceStatusEx(scm, 0, 0x0000000B, 0x1, b, (uint)buf.Length, out _, out count, ref resume, null)) return outp;
+                for (int i = 0; i < count; i++)
+                {
+                    var e = (ENUM_SERVICE_STATUS_PROCESSW*)(b + i * sizeof(ENUM_SERVICE_STATUS_PROCESSW));
+                    string name = new string(e->ServiceName).ToLowerInvariant();
+                    foreach (var bad in BadDrivers.Concat(TestDrivers)) if (name == bad) outp.Add($"driver:{name}");
+                }
+            }
+        }
+        finally { CloseServiceHandle(scm); }
+        return outp;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ENUM_SERVICE_STATUS_PROCESSW { public char* ServiceName; public char* DisplayName; public uint Type, State, Controls, Win32Exit, SpecificExit, CheckPoint, WaitHint, ProcessId, Flags; }
+
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode)] private static extern nint OpenSCManagerW(string? machine, string? db, uint access);
+    [DllImport("advapi32.dll")] private static extern bool CloseServiceHandle(nint h);
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, EntryPoint = "EnumServicesStatusExW")]
+    private static extern bool QueryServiceStatusEx(nint scm, int level, uint type, uint state, byte* buf, uint size, out uint need, out uint count, ref uint resume, string? group);
 
     // ── окна поверх игры и окна, скрытые от записи экрана ──
 

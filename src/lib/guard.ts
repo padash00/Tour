@@ -46,7 +46,7 @@ export function latestClient() {
   }
 }
 
-export type GuardStatus = "ok" | "logged_out" | "no_steam" | "wrong_steam" | "banned" | "outdated" | "tampered";
+export type GuardStatus = "ok" | "logged_out" | "no_steam" | "wrong_steam" | "banned" | "outdated" | "tampered" | "insecure";
 type Device = { id: string; public_key: string; player_id: string | null; banned: boolean; ban_reason: string | null };
 type Account = { id: string; steam_id: string; nickname: string; avatar_url: string | null; created_at: string };
 type Live = { deviceId: string; at: number; status: GuardStatus; cs2: boolean; flags: string[]; ips: string[]; version: string };
@@ -105,15 +105,19 @@ export async function guardEvent(e: { device: string | null; player: string | nu
 }
 
 /** Настройки античита в app_settings (пульт → «Античит» → «Настройки») */
-export const GUARD_SETTINGS = { tg: "GUARD_TG", shots: "GUARD_SHOTS" } as const;
-let settingsCache: { at: number; v: { tg: boolean; shots: "off" | "request" | "random" } } | null = null;
+export const GUARD_SETTINGS = { tg: "GUARD_TG", shots: "GUARD_SHOTS", require: "GUARD_REQUIRE" } as const;
+/** что можно требовать от ПК игрока для игры с античитом */
+export const SECURITY_KEYS = ["sb", "tpm", "hvci"] as const;
+export type SecurityKey = (typeof SECURITY_KEYS)[number];
+let settingsCache: { at: number; v: { tg: boolean; shots: "off" | "request" | "random"; require: SecurityKey[] } } | null = null;
 export async function guardSettings() {
   if (settingsCache && Date.now() - settingsCache.at < 30_000) return settingsCache.v;
   const { data } = await db().from("app_settings").select("key, value").in("key", Object.values(GUARD_SETTINGS));
   const m = new Map((data ?? []).map((r) => [r.key, String(r.value ?? "")]));
   const raw = m.get(GUARD_SETTINGS.shots);
   const shots: "off" | "request" | "random" = raw === "request" || raw === "random" ? raw : "off";
-  const v = { tg: m.get(GUARD_SETTINGS.tg) !== "off", shots };
+  const require = (m.get(GUARD_SETTINGS.require) ?? "").split(",").filter((k): k is SecurityKey => (SECURITY_KEYS as readonly string[]).includes(k));
+  const v = { tg: m.get(GUARD_SETTINGS.tg) !== "off", shots, require };
   settingsCache = { at: Date.now(), v };
   return v;
 }
@@ -227,6 +231,8 @@ type Payload = {
   pr?: string | null;
   /** суммы файлов игры: сборка Steam и файл → SHA-256 */
   gf?: { b?: string; f?: Record<string, string> };
+  /** защита Windows: Secure Boot, TPM 2.0, «Целостность памяти», тестовая подпись и отладка ядра */
+  sec?: { sb?: boolean; tpm?: boolean; hvci?: boolean; ts?: boolean; dbg?: boolean };
 };
 
 /**
@@ -300,6 +306,12 @@ export async function beat(input: BeatIn, rawIp: string | null) {
     }
   }
   const tampered = (hub.tampered.get(id) ?? 0) > now0;
+  // защита Windows: чего не хватает из того, что требует пульт; тестовая подпись и отладка ядра — находка всегда
+  const required = (await guardSettings()).require;
+  const sec = p.sec ?? null;
+  const missing = sec ? required.filter((k) => !sec[k]) : [];
+  if (sec?.ts) siteFlag(id, "kernel:включена тестовая подпись драйверов — Windows грузит неподписанные драйверы");
+  if (sec?.dbg) siteFlag(id, "kernel:включена отладка ядра");
   // ── мышь против прицела (только пока идёт игра и есть 2D-поток матча)
   const from = hub.lastAt.get(id) ?? now0 - BEAT_SECONDS * 1000;
   hub.lastAt.set(id, now0);
@@ -314,6 +326,8 @@ export async function beat(input: BeatIn, rawIp: string | null) {
       ? "tampered"
       : !newer(version, MIN_VERSION)
       ? "outdated"
+      : missing.length && newer(version, "1.3.0")
+        ? "insecure"
       : !acc
         ? "logged_out"
         : !steam
@@ -378,6 +392,8 @@ export async function beat(input: BeatIn, rawIp: string | null) {
     every: BEAT_SECONDS,
     rules: p.rv === rules.v ? null : rules,
     probe: probeOut,
+    // что пульт требует включить: Guard покажет «нужно включить» и ссылку на инструкцию
+    req: required,
     shot,
     gf: gfAsk || null,
     status,

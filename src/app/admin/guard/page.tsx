@@ -19,6 +19,7 @@ const STATUS: Record<string, string> = {
   banned: "ПК заблокирован",
   outdated: "старая версия",
   tampered: "Guard изменён",
+  insecure: "защита Windows не включена",
 };
 
 /** Пульт → «Античит»: игроки с F16 Guard, сначала подозрительные */

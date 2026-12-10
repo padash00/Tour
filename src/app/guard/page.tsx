@@ -58,6 +58,33 @@ const CHECKS = [
   },
 ];
 
+/** Как включить защиту Windows, которую может требовать античит (кнопка «Как включить» в окне Guard ведёт сюда) */
+const SECURITY_HOWTO = [
+  {
+    title: tr("Целостность памяти"),
+    steps: [
+      tr("Пуск → «Безопасность Windows» → «Безопасность устройства» → «Изоляция ядра» → «Сведения об изоляции ядра»."),
+      tr("Включите «Целостность памяти» и перезагрузите компьютер."),
+      tr("Если не включается — Windows покажет несовместимые драйверы: обновите или удалите их и попробуйте снова."),
+    ],
+  },
+  {
+    title: tr("Secure Boot (безопасная загрузка)"),
+    steps: [
+      tr("Проверить: Win+R → msinfo32 → «Состояние безопасной загрузки». Должно быть «Вкл.»."),
+      tr("Включается в BIOS/UEFI (клавиша Del или F2 при включении ПК): раздел Boot или Security → Secure Boot → Enabled."),
+      tr("Если Windows установлена в старом режиме (Legacy/CSM, диск MBR), сначала нужно перевести диск в GPT — лучше доверить это мастеру."),
+    ],
+  },
+  {
+    title: tr("TPM 2.0"),
+    steps: [
+      tr("Проверить: Win+R → tpm.msc. Должно быть «Версия спецификации: 2.0»."),
+      tr("Если «TPM не найден» — включите в BIOS/UEFI: Intel PTT или AMD fTPM → Enabled."),
+    ],
+  },
+];
+
 const FAQ = [
   { q: tr("Нужны права администратора или перезагрузка?"), a: tr("Нет. Guard ставится в папку вашего пользователя, без драйвера и без перезагрузки, и сам обновляется.") },
   {
@@ -89,6 +116,7 @@ const MY: Record<string, { text: string; good?: boolean }> = {
   banned: { text: tr("Компьютер заблокирован в F16 Guard") },
   outdated: { text: tr("Старая версия Guard — скачайте новую") },
   tampered: { text: tr("Guard на вашем компьютере изменён — скачайте его заново с этой страницы") },
+  insecure: { text: tr("Включите защиту Windows, которую требует античит, — как это сделать, ниже") },
 };
 
 function sizeMb(): string | null {
@@ -197,6 +225,21 @@ export default async function GuardPage() {
               ))}
             </ul>
           )}
+        </Section>
+
+        <Section id="security" title={t("Как включить защиту Windows")} description={t("Античит может требовать эти функции, как FACEIT. Guard показывает в своём окне, чего не хватает.")}>
+          <div className="grid gap-4 lg:grid-cols-3">
+            {SECURITY_HOWTO.map((h) => (
+              <div key={h.title} className="rounded-surface border border-line-subtle bg-surface-2 p-5">
+                <div className="mb-2 text-[17px] font-bold text-fg">{t(h.title)}</div>
+                <ol className="list-decimal space-y-1.5 pl-5 text-[15px] text-fg-2">
+                  {h.steps.map((s) => (
+                    <li key={s}>{t(s)}</li>
+                  ))}
+                </ol>
+              </div>
+            ))}
+          </div>
         </Section>
 
         <div className="grid gap-5 lg:grid-cols-2 lg:gap-6">

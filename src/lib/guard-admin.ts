@@ -53,7 +53,7 @@ const DAY = 86_400_000;
 /** с этого счёта игрок попадает в очередь «на разбор» */
 export const QUEUE_SCORE = 4;
 /** сильные находки Guard: подмена Guard, программа в памяти игры, мышь двигает программа, прицел без мыши, подменённые файлы игры */
-const STRONG = ["tamper", "mem", "inject", "aim", "gamefile", "hw"];
+const STRONG = ["tamper", "mem", "inject", "aim", "gamefile", "hw", "kernel", "driver"];
 
 /** от скольких проверенных карт признаки демок вообще учитываются: по одной-двум картам выбросы случайны */
 export const CHECK_MIN_MAPS = 3;
@@ -325,6 +325,10 @@ export function flagText(f: string): string {
     case "inject":
     case "tamper":
       return what;
+    case "kernel":
+      return what;
+    case "driver":
+      return `загружен драйвер, через который читы получают доступ к ядру: ${what}`;
     case "hw":
       return `устройство для читов: ${what}`;
     case "remote":
@@ -376,6 +380,7 @@ export const GUARD_STATUS: Record<string, string> = {
   banned: "ПК заблокирован",
   outdated: "старая версия Guard",
   tampered: "Guard на ПК изменён — не пускаем 10 минут",
+  insecure: "не включена требуемая защита Windows",
 };
 
 /** Строка журнала словами; me — чей это журнал (null — общая лента пульта) */
@@ -393,7 +398,7 @@ export function guardEventText(e: GuardEventRow, me: string | null, nick: Record
     case "logout":
       return { text: "Вышел из аккаунта в Guard" };
     case "status":
-      return { text: `Состояние: ${GUARD_STATUS[String(d.status)] ?? d.status}${d.version ? ` · версия ${d.version}` : ""}`, bad: d.status === "wrong_steam" || d.status === "banned" || d.status === "tampered" };
+      return { text: `Состояние: ${GUARD_STATUS[String(d.status)] ?? d.status}${d.version ? ` · версия ${d.version}` : ""}`, bad: d.status === "wrong_steam" || d.status === "banned" || d.status === "tampered" || d.status === "insecure" };
     case "ip":
       return { text: "Сменился адрес" };
     case "flag":
@@ -430,7 +435,7 @@ export async function guardActivity() {
       .filter((e) => {
         // в ленте — то, что важно: установка, вход, находки, кики, снимки, баны и плохие состояния; «Steam не запущен», «не вошёл» — нет
         if (e.kind === "logout") return false;
-        if (e.kind === "status") return ["wrong_steam", "banned", "tampered", "outdated"].includes(String((e.detail as { status?: string }).status));
+        if (e.kind === "status") return ["wrong_steam", "banned", "tampered", "outdated", "insecure"].includes(String((e.detail as { status?: string }).status));
         return true;
       })
       .map((e) => {
