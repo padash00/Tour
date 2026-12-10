@@ -32,35 +32,85 @@ internal static class Probe
         return id;
     }
 
+    /// <summary>
+    /// Аккаунт Steam, запущенного на этом ПК. Steam, запущенный тем же пользователем Windows, что и Guard, — запись
+    /// ActiveUser в реестре (она точная). Steam от другого пользователя Windows (оболочка компьютерного клуба) — запись
+    /// в нашем реестре старая или её нет, тогда аккаунт, вошедший последним, из config\loginusers.vdf этого steam.exe.
+    /// </summary>
     private static string? SteamIdNow()
     {
-        try
+        var running = RunningSteam();
+        if (running.Count == 0) return null;
+        // Steam нашего пользователя Windows — реестр
+        if (running.Any(r => r.mine))
         {
-            using var key = Registry.CurrentUser.OpenSubKey(@"Software\Valve\Steam\ActiveProcess");
-            if (key?.GetValue("ActiveUser") is int account && account != 0 && Running("steam"))
-                return (SteamBase + (uint)account).ToString();
+            try
+            {
+                using var key = Registry.CurrentUser.OpenSubKey(@"Software\Valve\Steam\ActiveProcess");
+                if (key?.GetValue("ActiveUser") is int account && account != 0) return (SteamBase + (uint)account).ToString();
+            }
+            catch { }
         }
-        catch { }
-        // В компьютерных клубах Steam часто запускает оболочка клуба от другого пользователя Windows — записи в реестре
-        // текущего пользователя нет. Тогда: Steam запущен → аккаунт, вошедший последним, из config\loginusers.vdf
-        // (папка — из реестра или по самому запущенному steam.exe).
-        try { return RecentSteamId(); } catch { return null; }
+        // Steam другого пользователя (клуб) или в реестре пусто — по файлу входов самого запущенного Steam
+        foreach (var r in running.OrderByDescending(r => r.mine))
+        {
+            try { if (RecentSteamId(r.dir) is { } id) return id; } catch { }
+        }
+        return null;
     }
 
-    private static string? RecentSteamId()
+    /// <summary>Запущенные steam.exe: папка и запущен ли он тем же пользователем Windows, что и Guard</summary>
+    private static List<(string dir, bool mine)> RunningSteam()
     {
-        string? dir = SteamDir();
-        if (dir == null)
+        var outp = new List<(string, bool)>();
+        foreach (var p in System.Diagnostics.Process.GetProcessesByName("steam"))
         {
-            foreach (var p in System.Diagnostics.Process.GetProcessesByName("steam"))
+            try
             {
                 string? exe = GameFiles.ExePath(p.Id);
-                p.Dispose();
-                if (exe != null) { dir = Path.GetDirectoryName(exe); break; }
+                // F16GUARD_TESTCLUB — только проверка на этом ПК: считать Steam запущенным другим пользователем (как в клубе)
+                if (exe != null) outp.Add((Path.GetDirectoryName(exe)!, SameUser(p.Id) && Environment.GetEnvironmentVariable("F16GUARD_TESTCLUB") != "1"));
             }
+            catch { }
+            finally { p.Dispose(); }
         }
-        else if (!Running("steam")) return null;
-        if (dir == null) return null;
+        return outp;
+    }
+
+    /// <summary>Процесс запущен тем же пользователем Windows (сверка SID из маркера доступа; чужой — маркер не открыть)</summary>
+    private static unsafe bool SameUser(int pid)
+    {
+        static string? Sid(nint proc)
+        {
+            if (!OpenProcessToken(proc, 0x0008, out nint tok)) return null; // TOKEN_QUERY
+            try
+            {
+                byte* buf = stackalloc byte[256];
+                if (!GetTokenInformation(tok, 1, buf, 256, out _)) return null; // TokenUser
+                nint sid = *(nint*)buf;
+                return ConvertSidToStringSidW(sid, out nint str) ? System.Runtime.InteropServices.Marshal.PtrToStringUni(str) : null;
+            }
+            finally { CloseHandle(tok); }
+        }
+        nint h = OpenProcess(0x1000, false, pid);
+        if (h == 0) return false;
+        try
+        {
+            string? other = Sid(h), mine = Sid(GetCurrentProcess());
+            return other != null && other == mine;
+        }
+        finally { CloseHandle(h); }
+    }
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")] private static extern nint OpenProcess(uint access, bool inherit, int pid);
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")] private static extern bool CloseHandle(nint h);
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")] private static extern nint GetCurrentProcess();
+    [System.Runtime.InteropServices.DllImport("advapi32.dll")] private static extern bool OpenProcessToken(nint proc, uint access, out nint token);
+    [System.Runtime.InteropServices.DllImport("advapi32.dll")] private static extern unsafe bool GetTokenInformation(nint token, int cls, void* info, int len, out int ret);
+    [System.Runtime.InteropServices.DllImport("advapi32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] private static extern bool ConvertSidToStringSidW(nint sid, out nint str);
+
+    private static string? RecentSteamId(string dir)
+    {
         string f = Path.Combine(dir, "config", "loginusers.vdf");
         if (!File.Exists(f)) return null;
         string text = File.ReadAllText(f);

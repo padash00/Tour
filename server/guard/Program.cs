@@ -86,6 +86,7 @@ internal static unsafe class Program
             File.WriteAllLines(Path.Combine(Home, "selftest-checks.txt"), [$"игра: {Checks.GamePid()}", $"время: {gameMs} мс", .. found,
                 $"кэш DNS: {dnsNames} имён, {netMs} мс", .. net,
                 $"папки: {Sweep.LastScanFiles} записей, {Sweep.LastScanMs} мс", .. Sweep.LastScanDetail, .. files,
+                $"Steam на ПК: {Probe.SteamId() ?? "не найден"}",
                 $"защита: {string.Join(", ", Probe.Security().Select(f => $"{f.name} {(f.ok ? "да" : "нет")}"))}",
                 $"подпись ядра: тестовая {(Probe.CodeIntegrity().testSign ? "ВКЛ" : "нет")}, отладка {(Probe.CodeIntegrity().debug ? "ВКЛ" : "нет")}",
                 $"драйверы: {(Checks.ScanDrivers() is { Count: > 0 } dr ? string.Join(", ", dr) : "опасных нет")}",
