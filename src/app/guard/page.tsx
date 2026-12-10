@@ -4,7 +4,7 @@ import { statSync } from "node:fs";
 import path from "node:path";
 import { Download, EyeOff, Gauge, MonitorCheck, ShieldCheck, Wifi } from "lucide-react";
 import { Container, PageTitle, Section, Stack, buttonClass } from "@/components/ds";
-import { PageHead } from "@/components/next/page-head";
+import { GuardHero } from "@/components/guard/hero";
 import { getCurrentPlayer } from "@/lib/auth";
 import { Avatar } from "@/components/ui";
 import { formatDate } from "@/lib/format";
@@ -121,18 +121,7 @@ export default async function GuardPage() {
       <Stack>
         {isNew ? (
           <>
-            <PageHead
-              title={t("F16 Guard — античит")}
-              map="de_nuke"
-              stats={[
-                ...(latest ? [{ value: latest.version, label: t("версия") }] : []),
-                ...(size ? [{ value: `${size} ${t("МБ")}`, label: t("один файл") }] : []),
-                { value: guardOnline(), label: t("сейчас под защитой") },
-              ]}
-            >
-              {download}
-            </PageHead>
-            <p className="max-w-[820px] text-[16px] leading-relaxed text-fg-2">{intro}</p>
+            <GuardHero t={t} version={latest?.version ?? null} size={size} online={guardOnline()} nickname={me?.nickname ?? null} avatar={me?.avatar_url ?? null} />
           </>
         ) : (
           <div>
@@ -161,7 +150,7 @@ export default async function GuardPage() {
           )}
         </Section>
 
-        <Section title={t("Как начать")}>
+        <Section id="how" title={t("Как начать")}>
           <ol className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
             {STEPS.map((s, i) => (
               <li key={s.title} className="flex flex-col gap-2 rounded-surface border border-line-subtle bg-surface-2 p-5">
