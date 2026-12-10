@@ -9,7 +9,7 @@
  * Хранится в памяти процесса сайта, как и сам поток.
  */
 
-type Track = { yaw: number | null; tick: number; buckets: Map<number, number> };
+type Track = { yaw: number | null; tick: number; buckets: Map<number, number>; recent?: number[] };
 
 type AimState = { tracks: Map<string, Track>; strikes: Map<string, { n: number; inj: number; at: number }>; mouseAt?: Map<string, number> };
 const holder = globalThis as { __f16Aim?: AimState };
@@ -43,11 +43,18 @@ export function aimFrame(steam: string, tick: number, yaw: number, alive: boolea
       const s = sec(now);
       t.buckets.set(s, (t.buckets.get(s) ?? 0) + d);
     }
+    // повороты за последние кадры (8 в секунду) — для «рывка» перед убийством
+    t.recent = [...(t.recent ?? []).slice(-2), d];
   }
   t.yaw = yaw;
   t.tick = tick;
   // старше 2 минут — не нужно
   if (t.buckets.size > 150) for (const k of t.buckets.keys()) if (k < sec(now) - 120) t.buckets.delete(k);
+}
+
+/** Поворот прицела за последние ~0,4 с (три кадра потока), ° — большой перед убийством = рывок на цель */
+export function recentTurn(steam: string): number {
+  return (state.tracks.get(steam)?.recent ?? []).reduce((a, d) => a + d, 0);
 }
 
 /** Поворот прицела игрока за отрезок времени, ° (null — потока по нему не было) */

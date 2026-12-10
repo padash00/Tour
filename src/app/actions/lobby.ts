@@ -176,7 +176,9 @@ async function guardProblem(lobby: Lobby, player: Player, t: Awaited<ReturnType<
   // первую минуту после выкладки сайта Guard игроков ещё не отметились — не мешаем
   if (guardWarming()) return null;
   await refreshAllow();
-  if (guardState([player.steam_id])[player.steam_id]?.ok) return null;
+  const st = guardState([player.steam_id], { strict: lobby.settings.guard_strict })[player.steam_id];
+  if (st?.ok) return null;
+  if (st?.reason === "insecure") return t("В этом лобби строгий античит: включите защиту Windows — окно F16 Guard покажет, что именно (tournament.f16-arena.kz/guard#security)");
   return t("В этом лобби включён античит: запустите F16 Guard и войдите своим аккаунтом (tournament.f16-arena.kz/guard)");
 }
 
@@ -794,7 +796,7 @@ export async function startMatch(code: string): Promise<LobbyResult> {
   if (lobby.settings.guard) {
     const { guardState } = await import("@/lib/guard");
     const players = members.filter((m) => isTeamSlot(m.slot as Slot) && m.player);
-    const live = guardState(players.map((m) => m.player!.steam_id));
+    const live = guardState(players.map((m) => m.player!.steam_id), { strict: lobby.settings.guard_strict });
     const missing = players.filter((m) => !live[m.player!.steam_id]?.ok).map((m) => m.player!.nickname);
     if (missing.length) return { error: t("Нет F16 Guard у игроков: {names}", { names: missing.join(", ") }) };
   }

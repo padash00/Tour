@@ -3101,6 +3101,7 @@ export type Database = {
           kk: Json
           knife_round: boolean
           guard: boolean
+          guard_strict: boolean
           side_choice: boolean
           location: string | null
           map_pool: string[]
@@ -3161,6 +3162,7 @@ export type Database = {
           kk?: Json
           knife_round?: boolean
           guard?: boolean
+          guard_strict?: boolean
           side_choice?: boolean
           location?: string | null
           map_pool?: string[]
@@ -3221,6 +3223,7 @@ export type Database = {
           kk?: Json
           knife_round?: boolean
           guard?: boolean
+          guard_strict?: boolean
           side_choice?: boolean
           location?: string | null
           map_pool?: string[]

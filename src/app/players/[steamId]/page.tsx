@@ -1,3 +1,4 @@
+import { guardBadge } from "@/lib/guard-admin";
 import type { Metadata } from "next";
 import { snippet } from "@/lib/seo";
 import { notFound } from "next/navigation";
@@ -56,6 +57,7 @@ export default async function PlayerPage(props: PageProps<"/players/[steamId]">)
   const tab: Tab = sp.tab === "clips" || sp.tab === "mix" || sp.tab === "lobby" ? sp.tab : sp.tab === "me" && own ? "me" : sp.tab === "analysis" && own ? "analysis" : "overview";
   const openClip = typeof sp.clip === "string" ? sp.clip : null;
   const clips = await clipsOfPlayer(player.id, 60, isAdmin(me));
+  const badge = await guardBadge(player.id).catch(() => null);
   const [membership, rows, history, rosters, awards, progress] = await Promise.all([
     getActiveMembership(player.id),
     getStatRows({ playerId: player.id }),
@@ -103,6 +105,7 @@ export default async function PlayerPage(props: PageProps<"/players/[steamId]">)
       facts={[
         { label: t("Турниры"), value: t("{n} карт", { n: agg?.maps ?? 0 }) },
         { label: t("Хайлайты"), value: clips.length, href: href("clips") },
+        ...(badge ? [{ label: t("Античит"), value: badge === "clean" ? t("F16 Guard · чисто") : "F16 Guard", href: "/guard" }] : []),
       ]}
       tabs={
         <nav className="ds-pills flex gap-1.5 overflow-x-auto p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label={t("Разделы профиля")}>

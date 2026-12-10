@@ -243,25 +243,26 @@ assert.deepEqual(await G.registerDevice(d.spki, "a".repeat(64), "1.0.0"), { devi
   ok("Reports count by distinct players; the public ban list shows ban verdicts of still-banned accounts; device rules normalise");
 }
 
-// ── защита Windows по требованию пульта (как FACEIT): без требуемого — insecure; тестовая подпись ядра — находка
+// ── строгий античит (лобби или турнир): ещё и защита Windows; тестовая подпись ядра — находка
 {
   const dv = device();
-  const r = await G.registerDevice(dv.spki, "f".repeat(64), "1.3.0");
+  const r = await G.registerDevice(dv.spki, "f".repeat(64), "1.3.1");
   const did = "deviceId" in r ? r.deviceId! : "";
-  const base = { v: "1.3.1", sec: { sb: true, tpm: true, hvci: false, ts: false, dbg: false } };
-  assert.notEqual((await signedBeat(did, dv, base)).status, "insecure", "nothing is required by default");
-  await sql.query("insert into app_settings(key, value) values('GUARD_REQUIRE', 'hvci') on conflict (key) do update set value = excluded.value");
-  G.forgetGuardSettings();
+  const pl = await one<{ id: string }>("insert into players(steam_id, nickname) values('76561190000000444', 'strict') returning id");
+  await G.confirmLogin((await signedBeat(did, dv, { act: "login", steam: "76561190000000444" })).login!, pl.id);
+  const base = { steam: "76561190000000444", sec: { sb: true, tpm: true, hvci: false, ts: false, dbg: false } };
   const out = await signedBeat(did, dv, base);
-  assert.equal(out.status, "insecure", "memory integrity off while required → insecure");
-  assert.deepEqual(out.req, ["hvci"], "Guard is told what is required");
-  assert.notEqual((await signedBeat(did, dv, { ...base, sec: { ...base.sec, hvci: true } })).status, "insecure", "turned on → passes");
+  assert.equal(out.status, "ok", "an ordinary lobby does not need Windows protection");
+  assert.deepEqual(out.req, ["hvci"], "Guard is told what the strict level needs (memory integrity by default)");
+  const S = "76561190000000444";
+  assert.equal(G.guardState([S])[S].ok, true, "ordinary lobby: passes");
+  assert.equal(G.guardState([S], { strict: true })[S].reason, "insecure", "strict lobby: memory integrity off → insecure");
+  await signedBeat(did, dv, { ...base, sec: { ...base.sec, hvci: true } });
+  assert.equal(G.guardState([S], { strict: true })[S].ok, true, "strict lobby: turned on → passes");
   await signedBeat(did, dv, { ...base, sec: { ...base.sec, hvci: true, ts: true } });
   const ev = await sql.query<{ detail: { flags: string[] } }>("select detail from guard_events where device_id = $1 and kind = 'flag'", [did]);
   assert.ok(ev.rows.some((e) => e.detail.flags.some((f) => f.startsWith("kernel:"))), "test signing of drivers is a find");
-  await sql.query("delete from app_settings where key = 'GUARD_REQUIRE'");
-  G.forgetGuardSettings();
-  ok("Windows security: required features block as «insecure» and are reported to Guard; test signing is a strong find");
+  ok("Strict level: Windows protection only where the host asked for it; test signing is a strong find");
 }
 
 // ── дыры, найденные проверкой: выбить чужого игрока, версия «из будущего», мусор в журнале

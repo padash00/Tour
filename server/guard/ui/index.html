@@ -157,9 +157,9 @@ async function tick() {
   const key = JSON.stringify(d.security);
   if (key !== chipsKey) {
     chipsKey = key;
-    $("chips").innerHTML = d.security.map((f) => `<span class="chip ${f.ok ? "on" : f.required ? "need" : "off"}">${f.ok ? CHECK : CROSS}${f.name}${!f.ok && f.required ? " — нужно включить" : ""}</span>`).join("")
+    $("chips").innerHTML = d.security.map((f) => `<span class="chip ${f.ok ? "on" : f.required ? "need" : "off"}">${f.ok ? CHECK : CROSS}${f.name}${!f.ok && f.required ? " — для строгого античита" : ""}</span>`).join("")
       + (d.security.some((f) => !f.ok && f.required) ? `<button class="chip help" id="secHelp">Как включить →</button>` : "");
-    $("secTitle").textContent = d.security.some((f) => f.required) ? "Защита Windows для игры с античитом" : "Рекомендуемая защита Windows";
+    $("secTitle").textContent = d.security.some((f) => f.required && !f.ok) ? "Защита Windows — нужна в строгих лобби и турнирах" : "Рекомендуемая защита Windows";
     const h = document.getElementById("secHelp");
     if (h) h.onclick = () => post("open-help");
   }

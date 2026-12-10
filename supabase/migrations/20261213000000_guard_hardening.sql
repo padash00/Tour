@@ -16,3 +16,6 @@ alter table public.guard_game_file_devices enable row level security;
 create index if not exists guard_events_created on public.guard_events(created_at desc);
 create index if not exists guard_events_kind_created on public.guard_events(kind, created_at desc);
 create index if not exists guard_reports_created on public.guard_reports(created_at desc);
+
+-- Турнир со строгим античитом: Guard и защита Windows (как в настройках пульта)
+alter table public.tournaments add column if not exists guard_strict boolean not null default false;

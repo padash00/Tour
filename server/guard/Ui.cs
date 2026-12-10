@@ -214,7 +214,7 @@ internal static class Ui
                 }
                 if (rel == "login" && method == "POST") { Send(stream, 200, "text/plain", []); Program.Login(); return; }
                 if (rel == "logout" && method == "POST") { Send(stream, 200, "text/plain", []); Program.Logout(); return; }
-                if (rel == "quit" && method == "POST") { Send(stream, 200, "text/plain", []); Program.Quit(); return; }
+                // «выключить» из окна больше нет: Guard работает, пока установлен (и чужая программа не выключит его по токену из командной строки Edge)
                 if (Files.TryGetValue(rel, out var res))
                 {
                     using var s = Assembly.GetExecutingAssembly().GetManifestResourceStream(res)!;

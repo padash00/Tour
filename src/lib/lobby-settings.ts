@@ -23,6 +23,8 @@ export type LobbySettings = {
   gotv: boolean;
   /** вход на сервер только с запущенным F16 Guard (античит на ПК игрока) */
   guard: boolean;
+  /** строгий античит: ещё и защита Windows (что именно — пульт «Античит → Настройки»: Secure Boot, TPM, «Целостность памяти») */
+  guard_strict: boolean;
   // карты
   best_of: 1 | 3 | 5;
   map_choice: "host" | "veto" | "random";
@@ -108,6 +110,7 @@ export const DEFAULT_SETTINGS: LobbySettings = {
   start: "host",
   gotv: false,
   guard: false,
+  guard_strict: false,
   best_of: 1,
   map_choice: "host",
   maps: ["de_mirage"],
@@ -219,6 +222,7 @@ export function normalizeSettings(input: unknown, base: LobbySettings = DEFAULT_
     start: pick(s.start, ["host", "all_ready"] as const, d.start),
     gotv: bool(s.gotv, d.gotv),
     guard: bool(s.guard, d.guard),
+    guard_strict: bool(s.guard_strict, d.guard_strict) && bool(s.guard, d.guard),
     best_of: pick(Number(s.best_of), [1, 3, 5] as const, d.best_of),
     map_choice: pick(s.map_choice, ["host", "veto", "random"] as const, d.map_choice),
     maps: maps.length ? [...new Set(maps)] : d.maps,
@@ -343,6 +347,7 @@ export function lobbyCvars(s: LobbySettings, bots: number, humans: number): Reco
     bot_difficulty: s.bot_difficulty,
     // наш MatchZy: без живого F16 Guard с того же адреса игрока на сервер не пускает
     matchzy_f16_guard: s.guard ? "true" : "false",
+    matchzy_f16_guard_strict: s.guard && s.guard_strict ? "true" : "false",
   };
   if (bots > 0) {
     // боты добивают команды до нужного числа: всего игроков = люди + боты

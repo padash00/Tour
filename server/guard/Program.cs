@@ -15,7 +15,30 @@ namespace F16Guard;
 internal static unsafe class Program
 {
     public static readonly bool Debug = Environment.GetEnvironmentVariable("F16GUARD_DEBUG") == "1";
-    public static readonly string Home = Environment.GetEnvironmentVariable("F16GUARD_HOME") is { Length: > 0 } h ? h : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "F16Guard");
+    public static readonly string Home = Environment.GetEnvironmentVariable("F16GUARD_HOME") is { Length: > 0 } h ? h : PickHome();
+
+    /// <summary>
+    /// Папка Guard: %LOCALAPPDATA%\F16Guard. Если она недоступна для записи (киоск-профиль, запреты клуба) — %TEMP%\F16Guard,
+    /// в крайнем случае рядом с самим exe. Без записываемой папки нет ключа устройства и журнала.
+    /// </summary>
+    private static string PickHome()
+    {
+        foreach (var root in new[] { Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Path.GetTempPath(), Path.GetDirectoryName(Environment.ProcessPath) ?? "" })
+        {
+            if (string.IsNullOrEmpty(root) || !Path.IsPathRooted(root)) continue;
+            string dir = Path.Combine(root, "F16Guard");
+            try
+            {
+                Directory.CreateDirectory(dir);
+                string probe = Path.Combine(dir, ".write");
+                File.WriteAllText(probe, "1");
+                File.Delete(probe);
+                return dir;
+            }
+            catch { }
+        }
+        return Path.Combine(Path.GetTempPath(), "F16Guard");
+    }
     private static readonly string Installed = Path.Combine(Home, "F16Guard.exe");
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\F16Guard";
@@ -78,7 +101,7 @@ internal static unsafe class Program
             // игра (или процесс, который за неё выдаёт F16GUARD_TESTGAME): снимок окна и суммы файлов
             var bench = Environment.GetEnvironmentVariable("F16GUARD_BENCHSHOT") == "1" ? Shot.Bench() : default;
             var shotPng = Shot.Capture();
-            if (shotPng != null) File.WriteAllBytes(Path.Combine(Home, "selftest-shot.png"), shotPng);
+            if (shotPng != null) File.WriteAllBytes(Path.Combine(Home, "selftest-shot.jpg"), shotPng);
             var gamePid = Checks.GamePid();
             var gameExe = gamePid != null ? GameFiles.ExePath(gamePid.Value) : null;
             var gameRep = gameExe != null ? GameFiles.Compute(gameExe) : null;
@@ -87,6 +110,7 @@ internal static unsafe class Program
                 $"кэш DNS: {dnsNames} имён, {netMs} мс", .. net,
                 $"папки: {Sweep.LastScanFiles} записей, {Sweep.LastScanMs} мс", .. Sweep.LastScanDetail, .. files,
                 $"Steam на ПК: {Probe.SteamId() ?? "не найден"}",
+                $"подпись выпуска: {ReleaseCheck()}",
                 $"защита: {string.Join(", ", Probe.Security().Select(f => $"{f.name} {(f.ok ? "да" : "нет")}"))}",
                 $"подпись ядра: тестовая {(Probe.CodeIntegrity().testSign ? "ВКЛ" : "нет")}, отладка {(Probe.CodeIntegrity().debug ? "ВКЛ" : "нет")}",
                 $"драйверы: {(Checks.ScanDrivers() is { Count: > 0 } dr ? string.Join(", ", dr) : "опасных нет")}",
@@ -99,7 +123,12 @@ internal static unsafe class Program
             return 0;
         }
         string self = Environment.ProcessPath ?? "";
-        if (!string.Equals(Path.GetFullPath(self), Path.GetFullPath(Installed), StringComparison.OrdinalIgnoreCase)) return Install(self, quiet: args.Contains("--update"), keepWindow: args.Contains("--keep-window"));
+        if (!string.Equals(Path.GetFullPath(self), Path.GetFullPath(Installed), StringComparison.OrdinalIgnoreCase))
+        {
+            if (Install(self, quiet: args.Contains("--update"), keepWindow: args.Contains("--keep-window")) == 0) return 0;
+            // установить не дали (запреты клуба, AppLocker) — работаем прямо отсюда, без автозапуска
+            Log("установка не удалась — Guard работает на месте, без автозапуска");
+        }
 
         using var mutex = new Mutex(true, MutexName, out bool first);
         if (!first)
@@ -119,6 +148,7 @@ internal static unsafe class Program
         new Thread(() => { quit.WaitOne(); PostMessageW(window, WM_DESTROY, 0, 0); }) { IsBackground = true }.Start();
         new Thread(BeatLoop) { IsBackground = true }.Start();
         Sweep.Start();
+        Checks.Start();
         Input.Start();
         while (GetMessageW(out var msg, 0, 0, 0) > 0)
         {
@@ -232,7 +262,7 @@ internal static unsafe class Program
         }
         catch (Exception e)
         {
-            MessageBoxW(0, $"Не удалось установить F16 Guard: {e.Message}", "F16 Guard", MB_OK | MB_ICONWARNING);
+            Log($"установка: {e.GetType().Name}: {e.Message}");
             return 1;
         }
     }
@@ -273,7 +303,7 @@ internal static unsafe class Program
         try
         {
             string? file = site.Download(up).GetAwaiter().GetResult();
-            if (file == null) { Log($"обновление {up.version}: сумма файла не сошлась — не ставлю"); return; }
+            if (file == null) { Log($"обновление {up.version}: нет подписи выпуска или сумма не сошлась — не ставлю"); return; }
             updateTried = up.version;
             Log($"обновление {Site.Version} → {up.version}");
             var psi = new ProcessStartInfo(file) { UseShellExecute = false };
@@ -408,6 +438,22 @@ internal static unsafe class Program
     /// <summary>Проводник перезапустился (в клубах оболочка так делает) — значок трея пропал, ставим заново</summary>
     private static readonly uint WM_TASKBARCREATED = RegisterWindowMessageW("TaskbarCreated");
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern uint RegisterWindowMessageW(string name);
+
+    /// <summary>Только проверка на этом ПК: F16GUARD_TESTRELEASE=папка public/guard — сходится ли подпись выпуска</summary>
+    private static string ReleaseCheck()
+    {
+        if (Environment.GetEnvironmentVariable("F16GUARD_TESTRELEASE") is not { Length: > 0 } dir) return "не проверялась";
+        try
+        {
+            string v = File.ReadAllText(Path.Combine(dir, "version.txt")).Trim();
+            string sha = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(Path.Combine(dir, "F16Guard.exe")))).ToLowerInvariant();
+            string sig = File.ReadAllText(Path.Combine(dir, "version.sig")).Trim();
+            bool good = Site.ReleaseSigned(new Update(v, sha, "", sig));
+            bool forged = Site.ReleaseSigned(new Update(v, new string('0', 64), "", sig));
+            return $"{(good ? "сходится" : "НЕ сходится")}, подменённый файл {(forged ? "ПРИНЯТ" : "отклонён")}";
+        }
+        catch (Exception e) { return e.GetType().Name; }
+    }
 
     /// <summary>Открыть адрес в браузере; в киоск-оболочке браузера по умолчанию может не быть — Guard не должен падать</summary>
     public static void OpenUrl(string url)

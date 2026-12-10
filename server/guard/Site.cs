@@ -11,7 +11,7 @@ internal sealed record RegisterIn(string publicKey, string fingerprint, string v
 internal sealed record RegisterOut(string? deviceId, string? error);
 internal sealed record BeatIn(string deviceId, string? nonce, string? payload, string? sig);
 internal sealed record Account(string nickname, string? avatar, string? since, string steam);
-internal sealed record Update(string version, string sha256, string url);
+internal sealed record Update(string version, string sha256, string url, string? sig);
 internal sealed record ProbeReq(long o, int l, string s);
 internal sealed record BeatOut(string? nonce, int? every, string? status, string? ban, string? error, string? login, Account? account, Update? update, Rules? rules, ProbeReq? probe, string? shot, bool? gf, List<string>? req);
 /// <param name="mc">движение мыши от устройств с прошлой отметки</param><param name="mi">движение мыши, вставленное программами</param>
@@ -110,9 +110,29 @@ internal sealed class Site
         return true;
     }
 
-    /// <summary>Скачать новую версию и сверить SHA-256 с тем, что сообщил сайт. null — не вышло</summary>
+    /// <summary>
+    /// Открытый ключ выпусков F16 Guard. Закрытый — только на ПК выпускающего (scripts/guard-sign.mjs), не на сайте:
+    /// даже взломанный сайт не раздаст игрокам чужую программу под видом обновления.
+    /// </summary>
+    private const string ReleaseKey = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEQueR8ye5dhBjr0O7f5QvYT2uq3Bz8i5OrCZKeu+hKgubFn/cX9wxM8piWmYv9zgCBOwwg8R6TxMaozEQtvV/Bg==";
+
+    /// <summary>Подпись выпуска «версия|SHA-256» сходится с зашитым ключом</summary>
+    public static bool ReleaseSigned(Update u)
+    {
+        if (string.IsNullOrEmpty(u.sig)) return false;
+        try
+        {
+            using var k = ECDsa.Create();
+            k.ImportSubjectPublicKeyInfo(Convert.FromBase64String(ReleaseKey), out _);
+            return k.VerifyData(Encoding.UTF8.GetBytes($"{u.version}|{u.sha256.ToLowerInvariant()}"), Convert.FromBase64String(u.sig), HashAlgorithmName.SHA256);
+        }
+        catch { return false; }
+    }
+
+    /// <summary>Скачать новую версию: подпись выпуска нашим ключом и SHA-256 файла. null — не вышло или не наше</summary>
     public async Task<string?> Download(Update u)
     {
+        if (!ReleaseSigned(u)) return null;
         string dir = Path.Combine(Program.Home, "update");
         Directory.CreateDirectory(dir);
         string file = Path.Combine(dir, "F16Guard.exe");
@@ -176,7 +196,7 @@ internal sealed class Site
                 string sum = Convert.ToHexString(SHA256.HashData(png)).ToLowerInvariant();
                 req.Headers.Add("x-sig", Convert.ToBase64String(key!.SignData(Encoding.UTF8.GetBytes($"{token}.{sum}"), HashAlgorithmName.SHA256)));
                 req.Content = new SlowContent(png);
-                req.Content.Headers.ContentType = new("image/png");
+                req.Content.Headers.ContentType = new("image/jpeg");
             }
             using var res = await slow.SendAsync(req);
             Program.Log($"снимок: {(png == null ? "игра не на переднем плане" : $"{png.Length / 1024} КБ")}, сайт {(int)res.StatusCode}");

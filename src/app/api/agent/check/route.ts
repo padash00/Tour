@@ -1,3 +1,4 @@
+import { noteCheckedMap } from "@/lib/guard-admin";
 import { NextResponse, type NextRequest } from "next/server";
 import { CHECK_FILE, saveCheck } from "@/lib/checks";
 import { checkBearer } from "@/lib/server/state";
@@ -22,5 +23,7 @@ export async function PUT(request: NextRequest) {
   if (!body.length || body.length > MAX_BYTES) return NextResponse.json({ error: "size" }, { status: 413 });
   if (body[0] !== 0x1f || body[1] !== 0x8b) return NextResponse.json({ error: "not gzip" }, { status: 400 });
   const problem = await saveCheck({ file, matchzy, map_number: map, at }, body);
+  // проверенная карта — признаки игроков против нормы в журнал античита (и очередь разбора), не дожидаясь, пока кто-то откроет пульт
+  if (!problem) await noteCheckedMap(file).catch(() => {});
   return problem ? NextResponse.json({ error: problem }, { status: 500 }) : NextResponse.json({ ok: true });
 }

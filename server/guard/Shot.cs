@@ -17,6 +17,8 @@ internal static unsafe class Shot
     /// <summary>PNG окна игры; null — игра не запущена или не на переднем плане</summary>
     public static byte[]? Capture()
     {
+        // координаты окна в настоящих пикселях монитора (второй монитор с другим масштабом — иначе снимок сдвинут)
+        try { SetThreadDpiAwarenessContext(-4); } catch { } // PER_MONITOR_AWARE_V2
         // только проверка на этом ПК: окно тестовой «игры» рисуется само в картинку, экран не трогаем
         if (Environment.GetEnvironmentVariable("F16GUARD_TESTSHOT") is { Length: > 0 } t && nint.TryParse(t, out var hw)) return Window(hw);
         int? pid = Checks.GamePid();
@@ -34,7 +36,7 @@ internal static unsafe class Shot
         long sum = 0;
         for (int i = 0; i < px.Length; i += 4 * 97) sum += px[i] + px[i + 1] + px[i + 2];
         if (sum < px.Length / (4 * 97) * 3 * 4) { LastReason = "чёрный кадр (полноэкранный режим)"; return null; }
-        return Png(px, ow, oh);
+        return Jpeg.Encode(px, ow, oh, 70);
     }
 
     /// <summary>
@@ -73,7 +75,7 @@ internal static unsafe class Shot
         var raw = Grab(0, 0, 1920, 1080, out int ow, out int oh);
         long grab = sw.ElapsedMilliseconds;
         sw.Restart();
-        var png = raw == null ? [] : Png(raw, ow, oh);
+        var png = raw == null ? [] : Jpeg.Encode(raw, ow, oh, 70);
         return (grab, sw.ElapsedMilliseconds, png.Length);
     }
 
@@ -90,7 +92,7 @@ internal static unsafe class Shot
             if (!PrintWindow(hw, mem, 1 | 2)) return null; // PW_CLIENTONLY | PW_RENDERFULLCONTENT
             var px = new byte[w * h * 4];
             Marshal.Copy(bits, px, 0, px.Length);
-            return Png(px, w, h);
+            return Jpeg.Encode(px, w, h, 70);
         }
         finally { SelectObject(mem, old); DeleteObject(bmp); DeleteDC(mem); ReleaseDC(0, screen); }
     }
@@ -175,6 +177,7 @@ internal static unsafe class Shot
     }
 
     [DllImport("user32.dll")] private static extern nint GetForegroundWindow();
+    [DllImport("user32.dll")] private static extern nint SetThreadDpiAwarenessContext(nint context);
     [DllImport("user32.dll")] private static extern bool PrintWindow(nint h, nint dc, uint flags);
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint h, out uint pid);
     [DllImport("user32.dll")] private static extern bool GetClientRect(nint h, out RECT r);

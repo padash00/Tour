@@ -26,7 +26,34 @@ internal static unsafe class Checks
     }
 
     /// <summary>Текущие находки — для отметки. Сами проверки идут по своему расписанию</summary>
+    /// <summary>
+    /// Находки для отметки — готовые, без ожидания: сами проверки идут в своём потоке в фоновом режиме Windows
+    /// (Start), чтобы поиск по таблице описателей на слабом ПК не задерживал отметки.
+    /// </summary>
     public static List<string> Flags()
+    {
+        if (!started) return Scan();
+        return snapshot; // без блокировки: идущая проверка не держит отметку
+    }
+
+    private static volatile bool started;
+    private static volatile List<string> snapshot = new();
+
+    public static void Start()
+    {
+        started = true;
+        new Thread(() =>
+        {
+            Native.BackgroundThread(true);
+            while (true)
+            {
+                try { Scan(); } catch (Exception e) { Program.Log($"проверки: {e.GetType().Name}"); }
+                Thread.Sleep(5000);
+            }
+        }) { IsBackground = true, Priority = ThreadPriority.BelowNormal, Name = "checks" }.Start();
+    }
+
+    private static List<string> Scan()
     {
         lock (gate)
         {
@@ -38,6 +65,7 @@ internal static unsafe class Checks
                 handleFlags.Clear();
                 driverFlags.Clear();
                 flags = new();
+                snapshot = flags;
                 return flags;
             }
             long now = Environment.TickCount64;
@@ -46,6 +74,7 @@ internal static unsafe class Checks
             if (now - handlesAt > 120_000) { handlesAt = now; handleFlags = ScanHandles(game.Value); }
             if (now - driversAt > 60_000) { driversAt = now; driverFlags = ScanDrivers(); }
             flags = driverFlags.Concat(handleFlags).Concat(moduleFlags).Concat(windowFlags).Distinct().Take(20).ToList();
+            snapshot = flags;
             return flags;
         }
     }

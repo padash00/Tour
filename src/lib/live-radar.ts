@@ -6,7 +6,8 @@
  * Хранится в памяти процесса сайта (одна копия; после перезапуска сайта — с текущего раунда).
  */
 
-import { aimFrame } from "./guard-aim";
+import { aimFrame, recentTurn } from "./guard-aim";
+import { momentShot } from "./guard";
 
 type P = (number | string | null)[];
 type Round = {
@@ -69,9 +70,17 @@ export function pushLive(key: string, inst: string, msgs: Msg[]) {
           }
         }
         break;
-      case "kill":
+      case "kill": {
         s.current?.kills.push(m.k);
+        // F16 Guard: подозрительный момент — убийство сквозь стену/дым или резкий рывок прицела перед ним → снимок окна игры убийцы
+        const k = m.k as { a?: number | null; wall?: boolean; smoke?: boolean; hs?: boolean } | undefined;
+        const steam = k?.a != null ? d.players[k.a]?.steamid : null;
+        if (steam) {
+          const why = k?.wall ? "убийство сквозь стену" : k?.smoke ? "убийство сквозь дым" : recentTurn(steam) >= 70 && k?.hs ? "рывок прицела в голову" : null;
+          if (why) void momentShot(steam, why);
+        }
         break;
+      }
       case "hurt":
         s.current?.hurts.push(m.h);
         break;

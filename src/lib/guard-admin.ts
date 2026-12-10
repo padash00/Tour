@@ -1,6 +1,6 @@
 import "server-only";
 import { KIND_ORDER, SIGN_LABEL, clubNorm, momentText, flagsOf, getCheck, listChecks, totalsOf, type SignKey } from "./checks";
-import { forgetDevice, guardEvent, guardLive, guardState } from "./guard";
+import { forgetDevice, guardAlert, guardEvent, guardLive, guardState } from "./guard";
 import { db } from "./supabase";
 
 /**
@@ -432,6 +432,8 @@ export function guardEventText(e: GuardEventRow, me: string | null, nick: Record
       return { text: `Находка проверки: ${(d.flags as string[] | undefined)?.map(flagText).join("; ") ?? ""}`, bad: true };
     case "kick":
       return { text: `Сервер отключил из матча: ${d.reason ?? ""}${d.server ? ` (${d.server})` : ""}`, bad: true };
+    case "check":
+      return { text: `Проверка демок (${d.maps ?? "?"} карт, последняя ${d.map ?? ""}): ${((d.signs as string[] | undefined) ?? []).map((k) => SIGN_LABEL[k as SignKey] ?? k).join(", ")}`, bad: ((d.signs as string[] | undefined) ?? []).length >= 2 };
     case "shot":
       return d.none ? { text: `Снимок не сделан: игра была не на переднем плане${d.by ? ` (${d.by})` : ""}` } : { text: `Снимок окна игры${d.by ? ` — ${d.by}` : ""}` };
     case "ban":
@@ -506,4 +508,46 @@ export async function latestShots(limit = 48) {
     groups.set(key, g);
   }
   return [...groups.values()];
+}
+
+/**
+ * Проверка демок прислала новую карту: игрокам этой карты, у кого признаки за нормой клуба (от 3 проверенных карт),
+ * — запись «check» в журнал античита. Новый набор признаков (не такой, как в прошлой записи) — запись и, если признаков
+ * два и больше, сообщение админам. Так подозрительный игрок попадает в ленту и очередь сам.
+ */
+export async function noteCheckedMap(file: string) {
+  checkCache = null;
+  const checks = await checkSummary();
+  const card = (await listChecks()).find((c) => c.file === file);
+  if (!card) return;
+  for (const p of card.players) {
+    const t = checks.totals.find((x) => x.steamid === p.steamid);
+    if (!t || t.maps < CHECK_MIN_MAPS) continue;
+    const signs = flagsOf(t, checks.norm);
+    if (!signs.length) continue;
+    const { data: player } = await db().from("players").select("id").eq("steam_id", p.steamid).maybeSingle();
+    if (!player) continue;
+    const { data: last } = await db().from("guard_events").select("detail").eq("player_id", player.id).eq("kind", "check").order("id", { ascending: false }).limit(1).maybeSingle();
+    const before = ((last?.detail as { signs?: string[] } | null)?.signs ?? []).slice().sort().join(",");
+    if (before === signs.slice().sort().join(",")) continue;
+    await guardEvent({ device: null, player: player.id, steam: p.steamid, kind: "check", detail: { signs, map: card.map, file, maps: t.maps } });
+    if (signs.length >= 2) void guardAlert(player.id, p.steamid, "check", `Проверка демок (${t.maps} карт): ${signs.map((k) => SIGN_LABEL[k]).join(", ")}`);
+  }
+}
+
+/**
+ * Значок в публичном профиле: играет с F16 Guard и за 30 дней у него нет сильных находок и бана — «чисто».
+ * Подозрения публично не показываем (это повод для разбора, а не приговор): есть находки — просто «F16 Guard».
+ */
+export async function guardBadge(playerId: string): Promise<"clean" | "guard" | null> {
+  const { data: devs } = await db().from("guard_devices").select("id").eq("player_id", playerId).limit(5);
+  if (!devs?.length) return null;
+  const since = new Date(Date.now() - 30 * DAY).toISOString();
+  const [{ data: flags }, { data: rev }] = await Promise.all([
+    db().from("guard_events").select("detail").eq("player_id", playerId).eq("kind", "flag").gte("created_at", since).limit(200),
+    db().from("guard_reviews").select("verdict").eq("player_id", playerId).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+  ]);
+  if (rev?.verdict === "ban") return null;
+  const strong = (flags ?? []).some((e) => ((e.detail as { flags?: string[] }).flags ?? []).some((f) => STRONG.includes(f.split(":")[0]) && !/\(\d+ раз\)$/.test(f)));
+  return strong && rev?.verdict !== "clean" ? "guard" : "clean";
 }

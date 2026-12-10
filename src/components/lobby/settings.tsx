@@ -290,6 +290,11 @@ export function AdvancedSettings({
           <Row icon={Icon.shield()} label={t("Только с F16 Guard")} hint={t("Античит: без запущенного F16 Guard сервер не пустит игрока в матч")}>
             <Toggle on={s.guard} disabled={ro} onChange={(v) => patch({ guard: v })} />
           </Row>
+          {s.guard && (
+            <Row icon={Icon.shield()} label={t("Строгий античит")} hint={t("Ещё и защита Windows, как у FACEIT: Secure Boot, TPM 2.0, «Целостность памяти». Старые ПК могут не пройти")}>
+              <Toggle on={s.guard_strict} disabled={ro} onChange={(v) => patch({ guard_strict: v })} />
+            </Row>
+          )}
         </Section>
 
         <Section title={t("Карты")}>

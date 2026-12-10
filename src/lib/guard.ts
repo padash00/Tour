@@ -34,7 +34,7 @@ const LOGIN_MINUTES = 10;
  * Свежая версия Guard для автообновления: public/guard/F16Guard.exe и рядом version.txt (пишет scripts/guard-release).
  * Guard старше — в ответе на отметку адрес и SHA-256 файла: скачивает, сверяет сумму и ставит поверх сам.
  */
-let latestCache: { at: number; mtime: number; v: { version: string; sha256: string; url: string } | null } | null = null;
+let latestCache: { at: number; mtime: number; v: { version: string; sha256: string; url: string; sig: string | null } | null } | null = null;
 export function latestClient() {
   try {
     const dir = path.join(process.cwd(), "public", "guard");
@@ -42,7 +42,12 @@ export function latestClient() {
     const mtime = statSync(exe).mtimeMs;
     if (latestCache && latestCache.mtime === mtime && Date.now() - latestCache.at < 600_000) return latestCache.v;
     const version = readFileSync(path.join(dir, "version.txt"), "utf8").trim();
-    const v = /^\d+\.\d+\.\d+$/.test(version) ? { version, sha256: createHash("sha256").update(readFileSync(exe)).digest("hex"), url: "/guard/F16Guard.exe" } : null;
+    let sig: string | null = null;
+    try {
+      sig = readFileSync(path.join(dir, "version.sig"), "utf8").trim() || null;
+    } catch {}
+    // sig — подпись выпуска (scripts/guard-sign.mjs): Guard без неё обновление не ставит
+    const v = /^\d+\.\d+\.\d+$/.test(version) ? { version, sha256: createHash("sha256").update(readFileSync(exe)).digest("hex"), url: "/guard/F16Guard.exe", sig } : null;
     latestCache = { at: Date.now(), mtime, v };
     return v;
   } catch {
@@ -53,7 +58,7 @@ export function latestClient() {
 export type GuardStatus = "ok" | "logged_out" | "no_steam" | "wrong_steam" | "banned" | "outdated" | "tampered" | "insecure";
 type Device = { id: string; public_key: string; player_id: string | null; banned: boolean; ban_reason: string | null };
 type Account = { id: string; steam_id: string; nickname: string; avatar_url: string | null; created_at: string };
-type Live = { deviceId: string; at: number; status: GuardStatus; cs2: boolean; flags: string[]; ips: string[]; version: string; blind?: boolean };
+type Live = { deviceId: string; at: number; status: GuardStatus; cs2: boolean; flags: string[]; ips: string[]; version: string; blind?: boolean; missing?: string[] };
 
 type Hub = {
   nonces: Map<string, { nonce: string; exp: number }>;
@@ -356,8 +361,10 @@ export async function beat(input: BeatIn, rawIp: string | null) {
   // версия новее выпущенной бывает только у переделанного Guard (уходит от вопроса целостности) — как «устарел»
   const latestNow = latestClient();
   const fakeVersion = !!latestNow && latestNow.version !== version && newer(version, latestNow.version);
-  // защита Windows: чего не хватает из того, что требует пульт; тестовая подпись и отладка ядра — находка всегда
-  const required = (await guardSettings()).require;
+  // защита Windows: чего не хватает для строгого античита (что входит — пульт; по умолчанию «Целостность памяти»).
+  // Обычные лобби это не проверяют — только строгие (guardState(..., { strict })). Тестовая подпись и отладка ядра — находка всегда
+  const set = (await guardSettings()).require;
+  const required: SecurityKey[] = set.length ? set : ["hvci"];
   const sec = p.sec ?? null;
   // не прислал состояние защиты (старый или переделанный Guard) — значит, ничего из требуемого не подтверждено
   const missing = required.filter((k) => !sec?.[k]);
@@ -380,8 +387,6 @@ export async function beat(input: BeatIn, rawIp: string | null) {
       ? "tampered"
       : !newer(version, MIN_VERSION) || fakeVersion
       ? "outdated"
-      : missing.length
-        ? "insecure"
       : !acc
         ? "logged_out"
         : !steam
@@ -408,7 +413,7 @@ export async function beat(input: BeatIn, rawIp: string | null) {
     // Guard на втором ПК того же аккаунта не перебивает свежую исправную запись первого
     const cur = hub.live.get(acc.steam_id);
     if (!(cur && cur.deviceId !== id && cur.status === "ok" && status !== "ok" && Date.now() - cur.at < ALIVE_SECONDS * 1000))
-      hub.live.set(acc.steam_id, { deviceId: id, at: Date.now(), status, cs2: !!p.cs2, flags, ips: allIps, version, blind: !!p.bl });
+      hub.live.set(acc.steam_id, { deviceId: id, at: Date.now(), status, cs2: !!p.cs2, flags, ips: allIps, version, blind: !!p.bl, missing });
   }
   // Guard работает, но не вошёл: только подсказка «войдите в Guard» по Steam на ПК — запись аккаунта (hub.live) не трогаем,
   // иначе любой мог бы прислать чужой Steam и выбить игрока из матча
@@ -497,7 +502,7 @@ export function guardWarming(): boolean {
   return Date.now() - hub.startedAt < 60_000;
 }
 
-export function guardState(steamIds: string[]): Record<string, GuardCheck> {
+export function guardState(steamIds: string[], opts: { strict?: boolean } = {}): Record<string, GuardCheck> {
   const out: Record<string, GuardCheck> = {};
   void refreshAllow();
   for (const s of steamIds) {
@@ -508,6 +513,8 @@ export function guardState(steamIds: string[]): Record<string, GuardCheck> {
     // отметка из пульта: Guard работает, но в клубе не видит Steam (оболочка клуба) — пускаем; чужой Steam, бан, подмена — нет
     // админ отметил вручную: пускаем и без Steam, и с другим аккаунтом Steam (клубы); бан ПК и подменённый Guard — нет
     else if (allowed && (l.status === "no_steam" || l.status === "wrong_steam")) out[s] = { ok: true, reason: "ok", ips: l.ips };
+    // строгий античит (лобби или турнир): ещё и защита Windows
+    else if (opts.strict && l.status === "ok" && (l.missing?.length ?? 0) > 0) out[s] = { ok: false, reason: "insecure", ips: l.ips };
     else out[s] = { ok: l.status === "ok", reason: l.status, ips: l.ips };
   }
   return out;
@@ -627,6 +634,22 @@ async function shotFor(device: string, cs2: boolean, steam: string | null): Prom
   return token;
 }
 
+/**
+ * Снимок в подозрительный момент матча (убийство сквозь стену или дым, рывок прицела в голову) — если снимки включены
+ * «случайно в матче». Guard снимет со следующей отметкой (до 10 с). Не чаще раза в 2 минуты на игрока.
+ */
+export async function momentShot(steam: string, why: string) {
+  try {
+    if ((await guardSettings()).shots !== "random") return;
+    const l = hub.live.get(steam);
+    if (!l || Date.now() - l.at > ALIVE_SECONDS * 1000 || l.status !== "ok") return;
+    const key = `moment:${steam}`;
+    if (Date.now() - (hub.alerts.get(key) ?? 0) < 120_000) return;
+    hub.alerts.set(key, Date.now());
+    if (!hub.shotWanted.has(l.deviceId)) hub.shotWanted.set(l.deviceId, `подозрительный момент: ${why}`);
+  } catch {}
+}
+
 /** Пульт: попросить снимок окна игры с этого устройства (Guard пришлёт со следующей отметкой, если игра на переднем плане) */
 export function requestShot(device: string, by: string) {
   hub.shotWanted.set(device, by);
@@ -651,9 +674,12 @@ export async function acceptShot(input: { device: string; token: string; sig: st
     await guardEvent({ device: input.device, player: d.player_id, kind: "shot", detail: { none: true, by: want.by } });
     return null;
   }
-  if (input.png.length < 100 || input.png.length > 8_000_000 || input.png[0] !== 0x89 || input.png[1] !== 0x50) return "png";
-  const file = `guard-shots/${input.device}/${Date.now()}.png`;
-  const { error } = await db().storage.from(ANALYSIS_BUCKET).upload(file, input.png, { contentType: "image/png", upsert: false });
+  // JPEG (Guard 1.3.1+) или PNG (старые)
+  const jpeg = input.png[0] === 0xff && input.png[1] === 0xd8;
+  const png = input.png[0] === 0x89 && input.png[1] === 0x50;
+  if (input.png.length < 100 || input.png.length > 8_000_000 || (!jpeg && !png)) return "png";
+  const file = `guard-shots/${input.device}/${Date.now()}.${jpeg ? "jpg" : "png"}`;
+  const { error } = await db().storage.from(ANALYSIS_BUCKET).upload(file, input.png, { contentType: jpeg ? "image/jpeg" : "image/png", upsert: false });
   if (error) return "store";
   await guardEvent({ device: input.device, player: d.player_id, kind: "shot", detail: { path: file, by: want.by, size: input.png.length } });
   return null;

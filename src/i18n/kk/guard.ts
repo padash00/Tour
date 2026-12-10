@@ -218,6 +218,13 @@ const kk: Record<string, string> = {
   "Проверить: Win+R → tpm.msc. Должно быть «Версия спецификации: 2.0».": "Тексеру: Win+R → tpm.msc. «Спецификация нұсқасы: 2.0» болуы керек.",
   "Если «TPM не найден» — включите в BIOS/UEFI: Intel PTT или AMD fTPM → Enabled.": "«TPM табылмады» болса — BIOS/UEFI-де қосыңыз: Intel PTT немесе AMD fTPM → Enabled.",
   "Включите защиту Windows, которую требует античит, — как это сделать, ниже": "Античит талап ететін Windows қорғанысын қосыңыз — қалай жасау керектігі төменде",
+  "F16 Guard, строгий": "F16 Guard, қатаң",
+  "Строгий античит": "Қатаң античит",
+  "Ещё и защита Windows, как у FACEIT: Secure Boot, TPM 2.0, «Целостность памяти». Старые ПК могут не пройти":
+    "Сонымен қатар Windows қорғанысы, FACEIT сияқты: Secure Boot, TPM 2.0, «Жад тұтастығы». Ескі ДК өтпеуі мүмкін",
+  "В этом лобби строгий античит: включите защиту Windows — окно F16 Guard покажет, что именно (tournament.f16-arena.kz/guard#security)":
+    "Бұл лоббиде қатаң античит: Windows қорғанысын қосыңыз — F16 Guard терезесі нені екенін көрсетеді (tournament.f16-arena.kz/guard#security)",
+  "F16 Guard · чисто": "F16 Guard · таза",
 };
 
 export default kk;

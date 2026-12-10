@@ -12,7 +12,8 @@ export async function GET(request: NextRequest) {
   // сайт только что перезапущен (выкладка) — Guard игроков ещё не отметились: «не знаю» (сервер никого не трогает)
   if (guardWarming()) return NextResponse.json({ error: "warming" }, { status: 503 });
   await refreshAllow();
-  return NextResponse.json(guardState(ids));
+  // strict=1 — строгий античит матча (лобби или турнир): ещё и защита Windows
+  return NextResponse.json(guardState(ids, { strict: request.nextUrl.searchParams.get("strict") === "1" }));
 }
 
 /** Сервер матча отключил игрока без Guard — запись в журнал античита игрока (пульт → «Античит») */

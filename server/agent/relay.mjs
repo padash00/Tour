@@ -145,7 +145,7 @@ export function createRelay({
       }
       if (req.method === "GET" && url.pathname === "/guard") {
         const ids = (url.searchParams.get("steam") ?? "").split(",").filter((x) => /^7656\d{13}$/.test(x)).slice(0, 64);
-        const r = onGuard && ids.length ? await onGuard(ids).catch(() => null) : null;
+        const r = onGuard && ids.length ? await onGuard(ids, url.searchParams.get("strict") === "1").catch(() => null) : null;
         return send(200, r ?? { unavailable: true });
       }
       if (req.method === "GET" && url.pathname === "/health") return send(200, stats());

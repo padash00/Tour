@@ -112,11 +112,11 @@ function inLane(name, fn) {
 const enforce = createEnforce({ stateDir: STATE_DIR, instances: INSTANCES, rc, log });
 // F16 Guard: MatchZy раз в несколько секунд спрашивает про игроков сервера; одинаковые запросы разных серверов — из кэша
 const guardCache = new Map();
-async function guardCheck(ids) {
-  const key = [...ids].sort().join(",");
+async function guardCheck(ids, strict = false) {
+  const key = [...ids].sort().join(",") + (strict ? "|strict" : "");
   const hit = guardCache.get(key);
   if (hit && Date.now() - hit.at < 3000) return hit.r;
-  const res = await fetch(`${config.siteUrl}/api/agent/guard?steam=${key}`, { headers: { Authorization: `Bearer ${config.token}` }, signal: AbortSignal.timeout(4000) });
+  const res = await fetch(`${config.siteUrl}/api/agent/guard?steam=${[...ids].sort().join(",")}${strict ? "&strict=1" : ""}`, { headers: { Authorization: `Bearer ${config.token}` }, signal: AbortSignal.timeout(4000) });
   if (!res.ok) return null;
   const r = await res.json();
   guardCache.set(key, { at: Date.now(), r });
