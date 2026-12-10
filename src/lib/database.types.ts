@@ -544,6 +544,30 @@ export type Database = {
         }
         Relationships: []
       }
+      guard_rules: {
+        Row: {
+          created_at: string
+          id: number
+          kind: string
+          note: string | null
+          value: string
+        }
+        Insert: {
+          created_at?: string
+          id?: number
+          kind: string
+          note?: string | null
+          value: string
+        }
+        Update: {
+          created_at?: string
+          id?: number
+          kind?: string
+          note?: string | null
+          value?: string
+        }
+        Relationships: []
+      }
       guard_devices: {
         Row: {
           ban_reason: string | null

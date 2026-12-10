@@ -128,3 +128,30 @@ export async function unbanHardware(fingerprint: string, by: string) {
   }
   return (data ?? []).length;
 }
+
+/** Находка Guard словами для журнала: «site:x», «file:Загрузки\a.exe», «hash:…», «dll:…», «overlay:…» */
+export function flagText(f: string): string {
+  const i = f.indexOf(":");
+  const kind = i > 0 ? f.slice(0, i) : f;
+  const what = i > 0 ? f.slice(i + 1) : "";
+  switch (kind) {
+    case "site":
+      return `недавно заходил на ${what}`;
+    case "file":
+      return `файл или папка ${what}`;
+    case "hash":
+      return `известный файл чита ${what}`;
+    case "dll":
+      return `неподписанная DLL в игре ${what}`;
+    case "overlay":
+      return `прозрачное окно поверх игры (${what})`;
+    case "hidden":
+      return `окно, скрытое от записи экрана (${what})`;
+    case "tool":
+      return `инструмент ${what}`;
+    case "title":
+      return `«читерский» заголовок окна (${what})`;
+    default:
+      return f;
+  }
+}

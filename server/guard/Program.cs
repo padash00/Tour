@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -56,7 +57,19 @@ internal static unsafe class Program
             var sw = Stopwatch.StartNew();
             var found = Checks.ScanNow();
             Directory.CreateDirectory(Home);
-            File.WriteAllLines(Path.Combine(Home, "selftest-checks.txt"), [$"игра: {Checks.GamePid()}", $"время: {sw.ElapsedMilliseconds} мс", .. found]);
+            long gameMs = sw.ElapsedMilliseconds;
+            // сеть и папки — по спискам из rules.json (сайт присылает их с отметкой)
+            var rules = JsonSerializer.Deserialize(File.Exists(Path.Combine(Home, "rules.json")) ? File.ReadAllText(Path.Combine(Home, "rules.json")) : "{\"v\":\"\",\"domains\":[],\"files\":[],\"hashes\":[]}", Json.Default.Rules)!;
+            sw.Restart();
+            var dnsNames = Sweep.DnsCache().Count;
+            var net = Sweep.ScanDns(rules);
+            long netMs = sw.ElapsedMilliseconds;
+            var files = Sweep.ScanFiles(rules);
+            var proc = Process.GetCurrentProcess();
+            File.WriteAllLines(Path.Combine(Home, "selftest-checks.txt"), [$"игра: {Checks.GamePid()}", $"время: {gameMs} мс", .. found,
+                $"кэш DNS: {dnsNames} имён, {netMs} мс", .. net,
+                $"папки: {Sweep.LastScanFiles} записей, {Sweep.LastScanMs} мс", .. Sweep.LastScanDetail, .. files,
+                $"процессор всего: {proc.TotalProcessorTime.TotalMilliseconds:0} мс, память: {proc.PeakWorkingSet64 >> 20} МБ"]);
             return 0;
         }
         string self = Environment.ProcessPath ?? "";
@@ -79,6 +92,7 @@ internal static unsafe class Program
         if (args.Contains("--show")) Ui.Show();
         new Thread(() => { quit.WaitOne(); PostMessageW(window, WM_DESTROY, 0, 0); }) { IsBackground = true }.Start();
         new Thread(BeatLoop) { IsBackground = true }.Start();
+        Sweep.Start();
         while (GetMessageW(out var msg, 0, 0, 0) > 0)
         {
             TranslateMessage(ref msg);

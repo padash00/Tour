@@ -7,7 +7,7 @@ import { ActionForm, SubmitButton } from "@/components/forms";
 import { Avatar, EmptyState } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth";
 import { formatDateTime } from "@/lib/format";
-import { guardPlayer, type GuardEventRow } from "@/lib/guard-admin";
+import { flagText, guardPlayer, type GuardEventRow } from "@/lib/guard-admin";
 
 export const metadata: Metadata = { title: "Журнал античита — F16 Control" };
 export const dynamic = "force-dynamic";
@@ -41,7 +41,7 @@ function describe(e: GuardEventRow, me: string, nick: Record<string, string>): {
     case "ip":
       return { text: "Сменился адрес" };
     case "flag":
-      return { text: `Находка проверки: ${(d.flags as string[] | undefined)?.join(", ") ?? ""}`, bad: true };
+      return { text: `Находка проверки: ${(d.flags as string[] | undefined)?.map(flagText).join("; ") ?? ""}`, bad: true };
     case "kick":
       return { text: `Сервер отключил из матча: ${d.reason ?? ""}${d.server ? ` (${d.server})` : ""}`, bad: true };
     case "ban":

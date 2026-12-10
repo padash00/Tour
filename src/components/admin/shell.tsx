@@ -165,6 +165,7 @@ const SEGMENT_LABEL: Record<string, string> = {
   teams: "Команды",
   players: "Игроки",
   guard: "Античит",
+  rules: "Что ищет Guard",
   premium: "Подписки",
   telegram: "Telegram",
   messages: "Жалобы",

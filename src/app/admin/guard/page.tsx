@@ -49,6 +49,12 @@ export default async function AdminGuardPage(props: PageProps<"/admin/guard">) {
             {t.label} <span className="num opacity-70">{t.n}</span>
           </Link>
         ))}
+        <Link
+          href="/admin/guard/rules"
+          className="ml-auto inline-flex h-11 items-center rounded-control bg-surface px-5 text-[15px] font-semibold text-fg-2 shadow-[inset_0_0_0_1px_var(--color-line-subtle)] transition hover:bg-surface-2"
+        >
+          Что ищет Guard
+        </Link>
       </div>
       {list.length === 0 ? (
         <EmptyState compact title={only ? "Подозрительных нет" : "Пока никто не входил в F16 Guard"} />

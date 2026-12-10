@@ -123,6 +123,32 @@ assert.deepEqual(await G.registerDevice(d.spki, "a".repeat(64), "1.0.0"), { devi
   ok("An outdated Guard is refused");
 }
 
+// ── списки поиска: Guard получает их, только когда его версия устарела; правки пульта доходят без новой версии Guard
+{
+  const R = await import("../src/lib/guard-rules");
+  assert.equal(R.normalizeRule("domain", " https://www.Cheat-Shop.example/buy "), "cheat-shop.example");
+  assert.equal(R.normalizeRule("domain", "not a site"), null);
+  assert.equal(R.normalizeRule("file", "My Loader"), "myloader");
+  assert.equal(R.normalizeRule("file", "ab"), null, "too short a name would match everything");
+  assert.equal(R.normalizeRule("hash", "AB".repeat(32)), "ab".repeat(32));
+  const first = await signedBeat(id, d, {});
+  assert.ok(first.rules && first.rules.domains.includes("neverlose.cc") && first.rules.files.includes("neverlose"), "a Guard without lists gets the built-in ones");
+  assert.equal((await signedBeat(id, d, { rv: first.rules!.v })).rules, null, "an up-to-date Guard gets nothing extra");
+  await sql.query("insert into guard_rules(kind, value) values('domain', 'cheat-shop.example')");
+  R.forgetRules();
+  const next = await signedBeat(id, d, { rv: first.rules!.v });
+  assert.ok(next.rules && next.rules.v !== first.rules!.v && next.rules.domains.includes("cheat-shop.example"), "a rule added in the panel reaches Guard");
+  await signedBeat(id, d, { rv: next.rules!.v, flags: ["site:cheat-shop.example (loader.exe)", "file:Загрузки\\neverlose.exe"] });
+  const flag = await one<{ detail: { flags: string[] } }>("select detail from guard_events where device_id = $1 and kind = 'flag' order by id desc limit 1", [id]);
+  assert.deepEqual(flag.detail.flags, ["site:cheat-shop.example (loader.exe)", "file:Загрузки\\neverlose.exe"]);
+  // Guard перезапустился: сначала без находок, потом те же снова — в журнале они не повторяются
+  await signedBeat(id, d, { rv: next.rules!.v, flags: [] });
+  await signedBeat(id, d, { rv: next.rules!.v, flags: ["file:Загрузки\\neverlose.exe"] });
+  assert.equal((await events(id)).filter((k) => k === "flag").length, 1, "the same find is journaled once per PC");
+  assert.equal(A.flagText("site:cheat-shop.example (loader.exe)"), "недавно заходил на cheat-shop.example (loader.exe)");
+  ok("Search lists: sent only when outdated, panel additions reach Guard, network and folder finds land in the journal");
+}
+
 // ── настоящий клиент: подпись .NET (ECDSA P-256, IEEE P1363) проверяется кодом сайта
 const exe = process.env.GUARD_EXE;
 if (exe) {

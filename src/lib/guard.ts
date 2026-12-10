@@ -2,6 +2,7 @@ import "server-only";
 import { createHash, createPublicKey, randomBytes, randomInt, verify } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import path from "node:path";
+import { guardRules } from "./guard-rules";
 import { db } from "./supabase";
 
 /**
@@ -56,9 +57,13 @@ type Hub = {
   seen: Map<string, number>;
   /** последнее записанное в журнал по устройству: статус, Steam, адрес, находки — пишем только изменения */
   last: Map<string, { status: string; steam: string | null; ip: string | null; flags: string }>;
+  /** находки, уже записанные в журнал, по устройству */
+  noted: Map<string, Set<string>>;
 };
 const g = globalThis as { __f16Guard?: Hub };
-const hub: Hub = (g.__f16Guard ??= { nonces: new Map(), live: new Map(), devices: new Map(), accounts: new Map(), seen: new Map(), last: new Map() });
+const hub: Hub = (g.__f16Guard ??= { nonces: new Map(), live: new Map(), devices: new Map(), accounts: new Map(), seen: new Map(), last: new Map(), noted: new Map() });
+// хаб мог остаться от прежней версии кода (горячая перезагрузка) — новые поля добавляем
+hub.noted ??= new Map();
 hub.last ??= new Map();
 
 /** Запись в журнал античита (пульт → «Античит»). Ошибки записи не ломают отметку */
@@ -152,7 +157,7 @@ export async function confirmLogin(code: string, playerId: string): Promise<stri
 }
 
 type BeatIn = { deviceId?: unknown; nonce?: unknown; payload?: unknown; sig?: unknown };
-type Payload = { steam?: string; cs2?: boolean; v?: string; flags?: string[]; lan?: string[]; act?: "login" | "logout" };
+type Payload = { steam?: string; cs2?: boolean; v?: string; flags?: string[]; lan?: string[]; act?: "login" | "logout"; rv?: string };
 
 /**
  * Отметка Guard. Без nonce — только выдать вызов (первая отметка после запуска).
@@ -224,7 +229,11 @@ export async function beat(input: BeatIn, rawIp: string | null) {
   const now = { status, steam, ip: ip && IPV4.test(ip) ? ip : null, flags: [...flags].sort().join(",") };
   if (!was || was.status !== now.status || was.steam !== now.steam) await guardEvent({ device: id, player: d.player_id, steam, kind: "status", detail: { status, version, lan }, ip: now.ip });
   else if (was.ip !== now.ip && now.ip) await guardEvent({ device: id, player: d.player_id, steam, kind: "ip", ip: now.ip });
-  const fresh = flags.filter((f) => !(was?.flags ?? "").split(",").includes(f));
+  // находка пишется один раз на устройство: после перезапуска Guard (пока он заново ищет) та же находка — не новая
+  const noted = hub.noted.get(id) ?? new Set<string>();
+  const fresh = flags.filter((f) => !noted.has(f));
+  for (const f of fresh) noted.add(f);
+  hub.noted.set(id, noted);
   if (fresh.length) await guardEvent({ device: id, player: d.player_id, steam, kind: "flag", detail: { flags: fresh }, ip: now.ip });
   hub.last.set(id, now);
   // в базу — не чаще раза в минуту на устройство
@@ -232,9 +241,12 @@ export async function beat(input: BeatIn, rawIp: string | null) {
     hub.seen.set(id, Date.now());
     await db().from("guard_devices").update({ last_seen_at: new Date().toISOString(), last_steam_id: steam, version }).eq("id", id);
   }
+  // списки поиска — только когда у Guard устаревшие (rv — их версия у него)
+  const rules = await guardRules();
   return {
     nonce: newNonce(id),
     every: BEAT_SECONDS,
+    rules: p.rv === rules.v ? null : rules,
     status,
     ban: d.banned ? d.ban_reason : null,
     login,

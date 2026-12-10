@@ -12,8 +12,8 @@ internal sealed record RegisterOut(string? deviceId, string? error);
 internal sealed record BeatIn(string deviceId, string? nonce, string? payload, string? sig);
 internal sealed record Account(string nickname, string? avatar, string? since, string steam);
 internal sealed record Update(string version, string sha256, string url);
-internal sealed record BeatOut(string? nonce, int? every, string? status, string? ban, string? error, string? login, Account? account, Update? update);
-internal sealed record Payload(string? steam, bool cs2, string v, List<string> lan, List<string> flags, string? act);
+internal sealed record BeatOut(string? nonce, int? every, string? status, string? ban, string? error, string? login, Account? account, Update? update, Rules? rules);
+internal sealed record Payload(string? steam, bool cs2, string v, List<string> lan, List<string> flags, string? act, string? rv);
 internal sealed record Saved(string deviceId, string key);
 
 [JsonSerializable(typeof(RegisterIn))]
@@ -24,6 +24,7 @@ internal sealed record Saved(string deviceId, string key);
 [JsonSerializable(typeof(Saved))]
 [JsonSerializable(typeof(Account))]
 [JsonSerializable(typeof(Update))]
+[JsonSerializable(typeof(Rules))]
 [JsonSourceGenerationOptions(DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 internal partial class Json : JsonSerializerContext;
 
@@ -120,7 +121,7 @@ internal sealed class Site
         string? payload = null, sig = null;
         if (nonce != null)
         {
-            var p = new Payload(Probe.SteamId(), Probe.Cs2Running(), Version, Probe.LanAddresses(), Checks.Flags(), Pending);
+            var p = new Payload(Probe.SteamId(), Probe.Cs2Running(), Version, Probe.LanAddresses(), Checks.Flags().Concat(Sweep.Flags()).Distinct().Take(20).ToList(), Pending, Sweep.Version);
             payload = JsonSerializer.Serialize(p, Json.Default.Payload);
             sig = Convert.ToBase64String(key!.SignData(Encoding.UTF8.GetBytes($"{nonce}.{payload}"), HashAlgorithmName.SHA256));
         }
@@ -147,6 +148,7 @@ internal sealed class Site
         if (r.status != null) Status = r.status;
         Ban = r.ban;
         Update = r.update;
+        if (r.rules != null && r.error == null) Sweep.SetRules(r.rules);
         return true;
     }
 }

@@ -36,3 +36,15 @@ create table if not exists public.guard_events (
 create index if not exists guard_events_player on public.guard_events(player_id, created_at desc);
 create index if not exists guard_events_device on public.guard_events(device_id, created_at desc);
 alter table public.guard_events enable row level security;
+
+-- Списки поиска для Guard, правятся из пульта: сайты продавцов читов и загрузчиков (кэш DNS на ПК), имена и
+-- SHA-256 файлов (Загрузки, Рабочий стол, Документы, AppData). Встроенный стартовый список — в src/lib/guard-rules.ts.
+create table if not exists public.guard_rules (
+  id bigint generated always as identity primary key,
+  kind text not null check (kind in ('domain', 'file', 'hash')),
+  value text not null,
+  note text,
+  created_at timestamptz not null default now(),
+  unique (kind, value)
+);
+alter table public.guard_rules enable row level security;
