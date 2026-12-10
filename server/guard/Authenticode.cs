@@ -40,7 +40,7 @@ internal static unsafe class Authenticode
                     dwUnionChoice = 1,         // WTD_CHOICE_FILE
                     pFile = &file,
                     dwStateAction = 1,         // WTD_STATEACTION_VERIFY
-                    dwProvFlags = 0x80,        // WTD_CACHE_ONLY_URL_RETRIEVAL: без сети
+                    dwProvFlags = 0x10 | 0x1000, // WTD_REVOCATION_CHECK_NONE | WTD_CACHE_ONLY_URL_RETRIEVAL: без сети — в клубах фильтр режет CRL/OCSP, иначе проверка ждала бы таймаут
                 };
                 Guid action = GenericVerifyV2;
                 int r = WinVerifyTrust(-1, &action, &data);

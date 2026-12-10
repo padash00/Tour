@@ -50,6 +50,12 @@ internal static unsafe class Input
     [UnmanagedCallersOnly]
     private static nint Proc(nint h, uint m, nint w, nint l)
     {
+        try { return ProcSafe(h, m, w, l); }
+        catch { return 0; }
+    }
+
+    private static nint ProcSafe(nint h, uint m, nint w, nint l)
+    {
         if (m == WM_INPUT)
         {
             byte* buf = stackalloc byte[64];

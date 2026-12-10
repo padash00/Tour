@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { guardAlert, guardEvent, guardState, refreshAllow } from "@/lib/guard";
+import { guardAlert, guardEvent, guardState, guardWarming, refreshAllow } from "@/lib/guard";
 import { db } from "@/lib/supabase";
 import { checkBearer } from "@/lib/server/state";
 
@@ -9,6 +9,8 @@ export const dynamic = "force-dynamic";
 export async function GET(request: NextRequest) {
   if (!checkBearer(request, "AGENT_TOKEN")) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const ids = (request.nextUrl.searchParams.get("steam") ?? "").split(",").filter((s) => /^7656\d{13}$/.test(s)).slice(0, 64);
+  // сайт только что перезапущен (выкладка) — Guard игроков ещё не отметились: «не знаю» (сервер никого не трогает)
+  if (guardWarming()) return NextResponse.json({ error: "warming" }, { status: 503 });
   await refreshAllow();
   return NextResponse.json(guardState(ids));
 }

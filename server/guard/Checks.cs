@@ -43,7 +43,7 @@ internal static unsafe class Checks
             long now = Environment.TickCount64;
             if (now - modulesAt > 30_000) { modulesAt = now; moduleFlags = ScanModules(game.Value); }
             if (now - windowsAt > 10_000) { windowsAt = now; windowFlags = ScanWindows(game.Value); }
-            if (now - handlesAt > 30_000) { handlesAt = now; handleFlags = ScanHandles(game.Value); }
+            if (now - handlesAt > 120_000) { handlesAt = now; handleFlags = ScanHandles(game.Value); }
             if (now - driversAt > 60_000) { driversAt = now; driverFlags = ScanDrivers(); }
             flags = driverFlags.Concat(handleFlags).Concat(moduleFlags).Concat(windowFlags).Distinct().Take(20).ToList();
             return flags;
@@ -74,7 +74,8 @@ internal static unsafe class Checks
             if (found == null)
             {
                 string? cmd = CommandLine(p.Id);
-                if (cmd == null || !cmd.Contains("-dedicated", StringComparison.OrdinalIgnoreCase)) found = p.Id;
+                // именно отдельный параметр -dedicated (а не «+echo -dedicated» в параметрах запуска игры)
+                if (cmd == null || !cmd.Split(' ', StringSplitOptions.RemoveEmptyEntries).Any(a => a.Trim('"').Equals("-dedicated", StringComparison.OrdinalIgnoreCase))) found = p.Id;
             }
             p.Dispose();
         }
@@ -137,15 +138,50 @@ internal static unsafe class Checks
         return outp;
     }
 
+    /// <summary>DLL, которые подкладывают в папку игры вместо системных (прокси): в папке игры их быть не должно</summary>
+    private static readonly string[] ProxyNames = ["dxgi.dll", "d3d11.dll", "d3d9.dll", "version.dll", "winmm.dll", "dinput8.dll", "winhttp.dll", "xinput1_3.dll", "opengl32.dll"];
+
     public static bool IsTrustedModule(string path)
     {
         if (string.IsNullOrEmpty(path)) return true;
-        foreach (var d in TrustedDirs) if (path.StartsWith(d, StringComparison.OrdinalIgnoreCase)) return true;
         string low = path.ToLowerInvariant();
-        if (low.Contains("\\steamapps\\common\\counter-strike global offensive\\")) return true; // сама игра
-        foreach (var v in KnownVendors) if (low.Contains(v)) return true;
+        // записываемые пользователем места внутри Windows доверия не получают
+        if (low.Contains(@"\windows\temp\") || low.Contains(@"\windows\tasks\")) return false;
+        foreach (var d in TrustedDirs) if (path.StartsWith(d, StringComparison.OrdinalIgnoreCase)) return true;
+        // сама игра — кроме прокси-DLL
+        if (low.Contains(@"\steamapps\common\counter-strike global offensive\")) return !ProxyNames.Contains(Path.GetFileName(low));
+        // производитель — только папкой сразу под Program Files / ProgramData / AppData, а не любым словом в пути
+        // («C:\Users\Hamdi\…» не проходит как «amd», «Загрузки\Discord\cheat.dll» — как Discord)
+        var m = System.Text.RegularExpressions.Regex.Match(low, @"\\(program files[^\\]*|programdata|appdata\\(?:local|roaming))\\([^\\]+)\\");
+        if (m.Success) foreach (var v in KnownVendors) if (m.Groups[2].Value.Contains(v.Trim())) return true;
         return false;
     }
+
+    private static readonly Dictionary<int, bool> allowedPid = new();
+    private static bool AllowedSigned(int pid)
+    {
+        if (allowedPid.TryGetValue(pid, out bool v)) return v;
+        string? exe = GameFiles.ExePath(pid);
+        v = exe == null || exe.StartsWith(Environment.GetFolderPath(Environment.SpecialFolder.Windows), StringComparison.OrdinalIgnoreCase) || SignedOnce(exe);
+        if (allowedPid.Count > 500) allowedPid.Clear();
+        allowedPid[pid] = v;
+        return v;
+    }
+
+    /// <summary>
+    /// Игра запущена от администратора (или другим пользователем), а Guard — нет: Windows не даёт заглянуть в неё
+    /// (модули) и не отдаёт ввод мыши. Сайту — «не вижу», чтобы это не превращалось в ложные находки.
+    /// </summary>
+    public static bool GameBlind(int pid)
+    {
+        if (blindCache.pid == pid && Environment.TickCount64 - blindCache.at < 60_000) return blindCache.blind;
+        nint snap = CreateToolhelp32Snapshot(0x8 | 0x10, (uint)pid);
+        bool blind = snap == -1;
+        if (!blind) CloseHandle(snap);
+        blindCache = (pid, Environment.TickCount64, blind);
+        return blind;
+    }
+    private static (int pid, long at, bool blind) blindCache;
 
     private static bool SignedOnce(string path)
     {
@@ -225,7 +261,8 @@ internal static unsafe class Checks
     // ── драйверы: уязвимые драйверы, через которые читы получают доступ к ядру (kdmapper и подобные) ──
 
     /// <summary>Драйверы, которые загружают ради доступа к памяти ядра; у обычного игрока их нет</summary>
-    private static readonly string[] BadDrivers = ["iqvw64e", "capcom", "gdrv", "dbutil_2_3", "mhyprot", "mhyprot2", "mhyprot3", "physmem", "winio", "winio64", "kprocesshacker", "ksysteminformer", "speedfan", "asio3", "eneio64", "kdmapper", "zemana", "zamguard"];
+    // только однозначные: драйверы утилит ASUS/Gigabyte/RGB, WinIO, SpeedFan, Genshin стоят у честных — их здесь нет
+    private static readonly string[] BadDrivers = ["capcom", "kdmapper", "physmem", "iqvw64e"];
 
     /// <summary>только проверка на этом ПК: какие ещё имена считать опасными</summary>
     private static readonly string[] TestDrivers = (Environment.GetEnvironmentVariable("F16GUARD_TESTDRIVER") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries);
@@ -277,7 +314,12 @@ internal static unsafe class Checks
     };
 
     /// <summary>Инструменты, с которыми рядом с игрой делать нечего: память, отладчики, инжекторы</summary>
-    private static readonly string[] Tools = ["cheatengine", "cheat engine", "x64dbg", "x32dbg", "reclass", "extreme injector", "xenos", "processhacker", "systeminformer", "ida64", "ollydbg"];
+    private static readonly string[] Tools = ["cheatengine", "cheat engine", "x64dbg", "x32dbg", "reclass", "extreme injector", "xenos", "processhacker", "process hacker", "systeminformer", "system informer", "ida64", "ollydbg"];
+    /// <summary>браузеры и мессенджеры: в заголовке вкладки или чата «aimbot» — не находка</summary>
+    private static readonly HashSet<string> TitleSkip = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "chrome", "msedge", "firefox", "opera", "browser", "yandex", "brave", "vivaldi", "discord", "telegram", "whatsapp", "teamspeak", "ts3client_win64", "steamwebhelper", "steam", "code", "notepad", "explorer",
+    };
     private static readonly string[] CheatWords = ["aimbot", "wallhack", "triggerbot", "injector", "cheat menu", "esp hack"];
 
     private static List<string> ScanWindows(int gamePid)
@@ -304,15 +346,18 @@ internal static unsafe class Checks
             string name = Name(pid);
             string low = name.ToLowerInvariant();
             // окно, скрытое от записи экрана (WDA_EXCLUDEFROMCAPTURE) — так прячут меню читов от стримов и скриншотов
-            if (GetWindowDisplayAffinity(h, out uint aff) && aff == 0x11 && !OverlayAllowed.Contains(name)) outp.Add($"hidden:{name}");
+            // разрешённые программы — по имени и подписи файла (чит с именем discord.exe подписи Discord не имеет)
+            bool allowed = OverlayAllowed.Contains(name) && AllowedSigned(pid);
+            if (GetWindowDisplayAffinity(h, out uint aff) && aff == 0x11 && !allowed) outp.Add($"hidden:{name}");
             // прозрачное окно «сквозь которое проходит мышь» поверх окна игры — так рисуют ESP
-            if (game != 0 && !OverlayAllowed.Contains(name))
+            if (game != 0 && !allowed)
             {
                 long ex = GetWindowLongPtrW(h, -20);
                 bool clickThrough = (ex & 0x20) != 0 && (ex & 0x80000) != 0; // WS_EX_TRANSPARENT | WS_EX_LAYERED
                 if (clickThrough && GetWindowRect(h, out var r) && Overlap(r, gameRect) > 0.5) outp.Add($"overlay:{name}");
             }
             foreach (var t in Tools) if (low.Contains(t.Replace(" ", ""))) outp.Add($"tool:{name}");
+            if (TitleSkip.Contains(name)) continue;
             string title = Title(h).ToLowerInvariant();
             foreach (var w in CheatWords) if (title.Contains(w)) outp.Add($"title:{name}");
             foreach (var t in Tools) if (title.Contains(t)) outp.Add($"tool:{name}");

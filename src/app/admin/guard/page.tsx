@@ -67,6 +67,7 @@ export default async function AdminGuardPage(props: PageProps<"/admin/guard">) {
                   <span className="num text-[13px] text-fg-3">
                     {l.version}
                     {l.cs2 ? " · CS2 запущена" : ""}
+                    {l.blind ? " · игра от администратора — внутрь не видно" : ""}
                   </span>
                   {l.flags.length > 0 && (
                     <span className="flex w-full flex-wrap gap-1 pl-7">

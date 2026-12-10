@@ -42,6 +42,28 @@ export type GuardPlayerRow = {
   queue: boolean;
 };
 
+/**
+ * База отдаёт не больше 200 строк за запрос (PGRST_DB_MAX_ROWS) — длинные выборки читаем страницами.
+ * build(from, to) — запрос с .range(from, to); до max строк.
+ */
+async function pageAll<T>(build: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>, max = 20000): Promise<T[]> {
+  const out: T[] = [];
+  for (let from = 0; from < max; from += 200) {
+    const { data, error } = await build(from, from + 199);
+    if (error || !data) break;
+    out.push(...data);
+    if (data.length < 200) break;
+  }
+  return out;
+}
+
+/** .in() по сотням id — иначе адрес запроса превышает предел и ответ приходит пустым */
+async function inChunks<T>(ids: string[], run: (part: string[]) => PromiseLike<{ data: T[] | null }>): Promise<T[]> {
+  const out: T[] = [];
+  for (let i = 0; i < ids.length; i += 100) out.push(...((await run(ids.slice(i, i + 100))).data ?? []));
+  return out;
+}
+
 /** Вердикты разбора словами */
 export const VERDICT: Record<string, { text: string; tone: "ok" | "warn" | "danger" }> = {
   clean: { text: "чист", tone: "ok" },
@@ -53,7 +75,8 @@ const DAY = 86_400_000;
 /** с этого счёта игрок попадает в очередь «на разбор» */
 export const QUEUE_SCORE = 4;
 /** сильные находки Guard: подмена Guard, программа в памяти игры, мышь двигает программа, прицел без мыши, подменённые файлы игры */
-const STRONG = ["tamper", "mem", "inject", "aim", "gamefile", "hw", "kernel", "driver"];
+// «мышь двигает программа» — не сильная: так же выглядят макросы Logitech/Razer, Steam Input, AutoHotkey
+const STRONG = ["tamper", "mem", "aim", "gamefile", "hw", "kernel", "driver"];
 
 /** от скольких проверенных карт признаки демок вообще учитываются: по одной-двум картам выбросы случайны */
 export const CHECK_MIN_MAPS = 3;
@@ -95,7 +118,9 @@ export function scoreOf(input: {
   if (input.reporters) marks.push({ text: `жалобы игроков: ${input.reporters}`, pts: Math.min(4, input.reporters), level: input.reporters >= 2 ? "mid" : "low" });
   const kicks = fresh.filter((e) => e.kind === "kick").length;
   if (kicks) marks.push({ text: `кики сервером: ${kicks}`, pts: Math.min(3, kicks), level: "low" });
-  if (input.sharedWith) marks.push({ text: `ПК общий ещё с ${input.sharedWith} акк.`, pts: 2, level: "mid" });
+  // 1–2 других аккаунта на ПК — похоже на твинк; от 3 — это общий ПК (клуб), не подозрение
+  if (input.sharedWith >= 3) marks.push({ text: `общий ПК (клуб): ещё ${input.sharedWith} акк.`, pts: 0, level: "low" });
+  else if (input.sharedWith) marks.push({ text: `ПК общий ещё с ${input.sharedWith} акк.`, pts: 2, level: "mid" });
   if (fresh.some((e) => e.kind === "status" && (e.detail as { status?: string }).status === "wrong_steam")) marks.push({ text: "в Steam был другой аккаунт", pts: 1, level: "low" });
   return marks.sort((x, y) => y.pts - x.pts);
 }
@@ -116,30 +141,32 @@ export async function checkSummary() {
 async function latestReviews(playerIds: string[]): Promise<Map<string, GuardReview>> {
   const out = new Map<string, GuardReview>();
   if (!playerIds.length) return out;
-  const { data } = await db().from("guard_reviews").select("player_id, verdict, note, created_at, by:players!guard_reviews_by_id_fkey(nickname)").in("player_id", playerIds).order("created_at", { ascending: false }).limit(5000);
-  for (const r of (data ?? []) as unknown as { player_id: string; verdict: GuardReview["verdict"]; note: string | null; created_at: string; by: { nickname: string } | null }[])
+  const data = await inChunks(playerIds, (part) => db().from("guard_reviews").select("player_id, verdict, note, created_at, by:players!guard_reviews_by_id_fkey(nickname)").in("player_id", part).order("created_at", { ascending: false }).limit(200));
+  for (const r of data as unknown as { player_id: string; verdict: GuardReview["verdict"]; note: string | null; created_at: string; by: { nickname: string } | null }[])
     if (!out.has(r.player_id)) out.set(r.player_id, { verdict: r.verdict, note: r.note, by: r.by?.nickname ?? null, at: r.created_at });
   return out;
 }
 
 /** Все игроки с Guard и все, кого проверка демок вывела за норму клуба, — со счётом подозрительности и очередью разбора */
 export async function guardOverview(): Promise<{ rows: GuardPlayerRow[]; devices: number; online: number; queue: number }> {
-  const [{ data: devices }, { data: events }, checks, { data: reports }] = await Promise.all([
-    db().from("guard_devices").select("id, fingerprint, version, banned, ban_reason, created_at, last_seen_at, last_steam_id, player_id"),
-    db().from("guard_events").select("device_id, player_id, kind, detail, created_at").gte("created_at", new Date(Date.now() - 90 * DAY).toISOString()).limit(20000),
+  const since = new Date(Date.now() - 90 * DAY).toISOString();
+  const [devices, events, checks, reports] = await Promise.all([
+    pageAll((a, b) => db().from("guard_devices").select("id, fingerprint, version, banned, ban_reason, created_at, last_seen_at, last_steam_id, player_id").order("id").range(a, b)),
+    // для счёта нужны только находки, кики, входы и смена состояния
+    pageAll((a, b) => db().from("guard_events").select("device_id, player_id, kind, detail, created_at").in("kind", ["flag", "kick", "login", "status"]).gte("created_at", since).order("id", { ascending: false }).range(a, b)),
     checkSummary(),
-    db().from("guard_reports").select("reporter_id, player_id, created_at").gte("created_at", new Date(Date.now() - 90 * DAY).toISOString()).limit(5000),
+    pageAll((a, b) => db().from("guard_reports").select("reporter_id, player_id, created_at").gte("created_at", since).order("id", { ascending: false }).range(a, b), 5000),
   ]);
   // жалобы: разные игроки на каждого
   const reported = new Map<string, { who: Set<string>; last: string }>();
-  for (const r of reports ?? []) {
+  for (const r of reports) {
     const x = reported.get(r.player_id) ?? { who: new Set<string>(), last: "" };
     x.who.add(r.reporter_id);
     if (r.created_at > x.last) x.last = r.created_at;
     reported.set(r.player_id, x);
   }
-  const devs = (devices ?? []) as GuardDeviceRow[];
-  const evs = (events ?? []) as Pick<GuardEventRow, "device_id" | "player_id" | "kind" | "detail" | "created_at">[];
+  const devs = devices as GuardDeviceRow[];
+  const evs = events as Pick<GuardEventRow, "device_id" | "player_id" | "kind" | "detail" | "created_at">[];
   const byId = new Map(devs.map((d) => [d.id, d]));
   // какие игроки входили на каком устройстве (текущая привязка + журнал входов)
   const devicePlayers = new Map<string, Set<string>>();
@@ -165,11 +192,11 @@ export async function guardOverview(): Promise<{ rows: GuardPlayerRow[]; devices
     if (f.length) signs.set(t.steamid, f);
   }
   const playerIds = [...new Set([...[...devicePlayers.values()].flatMap((s) => [...s]), ...reported.keys()])];
-  const [byIdRes, bySteamRes] = await Promise.all([
-    playerIds.length ? db().from("players").select("id, nickname, steam_id, avatar_url").in("id", playerIds) : { data: [] },
-    signs.size ? db().from("players").select("id, nickname, steam_id, avatar_url").in("steam_id", [...signs.keys()]) : { data: [] },
+  const [byId2, bySteam] = await Promise.all([
+    inChunks(playerIds, (part) => db().from("players").select("id, nickname, steam_id, avatar_url").in("id", part)),
+    inChunks([...signs.keys()], (part) => db().from("players").select("id, nickname, steam_id, avatar_url").in("steam_id", part)),
   ]);
-  const players = [...new Map([...(byIdRes.data ?? []), ...(bySteamRes.data ?? [])].map((p) => [p.id, p])).values()];
+  const players = [...new Map([...byId2, ...bySteam].map((p) => [p.id, p])).values()];
   const live = guardState(players.map((p) => p.steam_id));
   const reviews = await latestReviews(players.map((p) => p.id));
   const rows: GuardPlayerRow[] = players.map((p) => {

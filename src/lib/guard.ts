@@ -1,5 +1,5 @@
 import "server-only";
-import { createHash, createPublicKey, randomBytes, randomInt, verify } from "node:crypto";
+import { createHash, createHmac, createPublicKey, randomBytes, randomInt, verify } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { ANALYSIS_BUCKET } from "./analysis";
@@ -23,7 +23,11 @@ export const BEAT_SECONDS = 10;
 /** отметка считается живой столько секунд: пара пропущенных из-за сети отметок не выкидывает игрока */
 export const ALIVE_SECONDS = 35;
 /** Минимальная версия клиента: версии со старым протоколом не пускаем */
-export const MIN_VERSION = "1.0.0";
+/**
+ * Минимальная версия Guard. Равна выпущенной: старые версии и те, что выдают себя за старые (чтобы обойти вопрос
+ * целостности и требования защиты), — «устарел»; настоящий Guard обновляется сам за секунды.
+ */
+export const MIN_VERSION = "1.3.1";
 const LOGIN_MINUTES = 10;
 
 /**
@@ -49,7 +53,7 @@ export function latestClient() {
 export type GuardStatus = "ok" | "logged_out" | "no_steam" | "wrong_steam" | "banned" | "outdated" | "tampered" | "insecure";
 type Device = { id: string; public_key: string; player_id: string | null; banned: boolean; ban_reason: string | null };
 type Account = { id: string; steam_id: string; nickname: string; avatar_url: string | null; created_at: string };
-type Live = { deviceId: string; at: number; status: GuardStatus; cs2: boolean; flags: string[]; ips: string[]; version: string };
+type Live = { deviceId: string; at: number; status: GuardStatus; cs2: boolean; flags: string[]; ips: string[]; version: string; blind?: boolean };
 
 type Hub = {
   nonces: Map<string, { nonce: string; exp: number }>;
@@ -67,7 +71,7 @@ type Hub = {
   /** время прошлой подписанной отметки устройства — отрезок для сравнения мыши с прицелом */
   lastAt: Map<string, number>;
   /** проверка целостности: что Guard должен ответить, когда спросили, сколько раз не ответил */
-  probes: Map<string, { expect: string; at: number; missed: number }>;
+  probes: Map<string, { expect: string; at: number; missed: number; ask: { o: number; l: number; s: string } }>;
   /** Guard не прошёл проверку целостности — до этого времени статус tampered */
   tampered: Map<string, number>;
   /** находки, которые нашёл сам сайт (файлы игры, мышь), по устройству */
@@ -77,13 +81,31 @@ type Hub = {
   shotWanted: Map<string, string>;
   /** какие суммы файлов игры устройство уже учло (build|name|sha) */
   filesSeen: Set<string>;
+  /** id, которых нет в базе (мусорные отметки) — помним минуту */
+  missing: Map<string, number>;
+  /** сколько записей о находках устройство сделало сегодня */
+  flagCount: Map<string, { day: number; n: number }>;
+  /** использованные вызовы (повтор отметки) */
+  usedNonces: Map<string, number>;
+  /** Guard работает, но не вошёл в аккаунт: по Steam на его ПК — только подсказка «войдите в Guard», чужую запись не трогает */
+  unlinked: Map<string, Live>;
+  /** адреса аккаунта за последние 10 минут (смена адреса у провайдера, два канала в клубе) */
+  ipHist: Map<string, Map<string, number>>;
+  /** когда запущен этот процесс сайта: первые секунды после выкладки Guard ещё не успели отметиться */
+  startedAt: number;
   /** у каких устройств уже просили суммы файлов игры; когда последний раз задавали вопрос целостности */
   filesAsked: Set<string>;
   probeAt: Map<string, number>;
 };
 const g = globalThis as { __f16Guard?: Hub };
-const hub: Hub = (g.__f16Guard ??= { nonces: new Map(), live: new Map(), devices: new Map(), accounts: new Map(), seen: new Map(), last: new Map(), noted: new Map(), alerts: new Map(), lastAt: new Map(), probes: new Map(), tampered: new Map(), siteFlags: new Map(), shots: new Map(), shotWanted: new Map(), filesSeen: new Set(), filesAsked: new Set(), probeAt: new Map() });
+const hub: Hub = (g.__f16Guard ??= { nonces: new Map(), live: new Map(), devices: new Map(), accounts: new Map(), seen: new Map(), last: new Map(), noted: new Map(), alerts: new Map(), lastAt: new Map(), probes: new Map(), tampered: new Map(), siteFlags: new Map(), shots: new Map(), shotWanted: new Map(), filesSeen: new Set(), filesAsked: new Set(), probeAt: new Map(), usedNonces: new Map(), flagCount: new Map(), missing: new Map(), unlinked: new Map(), ipHist: new Map(), startedAt: Date.now() });
 hub.filesAsked ??= new Set();
+hub.usedNonces ??= new Map();
+hub.flagCount ??= new Map();
+hub.missing ??= new Map();
+hub.unlinked ??= new Map();
+hub.ipHist ??= new Map();
+hub.startedAt ??= Date.now();
 hub.probeAt ??= new Map();
 hub.alerts ??= new Map();
 hub.lastAt ??= new Map();
@@ -144,11 +166,29 @@ const newer = (a: string, b: string) => {
   for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
   return true;
 };
+/**
+ * Вызов без состояния: HMAC(устройство.время) секретом сайта. Переживает перезапуск и смену контейнера при выкладке —
+ * иначе после выкладки первая отметка каждого Guard отклонялась бы как «старый вызов». Повтор той же отметки
+ * отсекается памятью использованных вызовов (пока живёт процесс), подделать вызов без секрета нельзя.
+ */
+const NONCE_TTL = (BEAT_SECONDS * 3 + 10) * 1000;
+const nonceKey = () => process.env.SESSION_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || "f16-guard";
 const newNonce = (deviceId: string) => {
-  const nonce = randomBytes(18).toString("base64url");
-  hub.nonces.set(deviceId, { nonce, exp: Date.now() + (BEAT_SECONDS * 3 + 10) * 1000 });
-  return nonce;
+  const at = Date.now().toString(36);
+  const salt = randomBytes(6).toString("base64url");
+  return `${at}.${salt}.${createHmac("sha256", nonceKey()).update(`${deviceId}.${at}.${salt}`).digest("base64url").slice(0, 24)}`;
 };
+function nonceValid(deviceId: string, nonce: string): boolean {
+  const [at, salt, mac] = nonce.split(".");
+  if (!at || !salt || !mac) return false;
+  const t = parseInt(at, 36);
+  if (!Number.isFinite(t) || Date.now() - t > NONCE_TTL || t - Date.now() > 5000) return false;
+  const want = createHmac("sha256", nonceKey()).update(`${deviceId}.${at}.${salt}`).digest("base64url").slice(0, 24);
+  if (want !== mac || hub.usedNonces.has(nonce)) return false;
+  hub.usedNonces.set(nonce, t);
+  if (hub.usedNonces.size > 20000) for (const [k, v] of hub.usedNonces) if (Date.now() - v > NONCE_TTL) hub.usedNonces.delete(k);
+  return true;
+}
 const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/;
 const CODE_ABC = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const forget = (id: string) => hub.devices.delete(id);
@@ -158,8 +198,15 @@ export const forgetDevice = forget;
 async function device(id: string): Promise<Device | null> {
   const c = hub.devices.get(id);
   if (c && Date.now() - c.at < 60_000) return c.d;
+  // неизвестный id не дёргает базу на каждую отметку
+  const miss = hub.missing.get(id);
+  if (miss && Date.now() - miss < 60_000) return null;
   const { data } = await db().from("guard_devices").select("id, public_key, player_id, banned, ban_reason").eq("id", id).maybeSingle();
-  if (!data) return null;
+  if (!data) {
+    hub.missing.set(id, Date.now());
+    if (hub.missing.size > 5000) hub.missing.clear();
+    return null;
+  }
   hub.devices.set(id, { d: data, at: Date.now() });
   return data;
 }
@@ -233,6 +280,8 @@ type Payload = {
   gf?: { b?: string; f?: Record<string, string> };
   /** защита Windows: Secure Boot, TPM 2.0, «Целостность памяти», тестовая подпись и отладка ядра */
   sec?: { sb?: boolean; tpm?: boolean; hvci?: boolean; ts?: boolean; dbg?: boolean };
+  /** игра запущена от администратора: Guard не видит её изнутри */
+  bl?: boolean;
 };
 
 /**
@@ -253,9 +302,7 @@ export async function beat(input: BeatIn, rawIp: string | null) {
     hub.tampered.delete(id);
     return { nonce: newNonce(id), every: BEAT_SECONDS };
   }
-  const want = hub.nonces.get(id);
-  hub.nonces.delete(id);
-  if (!want || want.nonce !== input.nonce || want.exp < Date.now()) return { nonce: newNonce(id), every: BEAT_SECONDS, error: "nonce" as const };
+  if (!nonceValid(id, String(input.nonce))) return { nonce: newNonce(id), every: BEAT_SECONDS, error: "nonce" as const };
   const payload = String(input.payload ?? "");
   let good = false;
   try {
@@ -288,7 +335,8 @@ export async function beat(input: BeatIn, rawIp: string | null) {
   const acc = await account(d.player_id);
   const steam = typeof p.steam === "string" && /^7656\d{13}$/.test(p.steam) ? p.steam : null;
   const version = String(p.v ?? "0").slice(0, 20);
-  // ── проверка целостности Guard: ответ на прошлый вопрос
+  // ── проверка целостности Guard: ответ на прошлый вопрос. Вопрос повторяется в каждом ответе, пока Guard не ответит
+  // (ответ мог потеряться в сети). Неверный ответ — Guard изменён: не пускаем 10 минут. Долгое молчание — только находка
   const now0 = Date.now();
   const probe = hub.probes.get(id);
   if (probe) {
@@ -298,35 +346,41 @@ export async function beat(input: BeatIn, rawIp: string | null) {
         hub.tampered.set(id, now0 + TAMPER_MS);
         siteFlag(id, "tamper:Guard на ПК изменён");
       }
-    } else if (++probe.missed >= 6) {
-      // ответа нет минуту, хотя отметки идут — переделанный Guard молчит
+    } else if (++probe.missed >= 12) {
+      // две минуты отметки идут, а ответа нет — переделанный Guard молчит
       hub.probes.delete(id);
-      hub.tampered.set(id, now0 + TAMPER_MS);
       siteFlag(id, "tamper:Guard не отвечает на проверку");
     }
   }
   const tampered = (hub.tampered.get(id) ?? 0) > now0;
+  // версия новее выпущенной бывает только у переделанного Guard (уходит от вопроса целостности) — как «устарел»
+  const latestNow = latestClient();
+  const fakeVersion = !!latestNow && latestNow.version !== version && newer(version, latestNow.version);
   // защита Windows: чего не хватает из того, что требует пульт; тестовая подпись и отладка ядра — находка всегда
   const required = (await guardSettings()).require;
   const sec = p.sec ?? null;
-  const missing = sec ? required.filter((k) => !sec[k]) : [];
+  // не прислал состояние защиты (старый или переделанный Guard) — значит, ничего из требуемого не подтверждено
+  const missing = required.filter((k) => !sec?.[k]);
   if (sec?.ts) siteFlag(id, "kernel:включена тестовая подпись драйверов — Windows грузит неподписанные драйверы");
   if (sec?.dbg) siteFlag(id, "kernel:включена отладка ядра");
   // ── мышь против прицела (только пока идёт игра и есть 2D-поток матча)
-  const from = hub.lastAt.get(id) ?? now0 - BEAT_SECONDS * 1000;
+  // отрезок для сравнения — не длиннее 15 с: Guard считает мышь только с прошлой отметки, а после пропущенных отметок
+  // окно на сайте длиннее — повороты за минуту против мыши за 10 секунд дали бы ложное «без мыши»
+  const from = Math.max(hub.lastAt.get(id) ?? 0, now0 - 15_000);
   hub.lastAt.set(id, now0);
   const accSteam = (await account(d.player_id))?.steam_id;
   if (accSteam && typeof p.mc === "number" && typeof p.mi === "number") for (const f of aimCheck(accSteam, p.mc, p.mi, from, now0)) siteFlag(id, f);
   // ── файлы игры
-  if (p.gf?.f && typeof p.gf.b === "string") for (const f of await gameFiles(id, p.gf.b.slice(0, 20), p.gf.f)) siteFlag(id, f);
+  // суммы файлов игры — только от устройств, вошедших в аккаунт (иначе пустые устройства «накрутили» бы большинство)
+  if (d.player_id && p.gf?.f && typeof p.gf.b === "string") for (const f of await gameFiles(id, p.gf.b.slice(0, 20), p.gf.f)) siteFlag(id, f);
 
   const status: GuardStatus = d.banned
     ? "banned"
     : tampered
       ? "tampered"
-      : !newer(version, MIN_VERSION)
+      : !newer(version, MIN_VERSION) || fakeVersion
       ? "outdated"
-      : missing.length && newer(version, "1.3.0")
+      : missing.length
         ? "insecure"
       : !acc
         ? "logged_out"
@@ -335,12 +389,33 @@ export async function beat(input: BeatIn, rawIp: string | null) {
           : steam !== acc.steam_id
             ? "wrong_steam"
             : "ok";
-  const flags = [...new Set([...(hub.siteFlags.get(id) ?? []), ...(Array.isArray(p.flags) ? p.flags.map(String).slice(0, 20) : [])])].slice(0, 30);
+  // находки от Guard — только известных видов и короткие: переделанный клиент не зальёт журнал мусором
+  const clientFlags = (Array.isArray(p.flags) ? p.flags : [])
+    .map(String)
+    .filter((f) => CLIENT_FLAGS.includes(f.split(":")[0]))
+    .map((f) => f.slice(0, 160))
+    .slice(0, 20);
+  const flags = [...new Set([...(hub.siteFlags.get(id) ?? []), ...clientFlags])].slice(0, 30);
   const lan = Array.isArray(p.lan) ? p.lan.map(String).filter((x) => IPV4.test(x)).slice(0, 8) : [];
   const ips = [...new Set([...(ip && IPV4.test(ip) ? [ip] : []), ...lan])];
-  if (acc) hub.live.set(acc.steam_id, { deviceId: id, at: Date.now(), status, cs2: !!p.cs2, flags, ips, version });
-  // Guard работает, но не вошёл: по Steam на этом ПК сайт подскажет «войдите в Guard», а не «запустите» (пускать — нет)
-  else if (steam) hub.live.set(steam, { deviceId: id, at: Date.now(), status: status === "ok" ? "logged_out" : status, cs2: !!p.cs2, flags, ips, version });
+  if (acc) {
+    // адреса аккаунта за 10 минут: у провайдера или в клубе с двумя каналами внешний адрес меняется
+    const hist = hub.ipHist.get(acc.steam_id) ?? new Map<string, number>();
+    for (const x of ips) hist.set(x, Date.now());
+    for (const [x, t] of hist) if (Date.now() - t > 10 * 60_000) hist.delete(x);
+    hub.ipHist.set(acc.steam_id, hist);
+    const allIps = [...hist.keys()].slice(0, 12);
+    // Guard на втором ПК того же аккаунта не перебивает свежую исправную запись первого
+    const cur = hub.live.get(acc.steam_id);
+    if (!(cur && cur.deviceId !== id && cur.status === "ok" && status !== "ok" && Date.now() - cur.at < ALIVE_SECONDS * 1000))
+      hub.live.set(acc.steam_id, { deviceId: id, at: Date.now(), status, cs2: !!p.cs2, flags, ips: allIps, version, blind: !!p.bl });
+  }
+  // Guard работает, но не вошёл: только подсказка «войдите в Guard» по Steam на ПК — запись аккаунта (hub.live) не трогаем,
+  // иначе любой мог бы прислать чужой Steam и выбить игрока из матча
+  else if (steam) {
+    hub.unlinked.set(steam, { deviceId: id, at: Date.now(), status: status === "ok" ? "logged_out" : status, cs2: !!p.cs2, flags, ips, version });
+    if (hub.unlinked.size > 5000) for (const [k, v] of hub.unlinked) if (Date.now() - v.at > ALIVE_SECONDS * 1000) hub.unlinked.delete(k);
+  }
   // журнал: смена состояния, Steam на ПК, внешнего адреса, новые находки проверок
   const was = hub.last.get(id);
   const now = { status, steam, ip: ip && IPV4.test(ip) ? ip : null, flags: [...flags].sort().join(",") };
@@ -356,11 +431,16 @@ export async function beat(input: BeatIn, rawIp: string | null) {
   const fresh = flags.filter((f) => !noted.has(f));
   for (const f of fresh) noted.add(f);
   hub.noted.set(id, noted);
-  if (fresh.length) {
+  // не больше 30 записей о находках на устройство в сутки
+  const day = Math.floor(Date.now() / 86_400_000);
+  const cnt = hub.flagCount.get(id);
+  const used = cnt?.day === day ? cnt.n : 0;
+  if (fresh.length && used < 30) {
+    hub.flagCount.set(id, { day, n: used + 1 });
     await guardEvent({ device: id, player: d.player_id, steam, kind: "flag", detail: { flags: fresh }, ip: now.ip });
     // удалённый доступ (в клубах на всех ПК) — без сообщения админам
     // в Telegram — только сильные находки (подмена Guard, память игры, мышь программой, прицел без мыши, файлы игры, устройства)
-    const loud = fresh.filter((f) => ["tamper", "mem", "inject", "aim", "gamefile", "hw"].includes(f.split(":")[0]));
+    const loud = fresh.filter((f) => ["tamper", "mem", "aim", "gamefile", "hw", "kernel", "driver"].includes(f.split(":")[0]));
     if (loud.length) void guardAlert(d.player_id, steam, "flag", `Находка проверки: ${loud.join("; ")}`);
   }
   hub.last.set(id, now);
@@ -374,10 +454,12 @@ export async function beat(input: BeatIn, rawIp: string | null) {
   // новый вопрос целостности — раз в минуту, если это свежая версия (её файл есть у сайта)
   const latest = latestClient();
   let probeOut: { o: number; l: number; s: string } | null = null;
-  if (latest && latest.version === version && newer(version, "1.2.0") && !hub.probes.has(id) && now0 - (hub.probeAt.get(id) ?? 0) > 60_000) {
+  const pending = hub.probes.get(id);
+  if (pending) probeOut = pending.ask;
+  else if (latest && latest.version === version && newer(version, "1.2.0") && now0 - (hub.probeAt.get(id) ?? 0) > 60_000) {
     const q = makeProbe();
     if (q) {
-      hub.probes.set(id, { expect: q.expect, at: now0, missed: 0 });
+      hub.probes.set(id, { expect: q.expect, at: now0, missed: 0, ask: q.ask });
       hub.probeAt.set(id, now0);
       probeOut = q.ask;
     }
@@ -410,13 +492,19 @@ export async function beat(input: BeatIn, rawIp: string | null) {
 export type GuardCheck = { ok: boolean; reason: GuardStatus | "offline"; ips: string[] };
 
 /** Для сервера матча: у этих Steam (аккаунтов сайта) сейчас живой чистый Guard и с каких адресов. Адрес сверяет сам сервер */
+/** Сайт только что запущен (выкладка): Guard игроков ещё не успели отметиться — не судим, пока не пройдёт минута */
+export function guardWarming(): boolean {
+  return Date.now() - hub.startedAt < 60_000;
+}
+
 export function guardState(steamIds: string[]): Record<string, GuardCheck> {
   const out: Record<string, GuardCheck> = {};
   void refreshAllow();
   for (const s of steamIds) {
-    const l = hub.live.get(s);
+    const fresh = (x: Live | undefined) => (x && Date.now() - x.at <= ALIVE_SECONDS * 1000 ? x : undefined);
+    const l = fresh(hub.live.get(s)) ?? fresh(hub.unlinked.get(s));
     const allowed = (allow.map.get(s) ?? 0) > Date.now();
-    if (!l || Date.now() - l.at > ALIVE_SECONDS * 1000) out[s] = allowed ? { ok: true, reason: "ok", ips: [] } : { ok: false, reason: "offline", ips: [] };
+    if (!l) out[s] = allowed ? { ok: true, reason: "ok", ips: [] } : { ok: false, reason: "offline", ips: [] };
     // отметка из пульта: Guard работает, но в клубе не видит Steam (оболочка клуба) — пускаем; чужой Steam, бан, подмена — нет
     // админ отметил вручную: пускаем и без Steam, и с другим аккаунтом Steam (клубы); бан ПК и подменённый Guard — нет
     else if (allowed && (l.status === "no_steam" || l.status === "wrong_steam")) out[s] = { ok: true, reason: "ok", ips: l.ips };
@@ -464,6 +552,9 @@ export function guardOnline(): number {
 
 // ───────────────────────── проверки, которые делает сайт
 
+/** виды находок, которые присылает сам Guard */
+const CLIENT_FLAGS = ["dll", "overlay", "hidden", "tool", "title", "mem", "site", "file", "hash", "hw", "remote", "driver"];
+
 /** Guard не прошёл проверку целостности — столько не пускаем (статус tampered) */
 const TAMPER_MS = 10 * 60_000;
 
@@ -499,29 +590,25 @@ function makeProbe(): { ask: { o: number; l: number; s: string }; expect: string
 async function gameFiles(device: string, build: string, files: Record<string, string>): Promise<string[]> {
   const out: string[] = [];
   if (!/^\d{1,12}$/.test(build)) return out;
-  const list = Object.entries(files).filter(([n, s]) => /^[a-z0-9_.]{1,40}$/.test(n) && /^[0-9a-f]{64}$/.test(s)).slice(0, 16);
-  for (const [name, sha] of list) {
-    const key = `${device}|${build}|${name}|${sha}`;
-    if (!hub.filesSeen.has(key)) {
-      hub.filesSeen.add(key);
-      try {
-        const { data: row } = await db().from("guard_game_files").select("devices").eq("build", build).eq("name", name).eq("sha256", sha).maybeSingle();
-        if (row) await db().from("guard_game_files").update({ devices: row.devices + 1 }).eq("build", build).eq("name", name).eq("sha256", sha);
-        else await db().from("guard_game_files").insert({ build, name, sha256: sha, devices: 1 });
-      } catch {}
-    }
-  }
+  // только известные файлы игры (как в GameFiles.cs) — иначе таблицу можно засыпать произвольными именами
+  const list = Object.entries(files).filter(([n, s]) => GAME_FILES.includes(n) && /^[0-9a-f]{64}$/.test(s));
+  if (!list.length) return out;
   try {
-    const { data } = await db().from("guard_game_files").select("name, sha256, devices").eq("build", build).in("name", list.map(([n]) => n));
+    await db().from("guard_game_file_devices").upsert(list.map(([name, sha256]) => ({ build, name, sha256, device_id: device, seen_at: new Date().toISOString() })), { onConflict: "build,name,sha256,device_id" });
     for (const [name, sha] of list) {
-      const rows = (data ?? []).filter((r) => r.name === name);
-      const top = rows.reduce<(typeof rows)[number] | null>((a, r) => (!a || r.devices > a.devices ? r : a), null);
-      const mine = rows.find((r) => r.sha256 === sha);
-      if (top && top.sha256 !== sha && top.devices >= 3 && (mine?.devices ?? 1) <= 1) out.push(`gamefile:${name}`);
+      const { data } = await db().from("guard_game_file_devices").select("sha256").eq("build", build).eq("name", name).limit(1000);
+      const by = new Map<string, number>();
+      for (const r of data ?? []) by.set(r.sha256, (by.get(r.sha256) ?? 0) + 1);
+      const top = [...by].sort((x, y) => y[1] - x[1])[0];
+      // у остальных (от 3 устройств) одна сумма, а у этого ПК — своя, которой больше ни у кого нет
+      if (top && top[0] !== sha && top[1] >= 3 && (by.get(sha) ?? 0) <= 1) out.push(`gamefile:${name}`);
     }
   } catch {}
   return out;
 }
+
+/** файлы игры, которые сверяем (имена — как в server/guard/GameFiles.cs) */
+const GAME_FILES = ["cs2.exe", "engine2.dll", "tier0.dll", "inputsystem.dll", "rendersystemdx11.dll", "materialsystem2.dll", "scenesystem.dll", "schemasystem.dll", "client.dll"];
 
 /**
  * Снимок окна игры: токен для Guard, если администратор попросил или выпала случайная проверка.
@@ -549,7 +636,6 @@ export function requestShot(device: string, by: string) {
 export async function acceptShot(input: { device: string; token: string; sig: string; none: boolean; png: Uint8Array }): Promise<string | null> {
   const want = hub.shots.get(input.device);
   if (!want || want.token !== input.token || Date.now() - want.at > 120_000) return "token";
-  hub.shots.delete(input.device);
   const d = await device(input.device);
   if (!d) return "device";
   const sum = input.none ? "none" : createHash("sha256").update(input.png).digest("hex");
@@ -559,6 +645,8 @@ export async function acceptShot(input: { device: string; token: string; sig: st
     good = verify("sha256", Buffer.from(`${input.token}.${sum}`), { key, dsaEncoding: "ieee-p1363" }, Buffer.from(input.sig, "base64"));
   } catch {}
   if (!good) return "sig";
+  // токен тратится только на подписанный ответ — чужой мусор его не сжигает
+  hub.shots.delete(input.device);
   if (input.none) {
     await guardEvent({ device: input.device, player: d.player_id, kind: "shot", detail: { none: true, by: want.by } });
     return null;
@@ -572,8 +660,8 @@ export async function acceptShot(input: { device: string; token: string; sig: st
 }
 
 /** Кто сейчас с Guard на связи: Steam, состояние, версия, находки, запущена ли CS2 (для пульта) */
-export function guardLive(): { steam: string; status: GuardStatus; version: string; flags: string[]; cs2: boolean; at: number }[] {
-  const out: { steam: string; status: GuardStatus; version: string; flags: string[]; cs2: boolean; at: number }[] = [];
-  for (const [steam, l] of hub.live) if (Date.now() - l.at <= ALIVE_SECONDS * 1000) out.push({ steam, status: l.status, version: l.version, flags: l.flags, cs2: l.cs2, at: l.at });
+export function guardLive(): { steam: string; status: GuardStatus; version: string; flags: string[]; cs2: boolean; at: number; blind: boolean }[] {
+  const out: { steam: string; status: GuardStatus; version: string; flags: string[]; cs2: boolean; at: number; blind: boolean }[] = [];
+  for (const [steam, l] of hub.live) if (Date.now() - l.at <= ALIVE_SECONDS * 1000) out.push({ steam, status: l.status, version: l.version, flags: l.flags, cs2: l.cs2, at: l.at, blind: !!l.blind });
   return out;
 }

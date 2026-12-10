@@ -30,6 +30,10 @@ internal static unsafe class Shot
         if (w < 64 || h < 64) { LastReason = $"окно {w}×{h}"; return null; }
         var px = Grab(tl.X, tl.Y, w, h, out int ow, out int oh);
         if (px == null) { LastReason = "StretchBlt"; return null; }
+        // полноэкранный режим без DWM отдаёт чёрный кадр — это «не снялось», а не снимок
+        long sum = 0;
+        for (int i = 0; i < px.Length; i += 4 * 97) sum += px[i] + px[i + 1] + px[i + 2];
+        if (sum < px.Length / (4 * 97) * 3 * 4) { LastReason = "чёрный кадр (полноэкранный режим)"; return null; }
         return Png(px, ow, oh);
     }
 

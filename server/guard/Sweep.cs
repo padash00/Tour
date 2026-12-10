@@ -72,8 +72,18 @@ internal static unsafe class Sweep
         }
     }
 
+    private static string? lastSteam;
+    private static long dnsAt = -10_000_000;
+
     private static void Tick()
     {
+        // на общем ПК (клуб) сменился игрок — находки прошлого не должны достаться ему
+        string? steam = Probe.SteamId();
+        if (steam != null && steam != lastSteam)
+        {
+            if (lastSteam != null) lock (gate) { siteFlags.Clear(); deviceFlags.Clear(); fileFlags = new(); scannedRules = ""; }
+            lastSteam = steam;
+        }
         GameFiles.Tick();
         Rules r;
         lock (gate) r = rules;
@@ -89,7 +99,9 @@ internal static unsafe class Sweep
         }
         if (!playing) devicesAt = -10_000_000;
         if (r.v.Length == 0) return;
-        var net = ScanDns(r);
+        // кэш DNS — раз в 3 минуты (ipconfig — отдельный процесс; во время игры чаще незачем)
+        var net = new List<string>();
+        if (Environment.TickCount64 - dnsAt > 180_000) { dnsAt = Environment.TickCount64; net = ScanDns(r); }
         lock (gate)
             foreach (var f in net)
             {
@@ -154,8 +166,11 @@ internal static unsafe class Sweep
         {
             var psi = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "ipconfig.exe"), "/displaydns") { RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true };
             using var p = Process.Start(psi)!;
-            text = p.StandardOutput.ReadToEnd();
-            p.WaitForExit(5000);
+            // служба DNS-клиента может зависнуть — не ждём дольше 5 секунд
+            var read = p.StandardOutput.ReadToEndAsync();
+            if (!read.Wait(5000)) { try { p.Kill(); } catch { } return map; }
+            text = read.Result;
+            p.WaitForExit(1000);
         }
         catch { return map; }
         string? current = null;
@@ -239,7 +254,8 @@ internal static unsafe class Sweep
             (Path.GetTempPath(), "Temp", 1),
         };
         var hashes = r.hashes.ToHashSet();
-        var opts = new EnumerationOptions { IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint | FileAttributes.System | FileAttributes.Offline, RecurseSubdirectories = false };
+        // облачные заглушки OneDrive (RecallOnOpen / RecallOnDataAccess) пропускаем — иначе чтение скачивало бы файлы
+        var opts = new EnumerationOptions { IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint | FileAttributes.System | FileAttributes.Offline | (FileAttributes)0x40000 | (FileAttributes)0x400000, RecurseSubdirectories = false };
         BackgroundMode(true);
         try
         {
@@ -318,7 +334,7 @@ internal static unsafe class Sweep
         ("anydesk", "AnyDesk"), ("teamviewer", "TeamViewer"), ("tv_w32", "TeamViewer"), ("tv_x64", "TeamViewer"), ("parsecd", "Parsec"),
         ("rustdesk", "RustDesk"), ("remoting_host", "Удалённый рабочий стол Chrome"), ("strwinclt", "Splashtop"),
         ("winvnc", "VNC"), ("tvnserver", "TightVNC"), ("vncserver", "RealVNC"), ("sunshine", "Sunshine"), ("aweray_remote", "AweSun"),
-        ("todesk", "ToDesk"), ("rdpclip", "Удалённый рабочий стол Windows"),
+        ("todesk", "ToDesk"),
     ];
 
     /// <summary>«remote:имя» для каждой запущенной программы удалённого доступа (по имени процесса)</summary>

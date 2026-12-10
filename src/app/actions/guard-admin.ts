@@ -78,11 +78,17 @@ export async function guardReviewAction(_prev: ActionResult, formData: FormData)
   if (error) return { error: "Не сохранилось" };
   let banned = 0;
   if (verdict === "ban") {
-    const { data: devs } = await db().from("guard_devices").select("fingerprint").eq("player_id", playerId);
-    const { data: past } = await db().from("guard_events").select("device_id").eq("player_id", playerId).not("device_id", "is", null).limit(500);
-    const ids = [...new Set((past ?? []).map((e) => e.device_id!))];
-    const { data: more } = ids.length ? await db().from("guard_devices").select("fingerprint").in("id", ids) : { data: [] };
-    for (const fp of new Set([...(devs ?? []), ...(more ?? [])].map((d) => d.fingerprint).filter((x): x is string => !!x))) banned += await banHardware(fp, note!, admin.nickname);
+    // железо — только ПК, на которых игрок сейчас вошёл в Guard, и не общие (клубные): если на этом железе бывало
+    // 3+ аккаунта, бан по железу задел бы всех, кто садится за этот ПК
+    const { data: devs } = await db().from("guard_devices").select("id, fingerprint").eq("player_id", playerId);
+    for (const fp of new Set((devs ?? []).map((d) => d.fingerprint).filter((x): x is string => !!x))) {
+      const { data: same } = await db().from("guard_devices").select("id").eq("fingerprint", fp).limit(50);
+      const ids = (same ?? []).map((d) => d.id);
+      const { data: logins } = ids.length ? await db().from("guard_events").select("player_id").in("device_id", ids).eq("kind", "login").limit(200) : { data: [] };
+      const accounts = new Set((logins ?? []).map((l) => l.player_id).filter(Boolean));
+      if (accounts.size >= 3) continue;
+      banned += await banHardware(fp, note!, admin.nickname);
+    }
     // и сам аккаунт — как «Заблокирован» в пульте «Игроки»
     await db().from("players").update({ is_banned: true }).eq("id", playerId);
   }

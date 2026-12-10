@@ -17,7 +17,8 @@ internal sealed record BeatOut(string? nonce, int? every, string? status, string
 /// <param name="mc">движение мыши от устройств с прошлой отметки</param><param name="mi">движение мыши, вставленное программами</param>
 /// <param name="pr">ответ на проверку целостности Guard</param><param name="gf">суммы файлов игры</param>
 internal sealed record SecState(bool sb, bool tpm, bool hvci, bool ts, bool dbg);
-internal sealed record Payload(string? steam, bool cs2, string v, List<string> lan, List<string> flags, string? act, string? rv, long? mc, long? mi, string? pr, GameReport? gf, SecState? sec);
+/// <param name="bl">игра запущена от администратора: Guard не видит её модули и мышь — сайту «не вижу», а не «чисто»</param>
+internal sealed record Payload(string? steam, bool cs2, string v, List<string> lan, List<string> flags, string? act, string? rv, long? mc, long? mi, string? pr, GameReport? gf, SecState? sec, bool? bl);
 internal sealed record Saved(string deviceId, string key);
 
 [JsonSerializable(typeof(RegisterIn))]
@@ -115,7 +116,7 @@ internal sealed class Site
         string dir = Path.Combine(Program.Home, "update");
         Directory.CreateDirectory(dir);
         string file = Path.Combine(dir, "F16Guard.exe");
-        var bytes = await http.GetByteArrayAsync(u.url);
+        var bytes = await slow.GetByteArrayAsync(u.url); // несколько МБ в медленном клубе — больше 10 секунд
         string sum = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
         if (sum != u.sha256.ToLowerInvariant()) return null;
         await File.WriteAllBytesAsync(file, bytes);
@@ -123,6 +124,7 @@ internal sealed class Site
     }
 
     private string? probeAnswer;
+    private static int shotBusy;
 
     /// <summary>Защита Windows для сайта: Secure Boot, TPM 2.0, «Целостность памяти», тестовая подпись и отладка ядра</summary>
     private static SecState Sec()
@@ -187,14 +189,16 @@ internal sealed class Site
     {
         LoadOrCreateKey();
         if (deviceId == null && !await Register()) return false;
-        string? payload = null, sig = null;
+        string? payload = null, sig = null, sentAct = Pending;
         if (nonce != null)
         {
             var (mc, mi) = Input.Listening ? Input.Take() : (0L, 0L);
+            int? gp = Checks.GamePid();
+            bool blind = gp != null && Checks.GameBlind(gp.Value);
             if (Program.Debug && Input.Listening) Program.Log($"мышь: устройства {mc}, программы {mi}");
             var gf = GameFiles.Take();
-            var p = new Payload(Probe.SteamId(), Probe.Cs2Running(), Version, Probe.LanAddresses(), Checks.Flags().Concat(Sweep.Flags()).Distinct().Take(20).ToList(), Pending, Sweep.Version,
-                Input.Listening ? mc : null, Input.Listening ? mi : null, probeAnswer, gf, Sec());
+            var p = new Payload(Probe.SteamId(), Probe.Cs2Running(), Version, Probe.LanAddresses(), Checks.Flags().Concat(Sweep.Flags()).Distinct().Take(20).ToList(), sentAct, Sweep.Version,
+                Input.Listening && !blind ? mc : null, Input.Listening && !blind ? mi : null, probeAnswer, gf, Sec(), blind ? true : null);
             payload = JsonSerializer.Serialize(p, Json.Default.Payload);
             sig = Convert.ToBase64String(key!.SignData(Encoding.UTF8.GetBytes($"{nonce}.{payload}"), HashAlgorithmName.SHA256));
         }
@@ -212,8 +216,9 @@ internal sealed class Site
         if (payload != null && r.error == null)
         {
             // просьба дошла с подписанной отметкой
-            if (Pending == "logout") Account = null;
-            Pending = null;
+            // сбрасываем только отправленную просьбу: если «Войти» нажали, пока отметка была в полёте, — новая останется
+            if (sentAct == "logout") Account = null;
+            if (Pending == sentAct) Pending = null;
             LoginCode = r.login;
             if (r.status != null) Account = r.account;
             // ответ на проверку целостности дошёл с этой отметкой — больше не шлём (не дошёл — пошлём снова)
@@ -228,11 +233,12 @@ internal sealed class Site
         if (r.gf == true) GameFiles.Resend();
         if (r.error == null) Probe.Required = (r.req ?? []).ToArray();
         // снимок — скрытно и без нагрузки: свой поток с самым низким приоритетом (фоновый режим Windows: и процессор, и диск)
-        if (r.shot is { Length: > 0 } token)
+        // один снимок за раз: пока предыдущий отправляется (до ~15 с), новые просьбы не плодят потоки и копии
+        if (r.shot is { Length: > 0 } token && Interlocked.CompareExchange(ref shotBusy, 1, 0) == 0)
             new Thread(() =>
             {
                 Native.BackgroundThread(true);
-                try { SendShot(token).GetAwaiter().GetResult(); } finally { Native.BackgroundThread(false); }
+                try { SendShot(token).GetAwaiter().GetResult(); } finally { Native.BackgroundThread(false); Interlocked.Exchange(ref shotBusy, 0); }
             }) { IsBackground = true, Priority = ThreadPriority.Lowest, Name = "shot" }.Start();
         return true;
     }

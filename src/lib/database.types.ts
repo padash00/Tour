@@ -544,6 +544,30 @@ export type Database = {
         }
         Relationships: []
       }
+      guard_game_file_devices: {
+        Row: {
+          build: string
+          device_id: string
+          name: string
+          seen_at: string
+          sha256: string
+        }
+        Insert: {
+          build: string
+          device_id: string
+          name: string
+          seen_at?: string
+          sha256: string
+        }
+        Update: {
+          build?: string
+          device_id?: string
+          name?: string
+          seen_at?: string
+          sha256?: string
+        }
+        Relationships: []
+      }
       guard_game_files: {
         Row: {
           build: string

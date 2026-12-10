@@ -172,7 +172,9 @@ async function asHost(code: string): Promise<{ lobby: Lobby; player: Player } | 
  */
 async function guardProblem(lobby: Lobby, player: Player, t: Awaited<ReturnType<typeof getT>>): Promise<string | null> {
   if (!lobby.settings.guard) return null;
-  const { guardState, refreshAllow } = await import("@/lib/guard");
+  const { guardState, guardWarming, refreshAllow } = await import("@/lib/guard");
+  // первую минуту после выкладки сайта Guard игроков ещё не отметились — не мешаем
+  if (guardWarming()) return null;
   await refreshAllow();
   if (guardState([player.steam_id])[player.steam_id]?.ok) return null;
   return t("В этом лобби включён античит: запустите F16 Guard и войдите своим аккаунтом (tournament.f16-arena.kz/guard)");

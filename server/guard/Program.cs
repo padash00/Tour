@@ -258,6 +258,7 @@ internal static unsafe class Program
     }
 
     private static string? updateTried;
+    private static long updateRetryAt;
     private static long lastCollect;
 
     /// <summary>
@@ -266,11 +267,14 @@ internal static unsafe class Program
     /// </summary>
     private static void TryUpdate(Site site, Update up)
     {
-        updateTried = up.version;
+        // при сбое (медленная сеть клуба) — повтор через 5 минут, а не только после перезапуска
+        if (Environment.TickCount64 < updateRetryAt) return;
+        updateRetryAt = Environment.TickCount64 + 5 * 60_000;
         try
         {
             string? file = site.Download(up).GetAwaiter().GetResult();
             if (file == null) { Log($"обновление {up.version}: сумма файла не сошлась — не ставлю"); return; }
+            updateTried = up.version;
             Log($"обновление {Site.Version} → {up.version}");
             var psi = new ProcessStartInfo(file) { UseShellExecute = false };
             psi.ArgumentList.Add("--update");
@@ -295,7 +299,7 @@ internal static unsafe class Program
             if (site.LoginCode is { } code)
             {
                 site.LoginCode = null; // код одноразовый: сайт открываем один раз
-                Process.Start(new ProcessStartInfo($"{Site.Url}/guard/login?code={code}") { UseShellExecute = true })?.Dispose();
+                OpenUrl($"{Site.Url}/guard/login?code={code}");
                 Log("вход: открыт сайт");
             }
             if (site.Account != null) loginWaitUntil = 0;
@@ -397,13 +401,36 @@ internal static unsafe class Program
         int cmd = TrackPopupMenu(menu, TPM_RIGHTBUTTON | TPM_RETURNCMD, p.x, p.y, 0, window, 0);
         DestroyMenu(menu);
         if (cmd == CmdOpen) Ui.Show();
-        if (cmd == CmdSite) Process.Start(new ProcessStartInfo(Site.Home) { UseShellExecute = true })?.Dispose();
+        if (cmd == CmdSite) OpenUrl(Site.Home);
         if (cmd == CmdQuit) { Log("выход из меню в трее"); PostMessageW(window, WM_DESTROY, 0, 0); }
     }
 
+    /// <summary>Проводник перезапустился (в клубах оболочка так делает) — значок трея пропал, ставим заново</summary>
+    private static readonly uint WM_TASKBARCREATED = RegisterWindowMessageW("TaskbarCreated");
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern uint RegisterWindowMessageW(string name);
+
+    /// <summary>Открыть адрес в браузере; в киоск-оболочке браузера по умолчанию может не быть — Guard не должен падать</summary>
+    public static void OpenUrl(string url)
+    {
+        try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true })?.Dispose(); }
+        catch (Exception e) { Log($"открыть {url}: {e.GetType().Name}"); }
+    }
+
+    // исключение в обработчике окна убило бы весь Guard (NativeAOT) — ловим всё
     [UnmanagedCallersOnly]
     private static nint WndProc(nint h, uint m, nint w, nint l)
     {
+        try { return WndProcSafe(h, m, w, l); }
+        catch (Exception e) { Log($"окно трея: {e.GetType().Name}"); return 0; }
+    }
+
+    private static nint WndProcSafe(nint h, uint m, nint w, nint l)
+    {
+        if (m == WM_TASKBARCREATED && m != 0)
+        {
+            Shell_NotifyIconW(NIM_ADD, ref icon);
+            return 0;
+        }
         switch (m)
         {
             case WM_APP_UPDATE:

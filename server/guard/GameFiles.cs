@@ -21,6 +21,7 @@ internal static unsafe partial class GameFiles
 
     private static readonly Dictionary<string, (long size, long time, string sum)> cache = new(StringComparer.OrdinalIgnoreCase);
     private static int lastGame;
+    private static long gameSeenAt;
     private static volatile GameReport? pending;
     private static GameReport? last;
 
@@ -37,12 +38,21 @@ internal static unsafe partial class GameFiles
     public static void Tick()
     {
         int? pid = Checks.GamePid();
-        if (pid == null || pid == lastGame) return;
+        if (pid == null) { gameSeenAt = 0; return; }
+        if (pid == lastGame) return;
+        // не мешаем загрузке игры: считаем через 2 минуты после запуска, в фоновом режиме Windows
+        if (gameSeenAt == 0) gameSeenAt = Environment.TickCount64;
+        if (Environment.TickCount64 - gameSeenAt < 120_000) return;
         lastGame = pid.Value;
         string? exe = ExePath(pid.Value);
         if (exe == null) return;
-        var r = Compute(exe);
-        if (r != null) { last = r; pending = r; }
+        Native.BackgroundThread(true);
+        try
+        {
+            var r = Compute(exe);
+            if (r != null) { last = r; pending = r; }
+        }
+        finally { Native.BackgroundThread(false); }
     }
 
     /// <summary>Отчёт по папке игры (по пути cs2.exe)</summary>

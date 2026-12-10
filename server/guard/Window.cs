@@ -91,6 +91,12 @@ internal static unsafe class GuardWindow
     [UnmanagedCallersOnly]
     private static nint Proc(nint h, uint m, nint w, nint l)
     {
+        try { return ProcSafe(h, m, w, l); }
+        catch (Exception e) { Program.Log($"окно: {e.GetType().Name}"); return 0; }
+    }
+
+    private static nint ProcSafe(nint h, uint m, nint w, nint l)
+    {
         switch (m)
         {
             case WM_SIZE:

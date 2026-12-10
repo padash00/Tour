@@ -201,8 +201,8 @@ internal static class Ui
                 if (rel == "") rel = "index.html";
                 if (rel == "state") { Send(stream, 200, "application/json", JsonSerializer.SerializeToUtf8Bytes(State(), UiJson.Default.UiState)); return; }
                 if (rel == "avatar") { var a = AvatarFile(); Send(stream, a != null ? 200 : 404, "image/png", a != null ? File.ReadAllBytes(a) : []); return; }
-                if (rel == "open-help" && method == "POST") { Process.Start(new ProcessStartInfo(Site.Home + "/guard#security") { UseShellExecute = true })?.Dispose(); Send(stream, 200, "text/plain", []); return; }
-                if (rel == "open-site" && method == "POST") { Process.Start(new ProcessStartInfo(Site.Home) { UseShellExecute = true })?.Dispose(); Send(stream, 200, "text/plain", []); return; }
+                if (rel == "open-help" && method == "POST") { Program.OpenUrl(Site.Home + "/guard#security"); Send(stream, 200, "text/plain", []); return; }
+                if (rel == "open-site" && method == "POST") { Program.OpenUrl(Site.Home); Send(stream, 200, "text/plain", []); return; }
                 if (rel == "close" && method == "POST") { Send(stream, 200, "text/plain", []); Close(); return; }
                 if (rel == "size" && method == "POST")
                 {

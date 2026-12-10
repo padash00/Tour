@@ -41,35 +41,39 @@ internal static class Probe
     {
         var running = RunningSteam();
         if (running.Count == 0) return null;
-        // Steam нашего пользователя Windows — реестр
+        // Steam нашего пользователя Windows — реестр точный: 0 значит «на экране входа», аккаунта нет
         if (running.Any(r => r.mine))
         {
             try
             {
                 using var key = Registry.CurrentUser.OpenSubKey(@"Software\Valve\Steam\ActiveProcess");
-                if (key?.GetValue("ActiveUser") is int account && account != 0) return (SteamBase + (uint)account).ToString();
+                if (key?.GetValue("ActiveUser") is int account) return account != 0 ? (SteamBase + (uint)account).ToString() : null;
             }
             catch { }
         }
-        // Steam другого пользователя (клуб) или в реестре пусто — по файлу входов самого запущенного Steam
-        foreach (var r in running.OrderByDescending(r => r.mine))
+        // Steam другого пользователя (клуб) — по файлу входов самого запущенного Steam: только вход после запуска steam.exe,
+        // иначе на экране входа отдали бы аккаунт прошлого игрока
+        foreach (var r in running.Where(r => !r.mine))
         {
-            try { if (RecentSteamId(r.dir) is { } id) return id; } catch { }
+            try { if (RecentSteamId(r.dir, r.started) is { } id) return id; } catch { }
         }
         return null;
     }
 
     /// <summary>Запущенные steam.exe: папка и запущен ли он тем же пользователем Windows, что и Guard</summary>
-    private static List<(string dir, bool mine)> RunningSteam()
+    private static List<(string dir, bool mine, long started)> RunningSteam()
     {
-        var outp = new List<(string, bool)>();
+        var outp = new List<(string, bool, long)>();
         foreach (var p in System.Diagnostics.Process.GetProcessesByName("steam"))
         {
             try
             {
-                string? exe = GameFiles.ExePath(p.Id);
+                long started = 0;
+                try { started = new DateTimeOffset(p.StartTime.ToUniversalTime()).ToUnixTimeSeconds(); } catch { }
+                // путь чужого процесса может не открыться — тогда папка Steam из общей части реестра
+                string? exe = GameFiles.ExePath(p.Id) ?? MachineSteamExe();
                 // F16GUARD_TESTCLUB — только проверка на этом ПК: считать Steam запущенным другим пользователем (как в клубе)
-                if (exe != null) outp.Add((Path.GetDirectoryName(exe)!, SameUser(p.Id) && Environment.GetEnvironmentVariable("F16GUARD_TESTCLUB") != "1"));
+                if (exe != null) outp.Add((Path.GetDirectoryName(exe)!, SameUser(p.Id) && Environment.GetEnvironmentVariable("F16GUARD_TESTCLUB") != "1", started));
             }
             catch { }
             finally { p.Dispose(); }
@@ -88,7 +92,8 @@ internal static class Probe
                 byte* buf = stackalloc byte[256];
                 if (!GetTokenInformation(tok, 1, buf, 256, out _)) return null; // TokenUser
                 nint sid = *(nint*)buf;
-                return ConvertSidToStringSidW(sid, out nint str) ? System.Runtime.InteropServices.Marshal.PtrToStringUni(str) : null;
+                if (!ConvertSidToStringSidW(sid, out nint str)) return null;
+                try { return System.Runtime.InteropServices.Marshal.PtrToStringUni(str); } finally { LocalFree(str); }
             }
             finally { CloseHandle(tok); }
         }
@@ -96,12 +101,15 @@ internal static class Probe
         if (h == 0) return false;
         try
         {
-            string? other = Sid(h), mine = Sid(GetCurrentProcess());
+            ownSid ??= Sid(GetCurrentProcess());
+            string? other = Sid(h), mine = ownSid;
             return other != null && other == mine;
         }
         finally { CloseHandle(h); }
     }
 
+    private static string? ownSid;
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")] private static extern nint LocalFree(nint mem);
     [System.Runtime.InteropServices.DllImport("kernel32.dll")] private static extern nint OpenProcess(uint access, bool inherit, int pid);
     [System.Runtime.InteropServices.DllImport("kernel32.dll")] private static extern bool CloseHandle(nint h);
     [System.Runtime.InteropServices.DllImport("kernel32.dll")] private static extern nint GetCurrentProcess();
@@ -109,7 +117,17 @@ internal static class Probe
     [System.Runtime.InteropServices.DllImport("advapi32.dll")] private static extern unsafe bool GetTokenInformation(nint token, int cls, void* info, int len, out int ret);
     [System.Runtime.InteropServices.DllImport("advapi32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] private static extern bool ConvertSidToStringSidW(nint sid, out nint str);
 
-    private static string? RecentSteamId(string dir)
+    private static string? MachineSteamExe()
+    {
+        try
+        {
+            using var k = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\WOW6432Node\Valve\Steam") ?? Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Valve\Steam");
+            return k?.GetValue("InstallPath") is string p ? Path.Combine(p, "steam.exe") : null;
+        }
+        catch { return null; }
+    }
+
+    private static string? RecentSteamId(string dir, long notBefore = 0)
     {
         string f = Path.Combine(dir, "config", "loginusers.vdf");
         if (!File.Exists(f)) return null;
@@ -120,12 +138,14 @@ internal static class Probe
         foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(text, @"""(7656\d{13})""\s*\{([^}]*)\}"))
         {
             string body = m.Groups[2].Value;
-            if (System.Text.RegularExpressions.Regex.IsMatch(body, @"""MostRecent""\s+""1""")) return m.Groups[1].Value;
-            var ts = System.Text.RegularExpressions.Regex.Match(body, @"""timestamp""\s+""(\d+)""");
+            var ts = System.Text.RegularExpressions.Regex.Match(body, @"""timestamp""\s+""(\d+)""", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
             long at = ts.Success && long.TryParse(ts.Groups[1].Value, out var v) ? v : 0;
+            bool recent = System.Text.RegularExpressions.Regex.IsMatch(body, @"""MostRecent""\s+""1""", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            if (recent && (notBefore == 0 || at == 0 || at >= notBefore - 120)) return m.Groups[1].Value;
             if (at > bestAt) { bestAt = at; best = m.Groups[1].Value; }
         }
-        return best;
+        // вход должен быть после запуска этого steam.exe (с запасом 2 минуты на часы)
+        return best != null && (notBefore == 0 || bestAt >= notBefore - 120) ? best : null;
     }
 
     /// <summary>Папка Steam (там кэш аватаров и список аккаунтов)</summary>

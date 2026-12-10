@@ -32,7 +32,7 @@ function device() {
 /** одна подписанная отметка с этого устройства (вызов → подпись) */
 async function signedBeat(id: string, d: ReturnType<typeof device>, body: Record<string, unknown>, ip: string | null = "37.150.141.168") {
   const n = (await G.beat({ deviceId: id }, null)).nonce!;
-  const payload = JSON.stringify({ steam: STEAM, cs2: true, v: "1.0.0", lan: ["192.168.100.250"], flags: [], ...body });
+  const payload = JSON.stringify({ steam: STEAM, cs2: true, v: "1.3.1", lan: ["192.168.100.250"], flags: [], ...body });
   return G.beat({ deviceId: id, nonce: n, payload, sig: d.signBeat(n, payload) }, ip);
 }
 const events = async (id: string) => (await sql.query<{ kind: string }>("select kind from guard_events where device_id = $1 order by id", [id])).rows.map((r) => r.kind);
@@ -46,14 +46,14 @@ assert.deepEqual(await G.registerDevice(d.spki, "a".repeat(64), "1.0.0"), { devi
 // ── отметки: только подписанные, на свежий вызов
 {
   const first = await G.beat({ deviceId: id }, null);
-  const payload = JSON.stringify({ steam: STEAM, v: "1.0.0", lan: [], flags: [] });
+  const payload = JSON.stringify({ steam: STEAM, v: "1.3.1", lan: [], flags: [] });
   const r = await G.beat({ deviceId: id, nonce: first.nonce, payload, sig: d.signBeat(first.nonce!, payload) }, null);
   assert.equal(r.status, "logged_out", "a fresh Guard is not logged in");
   assert.equal((await G.beat({ deviceId: id, nonce: first.nonce, payload, sig: d.signBeat(first.nonce!, payload) }, null)).error, "nonce", "a challenge works once");
   const n2 = (await G.beat({ deviceId: id }, null)).nonce!;
   assert.equal((await G.beat({ deviceId: id, nonce: n2, payload, sig: device().signBeat(n2, payload) }, null)).error, "sig", "another key is refused");
   const n3 = (await G.beat({ deviceId: id }, null)).nonce!;
-  assert.equal((await G.beat({ deviceId: id, nonce: n3, payload: payload.replace("1.0.0", "9.9.9"), sig: d.signBeat(n3, payload) }, null)).error, "sig", "an edited payload is refused");
+  assert.equal((await G.beat({ deviceId: id, nonce: n3, payload: payload.replace("1.3.1", "9.9.9"), sig: d.signBeat(n3, payload) }, null)).error, "sig", "an edited payload is refused");
   ok("Beats: only a signed answer to a fresh challenge counts; replay, another key and an edited payload are refused");
 }
 
@@ -160,7 +160,11 @@ assert.deepEqual(await G.registerDevice(d.spki, "a".repeat(64), "1.0.0"), { devi
     const r = await G.registerDevice(dv.spki, String(i).repeat(64), "1.2.0");
     const did = "deviceId" in r ? r.deviceId! : "";
     devs.push(did);
-    const out = await signedBeat(did, dv, { v: "1.2.0", gf: { b: "777", f: { "client.dll": i < 3 ? good : bad } } });
+    // суммы принимаются только от устройств, вошедших в аккаунт
+    const code = (await signedBeat(did, dv, { act: "login" })).login!;
+    const pl = await one<{ id: string }>("insert into players(steam_id, nickname) values($1, $2) returning id", [`7656119900000${1000 + i}`, `gf${i}`]);
+    await G.confirmLogin(code, pl.id);
+    const out = await signedBeat(did, dv, { v: "1.3.1", steam: `7656119900000${1000 + i}`, gf: { b: "777", f: { "client.dll": i < 3 ? good : bad } } });
     if (i < 3) assert.ok(!(out as { status?: string }).status?.startsWith("x"));
   }
   const ev = await sql.query<{ detail: { flags: string[] } }>("select detail from guard_events where device_id = $1 and kind = 'flag'", [devs[3]]);
@@ -176,17 +180,17 @@ assert.deepEqual(await G.registerDevice(d.spki, "a".repeat(64), "1.0.0"), { devi
   const r = await G.registerDevice(dv.spki, "c".repeat(64), "1.2.0");
   const did = "deviceId" in r ? r.deviceId! : "";
   G.requestShot(did, "Администратор");
-  assert.equal((await signedBeat(did, dv, { v: "1.2.0", cs2: true })).shot ?? null, null, "shots are off by default");
+  assert.equal((await signedBeat(did, dv, { v: "1.3.1", cs2: true })).shot ?? null, null, "shots are off by default");
   await sql.query("insert into app_settings(key, value) values('GUARD_SHOTS', 'request') on conflict (key) do update set value = excluded.value");
   G.forgetGuardSettings();
   G.requestShot(did, "Администратор");
-  const token = (await signedBeat(did, dv, { v: "1.2.0", cs2: true })).shot!;
+  const token = (await signedBeat(did, dv, { v: "1.3.1", cs2: true })).shot!;
   assert.ok(token, "an admin request gives Guard a one-time token");
   const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, ...new Array(200).fill(1)]);
   const sum = (await import("node:crypto")).createHash("sha256").update(png).digest("hex");
   assert.equal(await G.acceptShot({ device: did, token, sig: dv.signBeat(token, "x"), none: false, png }), "sig", "a wrong signature is refused");
   G.requestShot(did, "Администратор");
-  const token2 = (await signedBeat(did, dv, { v: "1.2.0", cs2: true })).shot!;
+  const token2 = (await signedBeat(did, dv, { v: "1.3.1", cs2: true })).shot!;
   const res = await G.acceptShot({ device: did, token: token2, sig: dv.signBeat(token2, sum), none: false, png });
   // в тестовой базе нет хранилища — снимок доходит до записи файла
   assert.ok(res === null || res === "store", `a signed shot is accepted (${res})`);
@@ -209,10 +213,10 @@ assert.deepEqual(await G.registerDevice(d.spki, "a".repeat(64), "1.0.0"), { devi
   const dv = device();
   const r = await G.registerDevice(dv.spki, "e".repeat(64), "1.2.0");
   const did = "deviceId" in r ? r.deviceId! : "";
-  const code = (await signedBeat(did, dv, { v: "1.2.0", act: "login" })).login!;
+  const code = (await signedBeat(did, dv, { v: "1.3.1", act: "login" })).login!;
   const sus = await one<{ id: string }>("insert into players(steam_id, nickname) values('76561190000000555', 'suspect') returning id");
   await G.confirmLogin(code, sus.id);
-  await signedBeat(did, dv, { v: "1.2.0", steam: "76561190000000555", flags: ["mem:loader.exe"] });
+  await signedBeat(did, dv, { v: "1.3.1", steam: "76561190000000555", flags: ["mem:loader.exe"] });
   let row = (await A.guardOverview()).rows.find((x) => x.player.id === sus.id)!;
   assert.ok(row.queue && row.score >= A.QUEUE_SCORE, "a strong find puts the player in the review queue");
   await sql.query("insert into guard_reviews(player_id, verdict, note) values($1, 'clean', 'смотрел демку')", [sus.id]);
@@ -244,7 +248,7 @@ assert.deepEqual(await G.registerDevice(d.spki, "a".repeat(64), "1.0.0"), { devi
   const dv = device();
   const r = await G.registerDevice(dv.spki, "f".repeat(64), "1.3.0");
   const did = "deviceId" in r ? r.deviceId! : "";
-  const base = { v: "1.3.0", sec: { sb: true, tpm: true, hvci: false, ts: false, dbg: false } };
+  const base = { v: "1.3.1", sec: { sb: true, tpm: true, hvci: false, ts: false, dbg: false } };
   assert.notEqual((await signedBeat(did, dv, base)).status, "insecure", "nothing is required by default");
   await sql.query("insert into app_settings(key, value) values('GUARD_REQUIRE', 'hvci') on conflict (key) do update set value = excluded.value");
   G.forgetGuardSettings();
@@ -258,6 +262,31 @@ assert.deepEqual(await G.registerDevice(d.spki, "a".repeat(64), "1.0.0"), { devi
   await sql.query("delete from app_settings where key = 'GUARD_REQUIRE'");
   G.forgetGuardSettings();
   ok("Windows security: required features block as «insecure» and are reported to Guard; test signing is a strong find");
+}
+
+// ── дыры, найденные проверкой: выбить чужого игрока, версия «из будущего», мусор в журнале
+{
+  // жертва: Guard вошёл, всё в порядке
+  const vic = device();
+  const rv = await G.registerDevice(vic.spki, "1".repeat(64), "1.3.1");
+  const vid = "deviceId" in rv ? rv.deviceId! : "";
+  const vp = await one<{ id: string }>("insert into players(steam_id, nickname) values('76561190000000999', 'victim') returning id");
+  await G.confirmLogin((await signedBeat(vid, vic, { act: "login", steam: "76561190000000999" })).login!, vp.id);
+  await signedBeat(vid, vic, { steam: "76561190000000999" });
+  assert.equal(G.guardState(["76561190000000999"])["76561190000000999"].ok, true);
+  // нападающий: пустой Guard без аккаунта шлёт Steam жертвы
+  const att = device();
+  const ra = await G.registerDevice(att.spki, "2".repeat(64), "1.3.1");
+  const aid = "deviceId" in ra ? ra.deviceId! : "";
+  await signedBeat(aid, att, { steam: "76561190000000999" });
+  assert.equal(G.guardState(["76561190000000999"])["76561190000000999"].ok, true, "a not-logged-in Guard cannot knock another player out");
+  // версия новее выпущенной — только у переделанного Guard
+  assert.equal((await signedBeat(vid, vic, { steam: "76561190000000999", v: "9.9.9" })).status, "outdated", "a version newer than released is refused");
+  // находки неизвестных видов не попадают в журнал
+  await signedBeat(vid, vic, { steam: "76561190000000999", flags: ["junk:" + "x".repeat(500), "aim:fake from client"] });
+  const junk = await sql.query("select 1 from guard_events where device_id = $1 and kind = 'flag'", [vid]);
+  assert.equal(junk.rows.length, 0, "unknown and site-only finds from the client are dropped");
+  ok("Holes closed: a bare Guard cannot knock a player out, fake future versions are refused, junk finds are dropped");
 }
 
 // ── старая версия Guard не пропускается

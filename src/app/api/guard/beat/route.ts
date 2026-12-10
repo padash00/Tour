@@ -11,7 +11,8 @@ export async function POST(request: NextRequest) {
   } catch {
     return NextResponse.json({ error: "body" }, { status: 400 });
   }
-  const ip = request.headers.get("x-real-ip") ?? request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
+  // адрес ставит прокси (Caddy перезаписывает X-Forwarded-For); X-Real-IP прокси не ставит — его мог бы подделать клиент
+  const ip = request.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim() || null;
   const r = await beat(body, ip);
   return NextResponse.json(r, { status: r.error === "device" ? 404 : 200 });
 }
