@@ -1,6 +1,5 @@
 import "server-only";
 import { KIND_ORDER, SIGN_LABEL, clubNorm, momentText, flagsOf, getCheck, listChecks, totalsOf, type SignKey } from "./checks";
-import { ANALYSIS_BUCKET } from "./analysis";
 import { forgetDevice, guardEvent, guardLive, guardState } from "./guard";
 import { db } from "./supabase";
 
@@ -343,8 +342,8 @@ async function shotLinks(events: GuardEventRow[]) {
   const out: { id: number; at: string; by: string | null; url: string }[] = [];
   for (const e of shots) {
     const d = e.detail as { path: string; by?: string };
-    const { data } = await db().storage.from(ANALYSIS_BUCKET).createSignedUrl(d.path, 3600);
-    if (data?.signedUrl) out.push({ id: e.id, at: e.created_at, by: d.by ?? null, url: data.signedUrl });
+    // хранилище закрытое (нужен ключ сайта) — снимок отдаёт сайт, только админам
+    out.push({ id: e.id, at: e.created_at, by: d.by ?? null, url: `/api/admin/guard-shot?p=${encodeURIComponent(d.path)}` });
   }
   return out;
 }
