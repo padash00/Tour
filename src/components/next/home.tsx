@@ -21,6 +21,8 @@ import { cupTeams } from "@/lib/cup-core";
 import { listOpenLobbies } from "@/lib/lobby";
 import { getMapImages } from "@/lib/settings";
 import { HomeBanner } from "./banner";
+import { NewsSlider } from "./news-slider";
+import { NEWS_TAGS, listNews } from "@/lib/news";
 import { PlayerCard } from "./player-card";
 
 /*
@@ -69,7 +71,7 @@ function Face({ src, name }: { src: string | null | undefined; name: string }) {
 }
 
 export async function NextHome({ live, featured, approved }: { live: HomeMatch[]; /** главный турнир: идёт, набирает команды или последний сыгранный */ featured: Tournament | null; approved: number }) {
-  const [t, lang, mix, gather, lobbies, images] = await Promise.all([getT(), getLang(), mixSummary().catch(() => null), currentGather().catch(() => null), listOpenLobbies().catch(() => []), getMapImages()]);
+  const [t, lang, mix, gather, lobbies, images, news] = await Promise.all([getT(), getLang(), mixSummary().catch(() => null), currentGather().catch(() => null), listOpenLobbies().catch(() => []), getMapImages(), listNews(8).catch(() => [])]);
   // микс, который набирает или играет; комнаты отдельных матчей большого лобби сюда не входят
   const open = lobbies.filter((l) => (l.settings.pot || cupTeams(l.settings.players) > 0) && !l.settings.cup_of);
   const lobby = open.find((l) => l.status === "waiting") ?? open[0] ?? null;
@@ -81,6 +83,23 @@ export async function NextHome({ live, featured, approved }: { live: HomeMatch[]
   return (
     <div className="nx-home">
       <h1 className="sr-only">{t("F16 Arena — главная")}</h1>
+      {news.length > 0 && (
+        <NewsSlider
+          slides={news.map((n, i) => ({
+            id: n.id,
+            title: n.title,
+            // весь текст одной строкой: пункты списка через «·», карточка обрежет до трёх строк
+            text: n.body
+              .replace(/:\s*\n\s*[•\-–]\s+/g, ": ")
+              .replace(/[;.]?\s*\n\s*[•\-–]\s+/g, " · ")
+              .replace(/\s*\n+\s*/g, " "),
+            tag: NEWS_TAGS[n.tag] ?? NEWS_TAGS.site,
+            date: day(n.published_at),
+            // без своего снимка — фото карты из пула, по кругу
+            image: n.images?.[0] ?? Object.values(images)[i % Math.max(1, Object.keys(images).length)] ?? null,
+          }))}
+        />
+      )}
       <HomeBanner lobby={lobby} season={mix?.season ?? currentSeason()} image={photo} quiet={gather?.info.status === "open"} leaders={mix?.top.filter((p) => p.qualified).slice(0, 3)} t={t} />
       <div className="nx-col">
         {live.length > 0 && (
