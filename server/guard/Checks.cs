@@ -226,7 +226,7 @@ internal static unsafe class Checks
     private static readonly HashSet<string> OverlayAllowed = new(StringComparer.OrdinalIgnoreCase)
     {
         "discord", "steam", "steamwebhelper", "obs64", "obs32", "nvidia share", "nvcontainer", "nvidia overlay", "gamebar", "gamebarftserver",
-        "rtss", "msiafterburner", "overwolf", "medal", "f16guard", "explorer", "shellexperiencehost", "startmenuexperiencehost", "textinputhost",
+        "rtss", "msiafterburner", "overwolf", "ow-overlay", "medal", "f16guard", "explorer", "shellexperiencehost", "startmenuexperiencehost", "textinputhost",
         "searchhost", "msedgewebview2", "teamspeak", "ts3client_win64", "radeonsoftware", "amdrsserv", "widgets",
     };
 
