@@ -28,7 +28,7 @@ export default async function AdminGuardPage(props: PageProps<"/admin/guard">) {
   await requireAdmin("/admin/guard");
   const sp = await props.searchParams;
   const f = sp.f === "queue" || sp.f === "sus" ? sp.f : "all";
-  const [{ rows, devices, online, queue }, { feed, now }, shots, settings] = await Promise.all([guardOverview(), guardActivity(), latestShots(), guardSettings()]);
+  const [{ rows, devices, queue }, { feed, now }, shots, settings] = await Promise.all([guardOverview(), guardActivity(), latestShots(), guardSettings()]);
   const sus = rows.filter((r) => r.score >= SUS_SCORE);
   const list = f === "queue" ? rows.filter((r) => r.queue) : f === "sus" ? sus : rows;
   return (
@@ -39,7 +39,7 @@ export default async function AdminGuardPage(props: PageProps<"/admin/guard">) {
       />
       <div className={`${ADMIN_CARD} grid grid-cols-2 gap-6 p-5 sm:grid-cols-4`}>
         <Metric label="На разбор" value={queue} tone={queue ? "danger" : undefined} />
-        <Metric label="Guard в сети" value={online} tone={online ? "ok" : undefined} />
+        <Metric label="Guard в сети" value={now.length} tone={now.length ? "ok" : undefined} />
         <Metric label="Компьютеров с Guard" value={devices} />
         <Metric label="С подозрениями" value={sus.length} tone={sus.length ? "warn" : undefined} />
       </div>
@@ -70,8 +70,11 @@ export default async function AdminGuardPage(props: PageProps<"/admin/guard">) {
                   {l.flags.length > 0 && (
                     <span className="flex w-full flex-wrap gap-1 pl-7">
                       {l.flags.map((f) => (
-                        <span key={f} className="rounded-control bg-danger/10 px-1.5 py-0.5 text-[12px] font-semibold text-danger">
-                          {flagText(f)}
+                        <span
+                          key={f}
+                          className={`rounded-control px-1.5 py-0.5 text-[12px] font-semibold ${f.startsWith("remote:") ? "bg-ink/[0.06] text-fg-3" : "bg-danger/10 text-danger"}`}
+                        >
+                          {f.startsWith("remote:") ? `${f.slice(7)} (удалённый доступ, в клубах обычно)` : flagText(f)}
                         </span>
                       ))}
                     </span>
@@ -95,7 +98,7 @@ export default async function AdminGuardPage(props: PageProps<"/admin/guard">) {
                         {f.nickname ?? "игрок"}
                       </Link>
                     ) : (
-                      <span className="font-semibold text-fg-3">не вошёл</span>
+                      <span className="font-semibold text-fg-3">без аккаунта</span>
                     )}{" "}
                     <span className={f.bad ? "font-semibold text-danger" : "text-fg-2"}>{f.text}</span>
                     {f.ip && <span className="num text-[12px] text-fg-3"> · {f.ip}</span>}

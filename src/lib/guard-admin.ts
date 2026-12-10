@@ -386,7 +386,7 @@ export function guardEventText(e: GuardEventRow, me: string | null, nick: Record
   if (other && e.kind === "logout") return { text: `Аккаунт ${other} вышел из Guard на этом ПК` };
   switch (e.kind) {
     case "register":
-      return { text: `Установил F16 Guard ${d.version ?? ""}${d.hwBanned ? " — на заблокированном ПК" : ""}`, bad: !!d.hwBanned };
+      return { text: `Новый ПК: установил F16 Guard ${d.version ?? ""}${d.hwBanned ? " — на заблокированном ПК" : ""}`, bad: !!d.hwBanned };
     case "login":
       return { text: "Вошёл в Guard этим аккаунтом" };
     case "logout":
@@ -425,10 +425,19 @@ export async function guardActivity() {
   const bySteam = new Map((livePlayers ?? []).map((p) => [p.steam_id, p]));
   type Item = { at: string; player: string | null; nickname: string | null; text: string; bad: boolean; ip: string | null };
   const feed: Item[] = [
-    ...((events ?? []) as GuardEventRow[]).map((e) => {
-      const d = guardEventText(e, null, nick);
-      return { at: e.created_at, player: e.player_id, nickname: e.player_id ? (nick[e.player_id] ?? null) : null, text: d.text, bad: !!d.bad, ip: e.ip };
-    }),
+    ...((events ?? []) as GuardEventRow[])
+      .filter((e) => {
+        // в ленте — то, что важно: установка, вход, находки, кики, снимки, баны и плохие состояния; «Steam не запущен», «не вошёл» — нет
+        if (e.kind === "logout") return false;
+        if (e.kind === "status") return ["wrong_steam", "banned", "tampered", "outdated"].includes(String((e.detail as { status?: string }).status));
+        return true;
+      })
+      .map((e) => {
+        const d = guardEventText(e, null, nick);
+        const flags = (e.detail as { flags?: string[] }).flags ?? [];
+        const info = e.kind === "flag" && flags.every((f) => f.startsWith("remote:"));
+        return { at: e.created_at, player: e.player_id, nickname: e.player_id ? (nick[e.player_id] ?? null) : null, text: d.text, bad: !!d.bad && !info, ip: e.ip };
+      }),
     ...(reports ?? []).map((r) => ({
       at: r.created_at,
       player: r.player_id,
