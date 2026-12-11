@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { cn } from "@/components/ds";
 import type { OverlayMatch } from "@/lib/overlay";
 import type { Gsi, GsiPlayer, HudMeta } from "@/lib/stream-hud-types";
+import { DEMO } from "./hud-data";
 
 /*
  * Сцены трансляции поверх про-худа: вето, «Скоро начнём», пауза и тайм-аут, смена сторон, итог карты и плашка серии.
@@ -271,3 +272,12 @@ export const DEMO_SERIES: OverlayMatch = {
   pool: ["de_ancient", "de_anubis", "de_dust2", "de_inferno", "de_mirage", "de_nuke", "de_train"],
   vetoDeadline: null,
 };
+
+/** Предпросмотр сцен: ?demo=1&view=pro&scene=gameover|warmup|paused|timeout|veto */
+export function demoScene(k: string): Gsi | null {
+  if (k === "veto") return null;
+  const phase = k === "gameover" || k === "warmup" ? k : "live";
+  const pc = k === "paused" ? { phase: "paused" } : k === "timeout" ? { phase: "timeout_ct", phase_ends_in: "28.0" } : DEMO.phase_countdowns;
+  return { ...DEMO, map: { ...DEMO.map, phase }, phase_countdowns: pc };
+}
+

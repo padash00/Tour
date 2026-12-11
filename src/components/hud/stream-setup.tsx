@@ -5,13 +5,24 @@ import { CopyField } from "@/components/forms";
 import { buttonClass, cn } from "@/components/ds";
 import { DEMO, DEMO_SELF, useHud } from "./hud-data";
 import { ProHud, SelfCard } from "./hud-view";
+import { DEMO_SERIES, Scenes, SeriesBar, demoScene } from "./hud-scenes";
 
 type Props = { hudKey: string; site: string; nick: string; avatar: string | null; servers: string[] };
 
+const SCENES = [
+  ["", "Игра"],
+  ["veto", "Вето карт"],
+  ["warmup", "Скоро начнём"],
+  ["paused", "Пауза"],
+  ["timeout", "Тайм-аут"],
+  ["gameover", "Итог карты"],
+] as const;
+
 /** Сцена 1920×1080, уменьшенная под ширину блока */
-function Stage() {
+function Stage({ scene }: { scene: string }) {
   const box = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(0);
+  const [t0] = useState(() => Date.now());
   useEffect(() => {
     const o = new ResizeObserver(([e]) => setW(e.contentRect.width));
     if (box.current) o.observe(box.current);
@@ -21,6 +32,8 @@ function Stage() {
     <div ref={box} className="hx-demo-pro">
       <div style={{ transform: `scale(${w / 1920})` }}>
         <ProHud g={DEMO} m={null} at={0} demo />
+        <SeriesBar s={DEMO_SERIES} />
+        {scene && <Scenes g={demoScene(scene)} m={null} s={scene === "veto" ? { ...DEMO_SERIES, status: "veto" } : DEMO_SERIES} at={t0} />}
       </div>
     </div>
   );
@@ -30,6 +43,7 @@ function Stage() {
 export function StreamSetup({ hudKey, site, nick, avatar, servers }: Props) {
   const [mode, setMode] = useState<"self" | "pro">("self");
   const [server, setServer] = useState("");
+  const [scene, setScene] = useState("");
   const live = useHud(hudKey);
   const on = !!live.g;
   const base = `${site}/hud?key=${hudKey}`;
@@ -54,9 +68,22 @@ export function StreamSetup({ hudKey, site, nick, avatar, servers }: Props) {
             <SelfCard g={DEMO_SELF} m={meta} />
           </div>
         ) : (
-          <Stage />
+          <Stage scene={scene} />
         )}
       </div>
+
+      {mode === "pro" && (
+        <div className="space-y-2">
+          <p className="text-sm opacity-70">Сцены включаются сами по ходу матча. Посмотреть:</p>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Сцена">
+            {SCENES.map(([k, l]) => (
+              <button key={k || "game"} type="button" aria-pressed={scene === k} className={buttonClass(scene === k ? "primary" : "secondary", "sm")} onClick={() => setScene(k)}>
+                {l}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       <ol className="hx-steps">
         <li>

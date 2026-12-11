@@ -4,17 +4,9 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { DEMO, DEMO_SELF, useHud } from "./hud-data";
 import { HudRadar, ProHud, SelfCard } from "./hud-view";
-import { DEMO_SERIES, Scenes, SeriesBar, useSeries } from "./hud-scenes";
+import { DEMO_SERIES, Scenes, SeriesBar, demoScene, useSeries } from "./hud-scenes";
 
 const DEMO_META = { me: { nick: "barys", avatar: null }, rating: { fp: 1540, games: 24, calibrated: true, tier: "A" }, day: { w: 3, l: 1 }, avatars: {} };
-
-/** Предпросмотр сцен: ?demo=1&view=pro&scene=gameover|warmup|paused|timeout|veto */
-function demoScene(k: string) {
-  if (k === "veto") return null;
-  const phase = k === "gameover" || k === "warmup" ? k : "live";
-  const pc = k === "paused" ? { phase: "paused" } : k === "timeout" ? { phase: "timeout_ct", phase_ends_in: "28.0" } : DEMO.phase_countdowns;
-  return { ...DEMO, map: { ...DEMO.map, phase }, phase_countdowns: pc };
-}
 
 /** Страница для OBS: view=pro — трансляция матча (1920×1080), view=radar — радар, иначе карточка игрока */
 export function HudPage() {
