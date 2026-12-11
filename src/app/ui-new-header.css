@@ -96,7 +96,7 @@
   position: absolute;
   z-index: 60;
   top: 100%;
-  left: 0;
+  left: -9px; /* вровень с нижним углом «Играть» */
   display: flex;
   height: 250px;
   overflow: hidden;
