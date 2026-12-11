@@ -79,6 +79,8 @@ type Hub = {
   probes: Map<string, { expect: string; at: number; missed: number; ask: { o: number; l: number; s: string } }>;
   /** Guard не прошёл проверку целостности — до этого времени статус tampered */
   tampered: Map<string, number>;
+  /** один неверный ответ на проверку целостности уже был — ждём повторного */
+  strikes: Map<string, number>;
   /** находки, которые нашёл сам сайт (файлы игры, мышь), по устройству */
   siteFlags: Map<string, Set<string>>;
   /** снимок окна игры: одноразовый токен, кто попросил; и кто ждёт снимка по просьбе администратора */
@@ -103,7 +105,7 @@ type Hub = {
   probeAt: Map<string, number>;
 };
 const g = globalThis as { __f16Guard?: Hub };
-const hub: Hub = (g.__f16Guard ??= { nonces: new Map(), live: new Map(), devices: new Map(), accounts: new Map(), seen: new Map(), last: new Map(), noted: new Map(), alerts: new Map(), lastAt: new Map(), probes: new Map(), tampered: new Map(), siteFlags: new Map(), shots: new Map(), shotWanted: new Map(), filesSeen: new Set(), filesAsked: new Set(), probeAt: new Map(), usedNonces: new Map(), flagCount: new Map(), missing: new Map(), unlinked: new Map(), ipHist: new Map(), startedAt: Date.now() });
+const hub: Hub = (g.__f16Guard ??= { nonces: new Map(), live: new Map(), devices: new Map(), accounts: new Map(), seen: new Map(), last: new Map(), noted: new Map(), alerts: new Map(), lastAt: new Map(), probes: new Map(), tampered: new Map(), siteFlags: new Map(), shots: new Map(), shotWanted: new Map(), filesSeen: new Set(), filesAsked: new Set(), probeAt: new Map(), strikes: new Map(), usedNonces: new Map(), flagCount: new Map(), missing: new Map(), unlinked: new Map(), ipHist: new Map(), startedAt: Date.now() });
 hub.filesAsked ??= new Set();
 hub.usedNonces ??= new Map();
 hub.flagCount ??= new Map();
@@ -116,6 +118,7 @@ hub.alerts ??= new Map();
 hub.lastAt ??= new Map();
 hub.probes ??= new Map();
 hub.tampered ??= new Map();
+hub.strikes ??= new Map();
 hub.siteFlags ??= new Map();
 hub.shots ??= new Map();
 hub.shotWanted ??= new Map();
@@ -304,6 +307,7 @@ export async function beat(input: BeatIn, rawIp: string | null) {
   if (!input.nonce) {
     // Guard запустился заново (перезапуск, автообновление): вопрос целостности прошлому процессу больше не действует
     hub.probes.delete(id);
+    hub.strikes.delete(id);
     hub.tampered.delete(id);
     return { nonce: newNonce(id), every: BEAT_SECONDS };
   }
@@ -347,7 +351,14 @@ export async function beat(input: BeatIn, rawIp: string | null) {
   if (probe) {
     if (typeof p.pr === "string") {
       hub.probes.delete(id);
-      if (p.pr !== probe.expect) {
+      // при выкладке секунд двадцать отвечают сразу две копии сайта: ответ может прийти на вопрос соседней — это не подмена
+      if (p.pr === probe.expect || answersRecentProbe(id, p.pr, now0)) hub.strikes.delete(id);
+      else if (!hub.strikes.has(id)) {
+        // первый неверный ответ — переспрашиваем; изменённый Guard ошибётся и второй раз
+        hub.strikes.set(id, now0);
+        hub.probeAt.delete(id);
+      } else {
+        hub.strikes.delete(id);
         hub.tampered.set(id, now0 + TAMPER_MS);
         siteFlag(id, "tamper:Guard на ПК изменён");
       }
@@ -462,7 +473,7 @@ export async function beat(input: BeatIn, rawIp: string | null) {
   const pending = hub.probes.get(id);
   if (pending) probeOut = pending.ask;
   else if (latest && latest.version === version && newer(version, "1.2.0") && now0 - (hub.probeAt.get(id) ?? 0) > 60_000) {
-    const q = makeProbe();
+    const q = makeProbe(id, now0);
     if (q) {
       hub.probes.set(id, { expect: q.expect, at: now0, missed: 0, ask: q.ask });
       hub.probeAt.set(id, now0);
@@ -573,21 +584,35 @@ function siteFlag(device: string, flag: string) {
 }
 
 let exeCache: { mtime: number; bytes: Buffer } | null = null;
-/** Вопрос целостности: случайный кусок файла свежей версии Guard и соль; ответ — SHA-256(соль + кусок) */
-function makeProbe(): { ask: { o: number; l: number; s: string }; expect: string } | null {
+function guardExe(): Buffer | null {
   try {
     const file = path.join(process.cwd(), "public", "guard", "F16Guard.exe");
     const mtime = statSync(file).mtimeMs;
     if (!exeCache || exeCache.mtime !== mtime) exeCache = { mtime, bytes: readFileSync(file) };
-    const l = 4096;
-    if (exeCache.bytes.length <= l) return null;
-    const o = randomInt(0, exeCache.bytes.length - l);
-    const s = randomBytes(12).toString("base64url");
-    const expect = createHash("sha256").update(s, "utf8").update(exeCache.bytes.subarray(o, o + l)).digest("hex");
-    return { ask: { o, l, s }, expect };
+    return exeCache.bytes;
   } catch {
     return null;
   }
+}
+const PROBE_WINDOW_MS = 2 * 60_000;
+/**
+ * Вопрос целостности: кусок файла свежей версии Guard и соль; ответ — SHA-256(соль + кусок).
+ * Кусок и соль выводятся из секрета сайта, устройства и времени: заранее их не узнать, а обе копии сайта во время выкладки
+ * спрашивают одно и то же.
+ */
+export function makeProbe(device: string, now: number, bytes: Buffer | null = guardExe()): { ask: { o: number; l: number; s: string }; expect: string } | null {
+  const l = 4096;
+  if (!bytes || bytes.length <= l) return null;
+  const seed = createHmac("sha256", nonceKey()).update(`probe.${device}.${Math.floor(now / PROBE_WINDOW_MS)}`).digest();
+  const o = seed.readUInt32BE(0) % (bytes.length - l);
+  const s = seed.subarray(4, 16).toString("base64url");
+  const expect = createHash("sha256").update(s, "utf8").update(bytes.subarray(o, o + l)).digest("hex");
+  return { ask: { o, l, s }, expect };
+}
+/** Верный ли это ответ на один из вопросов последних минут — его мог задать соседний экземпляр сайта */
+export function answersRecentProbe(device: string, answer: string, now: number, bytes: Buffer | null = guardExe()): boolean {
+  for (const k of [0, -1, -2, 1]) if (makeProbe(device, now + k * PROBE_WINDOW_MS, bytes)?.expect === answer) return true;
+  return false;
 }
 
 /**

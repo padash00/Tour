@@ -2,7 +2,7 @@
 // журнал для пульта; бан ПК по железу. Изолированная база (PGlite), в сеть не ходит.
 // С GUARD_EXE=путь — ещё и настоящий клиент F16Guard.exe против этого кода.
 import assert from "node:assert/strict";
-import { generateKeyPairSync, sign } from "node:crypto";
+import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import { createServer } from "node:http";
 import { execFile } from "node:child_process";
 import { mkdtempSync, readFileSync } from "node:fs";
@@ -55,6 +55,47 @@ assert.deepEqual(await G.registerDevice(d.spki, "a".repeat(64), "1.0.0"), { devi
   const n3 = (await G.beat({ deviceId: id }, null)).nonce!;
   assert.equal((await G.beat({ deviceId: id, nonce: n3, payload: payload.replace("1.3.1", "9.9.9"), sig: d.signBeat(n3, payload) }, null)).error, "sig", "an edited payload is refused");
   ok("Beats: only a signed answer to a fresh challenge counts; replay, another key and an edited payload are refused");
+}
+
+// ── проверка целостности: ответ на вопрос соседней копии сайта (выкладка) — не подмена; один неверный — переспрашиваем, второй подряд — изменён
+{
+  const exe = readFileSync(path.join(process.cwd(), "public", "guard", "F16Guard.exe"));
+  const version = readFileSync(path.join(process.cwd(), "public", "guard", "version.txt"), "utf8").trim();
+  const x = device();
+  const xr = await G.registerDevice(x.spki, "e".repeat(64), version);
+  const xid = "deviceId" in xr ? xr.deviceId! : "";
+  let nonce = (await G.beat({ deviceId: xid }, null)).nonce!;
+  const send = async (pr?: string) => {
+    const payload = JSON.stringify({ steam: STEAM, v: version, lan: [], flags: [], ...(pr && { pr }) });
+    const r = await G.beat({ deviceId: xid, nonce, payload, sig: x.signBeat(nonce, payload) }, null);
+    nonce = r.nonce!;
+    return r as typeof r & { probe?: { o: number; l: number; s: string } | null };
+  };
+  const answer = (q: { o: number; l: number; s: string }) => createHash("sha256").update(q.s, "utf8").update(exe.subarray(q.o, q.o + q.l)).digest("hex");
+  const hub = (globalThis as unknown as { __f16Guard: { probes: Map<string, { expect: string }>; probeAt: Map<string, number>; tampered: Map<string, number> } }).__f16Guard;
+  const ask = async () => {
+    hub.probes.delete(xid);
+    hub.probeAt.delete(xid);
+    return (await send()).probe!;
+  };
+  const a1 = await ask();
+  await send(answer(a1));
+  assert.ok(!hub.tampered.has(xid), "a right answer passes");
+  // вопрос задала соседняя копия сайта две минуты назад, а здесь ждут ответа на другой
+  const other = G.makeProbe(xid, Date.now() - 2 * 60_000)!;
+  await ask();
+  await send(other.expect);
+  assert.ok(!hub.tampered.has(xid), "an answer to the neighbour copy's question is not tampering");
+  // один неверный ответ: переспрашиваем, верный снимает подозрение
+  await ask();
+  const again = (await send("bad")).probe!;
+  assert.ok(again && !hub.tampered.has(xid), "one wrong answer only asks again");
+  await send(answer(again));
+  await ask();
+  await send("bad");
+  assert.ok(!hub.tampered.has(xid), "a right answer in between resets the strike");
+  assert.equal((await send("bad")).status, "tampered", "two wrong answers in a row = tampered");
+  ok("Integrity: answers to the other site copy during a deploy are fine; two wrong answers in a row mean a modified Guard");
 }
 
 // ── вход как в FACEIT: код от Guard, «Продолжить как …» на сайте, выход
