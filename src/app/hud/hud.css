@@ -363,9 +363,10 @@
   z-index: 3;
   width: var(--s);
   height: var(--s);
-  transition:
-    left 0.13s linear,
-    top 0.13s linear;
+  top: 0;
+  left: 0;
+  transition: transform 0.1s linear;
+  will-change: transform;
 }
 .hx-dot > b {
   position: absolute;
@@ -381,7 +382,7 @@
 .hx-dot > i {
   position: absolute;
   inset: 0;
-  transition: transform 0.13s linear;
+  transition: transform 0.1s linear;
 }
 .hx-dot > i::after {
   position: absolute;
@@ -537,6 +538,7 @@
 }
 .hx-hp-now {
   background: var(--c);
+  transition: width 0.1s linear;
 }
 .hx-right .hx-hp-lost,
 .hx-right .hx-hp-now {

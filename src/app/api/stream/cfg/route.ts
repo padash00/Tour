@@ -15,7 +15,7 @@ export async function GET() {
   "uri" "${SITE_URL}/api/gsi"
   "timeout" "3.0"
   "buffer" "0.0"
-  "throttle" "0.1"
+  "throttle" "0.05"
   "heartbeat" "0.5"
   "auth"
   {

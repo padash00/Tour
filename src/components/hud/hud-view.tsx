@@ -1,7 +1,7 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element -- OBS грузит страницу напрямую, без оптимизатора */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cn } from "@/components/ds";
 import RADARS from "@/lib/radar-maps.json";
 import type { Gsi, GsiPlayer, GsiWeapon, HudMeta } from "@/lib/stream-hud-types";
@@ -107,6 +107,14 @@ function heading(sid: string, f: number[]) {
 }
 
 export function HudRadar({ g, big = false }: { g: Gsi; big?: boolean }) {
+  // размер радара в точках: игроков двигаем transform-ом — это делает видеокарта, без пересчёта страницы (OBS не тормозит)
+  const box = useRef<HTMLDivElement>(null);
+  const [px, setPx] = useState(0);
+  useEffect(() => {
+    const o = new ResizeObserver(([e]) => setPx(e.contentRect.width));
+    if (box.current) o.observe(box.current);
+    return () => o.disconnect();
+  }, []);
   const id = mapId(g.map?.name);
   const meta = radars[id];
   if (!meta) return null;
@@ -115,11 +123,15 @@ export function HudRadar({ g, big = false }: { g: Gsi; big?: boolean }) {
   const isLow = (h: number) => z != null && h < z;
   const low = isLow(vec(focus?.position)[2] ?? 1e9);
   const at = ([x, y]: number[]) => ({ left: `${((x - meta.pos_x) / meta.scale / meta.size) * 100}%`, top: `${((meta.pos_y - y) / meta.scale / meta.size) * 100}%` });
+  const move = ([x, y]: number[]) => {
+    const fx = (x - meta.pos_x) / meta.scale / meta.size, fy = (meta.pos_y - y) / meta.scale / meta.size;
+    return px ? { transform: `translate3d(${fx * px}px, ${fy * px}px, 0) translate(-50%, -50%)` } : { left: `${fx * 100}%`, top: `${fy * 100}%` };
+  };
   const size = (u: number) => `${(u / meta.scale / meta.size) * 100}%`;
   const bomb = g.bomb;
   return (
     <div className={cn("hx hx-radar", big && "hx-big")}>
-      <div>
+      <div ref={box}>
         <img src={`/analysis/radars/${low && meta.lower ? meta.lower.image : `${id}.png`}`} alt="" />
         {Object.entries(g.grenades ?? {}).flatMap(([k, n]) => {
           if (n.type === "inferno") return Object.entries(n.flames ?? {}).map(([f, p]) => <i key={k + f} className="hx-fire" style={{ ...at(vec(p)), width: size(120), height: size(120) }} />);
@@ -137,7 +149,7 @@ export function HudRadar({ g, big = false }: { g: Gsi; big?: boolean }) {
             <span
               key={sid}
               className={cn("hx-dot", sideOf(p.team), dead && "hx-dead", sid === g.player?.steamid && "hx-focus", isLow(pos[2]) !== low && "hx-off", (p.state?.flashed ?? 0) > 80 && "hx-flash")}
-              style={at(pos)}
+              style={move(pos)}
             >
               {!dead && <i style={{ transform: `rotate(${heading(sid, f)}deg)` }} />}
               <b>{dead ? "×" : ((p.observer_slot ?? 0) + 1) % 10}</b>
