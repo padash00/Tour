@@ -22,6 +22,7 @@ export const SECONDARY_NAV: { href: string; label: string }[] = [
   { href: "/find", label: tr("Поиск команды") },
   { href: "/tg", label: tr("Telegram-чат") },
   { href: "/guard", label: tr("Античит F16 Guard") },
+  { href: "/stream", label: tr("Худы для стрима") },
   { href: "/about", label: tr("О платформе") },
   { href: "/help", label: tr("Как это работает") },
   { href: "/rules", label: tr("Правила") },
@@ -40,6 +41,7 @@ export function noChrome(pathname: string) {
     pathname === "/tv" ||
     pathname.startsWith("/tv/") ||
     pathname.endsWith("/tv") ||
+    pathname === "/hud" ||
     pathname === "/overlay" ||
     pathname === "/broadcast"
   );
