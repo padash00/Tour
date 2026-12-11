@@ -7,6 +7,7 @@ import { MobileActivityBar } from "./shell/activity";
 import { SidebarToggle } from "./shell/sidebar";
 import { getT } from "@/lib/i18n/server";
 import { newUi } from "@/lib/ui-version-server";
+import { getMapImages } from "@/lib/settings";
 import { TopNav } from "./next/top-nav";
 
 /** Логотип-ссылка на главную: утверждённый горизонтальный логотип */
@@ -32,7 +33,7 @@ export async function SiteHeader() {
         <span className={isNew ? undefined : "lg:hidden"}>
           <Logo height={26} />
         </span>
-        {isNew ? <TopNav /> : <SidebarToggle />}
+        {isNew ? <TopNav images={await getMapImages()} /> : <SidebarToggle />}
         <HeaderUser isNew={isNew} />
       </div>
       {/* на телефоне срочное действие — отдельной строкой под шапкой (на десктопе — внутри шапки) */}

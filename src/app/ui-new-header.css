@@ -48,29 +48,209 @@
 }
 
 /* ── разделы скошенными плашками во всю высоту ── */
+/* меню всех пунктов раскрываются на одном месте — от начала строки разделов: влезают и на 1024 */
 .nx-nav {
+  position: relative;
   display: none;
   align-self: stretch;
   margin-left: clamp(4px, 1 * var(--u), 18px);
 }
-.nx-nav a {
+.nx-nav-group {
+  display: flex;
+  margin-left: -9px;
+}
+.nx-nav :is(.nx-nav-group > button, .nx-nav-link) {
   display: flex;
   align-items: center;
-  margin-left: -9px;
-  padding: 0 clamp(12px, 1.3 * var(--u), 21px);
+  gap: 6px;
+  padding: 0 clamp(20px, 2 * var(--u), 34px);
   color: #c3c6cd;
-  font-size: 16px;
+  font-family: var(--font-names);
+  font-size: 17px;
   font-weight: 700;
   white-space: nowrap;
+  cursor: pointer;
   clip-path: polygon(20px 0, 100% 0, calc(100% - 20px) 100%, 0 100%);
 }
-.nx-nav a:hover {
+.nx-nav-link {
+  margin-left: -9px;
+}
+.nx-nav :is(.nx-nav-group > button, .nx-nav-link):hover,
+.nx-nav-group > button[aria-expanded="true"] {
   background: #2b2e35;
   color: #fff;
 }
-.nx-nav a[aria-current] {
+.nx-nav :is(.nx-nav-group > button.nx-on, .nx-nav-link[aria-current]) {
   background: var(--nx-orange);
   color: #16171a;
+}
+.nx-nav-group svg {
+  transition: transform 0.15s;
+}
+.nx-nav-group > button[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+/* меню — косые пластины вплотную к шапке: мышь не теряет его по пути вниз */
+.nx-nav-drop {
+  --cut: 34px;
+  position: absolute;
+  z-index: 60;
+  top: 100%;
+  left: 0;
+  display: flex;
+  height: 250px;
+  overflow: hidden;
+  border-radius: 0 0 14px 14px;
+  background: #0b0c0e;
+  box-shadow: 0 18px 40px #000a;
+}
+.nx-nav-slat {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  justify-content: flex-end;
+  width: clamp(190px, 16vw, 224px);
+  margin-left: calc(6px - var(--cut));
+  padding: 0 42px 18px 20px;
+  overflow: hidden;
+  background: #2b2e35;
+  color: #fff;
+  clip-path: polygon(var(--cut) 0, 100% 0, calc(100% - var(--cut)) 100%, 0 100%);
+}
+.nx-nav-slat:first-child {
+  margin-left: 0;
+  clip-path: polygon(0 0, 100% 0, calc(100% - var(--cut)) 100%, 0 100%);
+}
+.nx-nav-slat:last-child {
+  padding-right: 16px;
+  clip-path: polygon(var(--cut) 0, 100% 0, 100% 100%, 0 100%);
+}
+.nx-nav-slat:only-child {
+  clip-path: none;
+}
+.nx-nav-slat > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: saturate(0.75) brightness(0.6);
+  transition: filter 0.15s;
+}
+.nx-nav-slat:is(:hover, :focus-visible) > img {
+  filter: brightness(0.95);
+}
+.nx-nav-slat:has(> img)::after {
+  position: absolute;
+  inset: 30% 0 0;
+  background: linear-gradient(transparent, #0b0c0ef2);
+  content: "";
+}
+.nx-nav-slat > :not(img) {
+  position: relative;
+  z-index: 1;
+}
+.nx-nav-slat strong {
+  overflow: hidden;
+  font-family: var(--font-names);
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.15;
+  text-overflow: ellipsis;
+}
+.nx-nav-slat > small {
+  min-height: 2.6em;
+  margin-top: 4px;
+  color: #d5d7dc;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.3;
+}
+.nx-nav-slat:is(:hover, :focus-visible, [aria-current]) > strong {
+  color: #ff8a42;
+}
+/* последняя игра: карта сверху, под ней две строки «команда — счёт» */
+.nx-nav-slat.nx-nav-game > em {
+  position: absolute;
+  top: 16px;
+  left: 46px;
+  font-family: var(--font-names);
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 700;
+  text-shadow: 0 1px 6px #000c;
+}
+.nx-nav-game:first-child > em {
+  left: 20px !important;
+}
+.nx-nav-game > span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.nx-nav-game strong {
+  min-width: 0;
+  font-size: 15px;
+  white-space: nowrap;
+}
+.nx-nav-game b {
+  font-family: var(--font-digits);
+  font-size: 30px;
+  line-height: 1.15;
+}
+.nx-nav-game .nx-behind {
+  color: #a9adb6;
+}
+.nx-nav-game > span:not(.nx-behind) b {
+  color: #ff8a42;
+}
+/* тройка сезона: фото игрока и место */
+.nx-nav-slat.nx-nav-top > i {
+  position: absolute;
+  top: 10px;
+  left: 46px;
+  color: #ff6a13;
+  font-family: var(--font-digits);
+  font-size: 52px;
+  font-style: normal;
+  font-weight: 800;
+  line-height: 1;
+  text-shadow: 0 2px 10px #000c;
+}
+.nx-nav-top:first-child > i {
+  left: 20px !important;
+}
+.nx-nav-top > strong {
+  white-space: nowrap;
+}
+.nx-nav-slat.nx-nav-top > small {
+  min-height: 0;
+}
+.nx-nav-top small b {
+  margin-left: 2px;
+  color: #fff;
+  font-family: var(--font-digits);
+  font-size: 16px;
+}
+/* разделы */
+.nx-nav-slat.nx-nav-list {
+  justify-content: center;
+  width: 236px;
+  padding: 0 14px 0 34px;
+  background: #23262c;
+}
+.nx-nav-list a {
+  padding: 10px 12px;
+  color: #f3f3ef;
+  font-family: var(--font-names);
+  font-size: 17px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.nx-nav-list a:is(:hover, :focus-visible, [aria-current]) {
+  color: #ff8a42;
 }
 
 /* ── справа: значки без коробок, профиль плашкой ── */
@@ -138,23 +318,6 @@
     box-shadow: none;
   }
 }
-@media (min-width: 1024px) and (max-width: 1240px) {
-  .nx-nav a {
-    padding: 0 15px;
-    font-size: 14.5px;
-  }
-  .nx-nav a[href="/news"] {
-    display: none;
-  }
-}
-
-/* с «Быстрой игрой» строка длиннее: «Моменты» на средних экранах уходят в меню */
-@media (min-width: 1024px) and (max-width: 1400px) {
-  .nx-nav a[href="/moments"] {
-    display: none;
-  }
-}
-
 /* шапка отделена от страницы: светлее фона и с чертой снизу, иначе в тёмной теме сливается */
 [data-ui="new"]:where(:has(.nx-wrap)) header:has(> .nx-wrap) {
   border-bottom: 3px solid #ff6a13;
@@ -162,9 +325,4 @@
 }
 [data-ui="new"]:where(:has(.nx-wrap)) header a[href^="/login"] {
   color: #16171a;
-}
-
-/* идёт игра — в шапке кнопка сервера и «IP»: «Новости» уходят в меню, чтобы строка не налезала */
-.nx-wrap:has([data-activity-pill]) .nx-nav a[href="/news"] {
-  display: none;
 }
