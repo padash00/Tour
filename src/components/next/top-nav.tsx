@@ -48,9 +48,28 @@ export function TopNav({ images = {} }: { images?: Record<string, string> }) {
   const [open, setOpen] = useState<string | null>(null);
   const [data, setData] = useState<NavData | null>(null);
   const asked = useRef(false);
-  const close = () => setOpen(null);
+  // мышь: смена и закрытие меню — с задержкой. Путь к пластине наискосок задевает соседний пункт или край шапки,
+  // и меню не должно пропадать из-под курсора. Вернулся в своё меню — отложенное отменяется
+  const later = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancel = () => {
+    if (later.current) clearTimeout(later.current);
+    later.current = null;
+  };
+  const defer = (fn: () => void, ms: number) => {
+    cancel();
+    later.current = setTimeout(() => {
+      later.current = null;
+      fn();
+    }, ms);
+  };
+  useEffect(() => cancel, []);
+  const close = () => {
+    cancel();
+    setOpen(null);
+  };
   // пластины с играми и игроками нужны только тем, кто открыл меню, — спрашиваем один раз на первом открытии
   const show = (key: string) => {
+    cancel();
     setOpen(key);
     if (asked.current) return;
     asked.current = true;
@@ -85,8 +104,16 @@ export function TopNav({ images = {} }: { images?: Record<string, string> }) {
           <div
             key={g.key}
             className="nx-nav-group"
-            onPointerEnter={(e) => e.pointerType === "mouse" && show(g.key)}
-            onPointerLeave={(e) => e.pointerType === "mouse" && setOpen(null)}
+            onPointerEnter={(e) => {
+              if (e.pointerType !== "mouse") return;
+              if (open && open !== g.key) defer(() => show(g.key), 200);
+              else show(g.key);
+            }}
+            onPointerMove={(e) => {
+              // идёт вниз через соседний пункт — к открытому меню, а не за новым
+              if (e.pointerType === "mouse" && later.current && open && open !== g.key && e.movementY > 0) defer(() => show(g.key), 200);
+            }}
+            onPointerLeave={(e) => e.pointerType === "mouse" && defer(() => setOpen(null), 350)}
             onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setOpen((x) => (x === g.key ? null : x))}
           >
             <button type="button" aria-expanded={shown} className={cn(on && "nx-on")} onClick={(e) => (shown && e.detail === 0 ? close() : show(g.key))}>
