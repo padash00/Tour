@@ -1,3 +1,4 @@
+import { QuickFp } from "@/components/next/quick-fp";
 import { guardBadge } from "@/lib/guard-admin";
 import type { Metadata } from "next";
 import { snippet } from "@/lib/seo";
@@ -143,6 +144,7 @@ export default async function PlayerPage(props: PageProps<"/players/[steamId]">)
               <ClipGrid clips={clips.slice(0, 4)} where="userProfile" />
             </Section>
           )}
+          <QuickFp playerId={player.id} />
           <PlayerTwenty steamId={player.steam_id} own={!!own} />
         </>
       }

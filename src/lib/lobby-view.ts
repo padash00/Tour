@@ -30,11 +30,19 @@ import { tierOf, type TierKey } from "./tiers";
 import type { Player } from "./types";
 import { voiceOnline } from "./voice";
 import { rating2 } from "./twenty-core";
+import { CALIBRATION_GAMES, tierOf as quickTier } from "./quick-core";
 import { liveFacts, type LiveFacts, type LiveRound, type RoundEvent } from "./lobby-rounds-core";
 export type { LiveRound } from "./lobby-rounds-core";
 import { isPremium, premiumStyle } from "./premium";
 import { twentyBriefs, vetoEdge, type TwentyBrief } from "./twenty";
 import { playerStrength, teamBalance, type Balance, type MixTierInfo, type RoleKey } from "./twenty-core";
+
+/** F16 Points в комнате быстрой игры: после калибровки — число и тир, в калибровке — только сколько сыграно */
+function quickFp(r: { fp: number; games: number } | undefined): ViewMember["fp"] {
+  if (!r) return { fp: null, tier: null, games: 0 };
+  const done = r.games >= CALIBRATION_GAMES;
+  return { fp: done ? r.fp : null, tier: done ? quickTier(r.fp) : null, games: r.games };
+}
 
 /** Как часто обновлять last_seen_at зрителя (мс) — с запасом меньше ONLINE_MS */
 const SEEN_WRITE_MS = 10_000;
@@ -63,6 +71,8 @@ export type ViewMember = {
   paid: boolean;
   /** «Микс»: рейтинг, роль и коронная карта игрока — подсказка капитанам при разборе (null — в «Миксе» не играл) */
   mix: { tier: MixTierInfo; dayStreak: number; rating: number; maps: number; wins: number; matches: number; kd: number; adr: number; hsPct: number; role: RoleKey | null; best: { map: string; rating: number } | null } | null;
+  /** «Быстрая игра»: F16 Points игрока (null — не быстрая игра); в калибровке fp скрыт */
+  fp?: { fp: number | null; tier: string | null; games: number } | null;
 };
 
 export type ViewGame = {
@@ -441,6 +451,9 @@ export async function buildLobbyView(code: string, viewer: Player | null, opts: 
     mixLoad,
   ]);
   const briefs = mixData.players;
+  // быстрая игра: F16 Points участников (в калибровке — только число сыгранных игр)
+  const fpRows = lobby.settings.quick && !hidden ? ((await db().from("quick_ratings").select("player_id, fp, games").in("player_id", members.map((m) => m.player_id))).data ?? []) : [];
+  const fpOf = new Map(fpRows.map((r) => [r.player_id, r]));
   // игроку в комнате — его цифры из «Микса» без рейтинга по всем картам (тот нужен только для вето)
   const mixOf = (b: TwentyBrief | undefined): ViewMember["mix"] => (b ? { tier: b.tier, dayStreak: b.dayStreak ?? 0, rating: b.rating, maps: b.maps, wins: b.wins, matches: b.matches, kd: b.kd, adr: b.adr, hsPct: b.hsPct, role: b.role, best: b.best } : null);
   // баланс составов: только когда команд две; сила — рейтинг в «Миксе», у новичков — оценка по ELO
@@ -525,6 +538,7 @@ export async function buildLobbyView(code: string, viewer: Player | null, opts: 
             tier: !pot ? null : admitted ? (tierOf(admitted, 10) ?? "D") : !elo ? "D" : tierOf(elo, m.player.faceit_level),
             paid: pot && lobby.settings.pot_paid.includes(m.player_id),
             mix: mixOf(briefs[m.player.steam_id]),
+            fp: lobby.settings.quick ? quickFp(fpOf.get(m.player_id)) : null,
           };
         }),
     bans: (bans ?? []).map((b) => b.player),

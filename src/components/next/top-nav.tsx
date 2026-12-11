@@ -10,6 +10,7 @@ import { tr } from "@/lib/i18n/core";
 /** Разделы новой версии — в строке шапки. Микс первым: это главное, во что играют в клубе */
 const ITEMS: NavItem[] = [
   { href: "/", label: tr("Главная"), match: ["/"] },
+  { href: "/quick", label: tr("Быстрая игра"), match: ["/quick"] },
   { href: "/twenty", label: tr("Микс"), match: ["/twenty"] },
   { href: "/lobbies", label: tr("Лобби"), match: ["/lobbies", "/lobby"] },
   { href: "/tournaments", label: tr("Турниры"), match: ["/tournaments"] },

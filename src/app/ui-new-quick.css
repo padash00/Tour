@@ -1,0 +1,466 @@
+/* «Быстрая игра»: команды по краям (.nx-sides), посередине карты */
+.nx-q-sides {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr) minmax(0, 1fr);
+}
+.nx-q-mid {
+  display: grid;
+  gap: 8px;
+}
+.nx-q-clock {
+  color: #ff6a13;
+  font-family: var(--font-display);
+}
+.nx-q-accept {
+  min-width: 280px;
+}
+/* без Guard кнопка поиска серая и не нажимается */
+.nx-q-accept:disabled {
+  background: #3a3e47 !important;
+  color: #8b909b !important;
+  box-shadow: none !important;
+  opacity: 1 !important;
+}
+
+/* ── игрок строкой: аватар · ник и цифры колонками · FP ── */
+.nx-q-list {
+  display: grid;
+  gap: 8px;
+}
+.nx-q-pl {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr) auto;
+  align-items: stretch;
+  min-height: 88px;
+  border: 1px solid var(--color-line);
+  background: var(--nx-panel);
+}
+.nx-q-pl.nx-me {
+  border-color: #ff6a13;
+}
+.nx-q-ava {
+  display: grid;
+  place-items: center;
+  background: #2b2e35;
+  color: #fff;
+  font-family: var(--font-names);
+  font-size: 32px;
+  font-weight: 800;
+}
+.nx-q-pl.nx-me .nx-q-ava {
+  background: #ff6a13;
+  color: #16171a;
+}
+.nx-q-who {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px 14px;
+}
+.nx-q-who strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow: hidden;
+  font-family: var(--font-names);
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.nx-q-who strong i {
+  color: #ff8a42;
+  font-size: 13px;
+  font-style: normal;
+}
+.nx-q-who strong em {
+  padding: 1px 12px;
+  background: var(--team);
+  color: #fff;
+  font-size: 11px;
+  font-style: normal;
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+}
+.nx-q-who dl {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  width: 100%;
+}
+.nx-q-who dl > div {
+  min-width: 0;
+  padding-left: 8px;
+  border-left: 2px solid var(--color-line);
+}
+.nx-q-who dd {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+.nx-q-who dt {
+  color: var(--color-fg-3);
+  font-size: 11px;
+}
+.nx-q-pl > b {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 92px;
+  padding: 0 18px 0 22px;
+  background: var(--team);
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: 24px;
+  line-height: 1;
+  clip-path: polygon(14px 0, 100% 0, 100% 100%, 0 100%);
+}
+.nx-q-pl > b small {
+  margin-top: 4px;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 700;
+  opacity: 0.85;
+}
+/* правая команда зеркально: FP смотрят друг на друга */
+@media (min-width: 761px) {
+  .nx-sides .nx-lane:last-child .nx-q-pl {
+    grid-template-columns: auto minmax(0, 1fr) 76px;
+  }
+  .nx-sides .nx-lane:last-child .nx-q-ava {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .nx-sides .nx-lane:last-child .nx-q-who {
+    grid-column: 2;
+    grid-row: 1;
+    align-items: flex-end;
+    text-align: right;
+  }
+  .nx-sides .nx-lane:last-child .nx-q-who dl > div {
+    padding: 0 8px 0 0;
+    border-left: 0;
+    border-right: 2px solid var(--color-line);
+  }
+  .nx-sides .nx-lane:last-child .nx-q-pl > b {
+    grid-column: 1;
+    grid-row: 1;
+    padding: 0 22px 0 18px;
+    clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
+  }
+}
+
+/* ── карты столбиком: фото во всю строку, забаненные гаснут, текущая — в рамке ── */
+.nx-q-maps {
+  display: grid;
+  gap: 6px;
+}
+.nx-q-maps li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 70px;
+  padding: 0 18px 0 22px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #23262c;
+}
+.nx-q-maps img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.nx-q-maps li::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #0b0c0ee6, #0b0c0e66 60%, transparent);
+}
+.nx-q-maps li > :not(img) {
+  position: relative;
+  z-index: 1;
+}
+.nx-q-maps strong {
+  color: #fff;
+  font-family: var(--font-names);
+  font-size: 22px;
+  font-weight: 800;
+}
+.nx-q-maps em {
+  padding: 2px 16px;
+  background: var(--team);
+  color: #fff;
+  font-family: var(--font-names);
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 800;
+  clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+}
+.nx-q-maps .nx-taken img {
+  filter: grayscale(1) brightness(0.45);
+}
+.nx-q-maps .nx-taken strong {
+  color: #8b909b;
+  text-decoration: line-through;
+}
+.nx-q-maps .nx-now {
+  box-shadow: 0 0 0 2px #ff6a13;
+}
+
+@media (max-width: 1100px) {
+  .nx-q-sides {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 640px) {
+  .nx-q-pl {
+    grid-template-columns: 56px minmax(0, 1fr) auto;
+    min-height: 80px;
+  }
+  .nx-q-ava {
+    font-size: 24px;
+  }
+  .nx-q-who {
+    padding: 8px 10px;
+  }
+  .nx-q-who strong {
+    font-size: 16px;
+  }
+  .nx-q-who dd {
+    font-size: 15px;
+  }
+  .nx-q-pl > b {
+    min-width: 70px;
+    padding: 0 10px 0 16px;
+    font-size: 19px;
+  }
+  .nx-q-maps li {
+    height: 56px;
+    padding: 0 12px 0 14px;
+  }
+  .nx-q-maps strong {
+    font-size: 18px;
+  }
+}
+
+/* ── калибровка, как «Нет ранга» на FACEIT: дуга с «?», десять отрезков, сколько матчей осталось ── */
+.nx-q-calib {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  padding: 24px 28px;
+  border-radius: 14px;
+  background: repeating-linear-gradient(115deg, #ffffff06 0 2px, transparent 2px 22px), var(--nx-dark);
+  color: #fff;
+}
+.nx-q-gauge {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 128px;
+  height: 128px;
+  border-radius: 50%;
+  background:
+    radial-gradient(closest-side, #16181c 78%, transparent 79%),
+    conic-gradient(from 225deg, #ff6a13 0 calc(var(--p) * 270deg), #3a3e47 0 270deg, transparent 0);
+}
+.nx-q-gauge b {
+  font-family: var(--font-display);
+  font-size: 54px;
+  line-height: 1;
+}
+.nx-q-calib-body {
+  flex: 1;
+  min-width: 0;
+}
+.nx-q-calib-body p {
+  color: #a9adb6;
+  font-family: var(--font-names);
+  font-size: 14px;
+  font-weight: 700;
+}
+.nx-q-calib-body h2 {
+  margin: 2px 0 14px;
+  font-size: clamp(30px, 3 * var(--u), 46px);
+  font-weight: 800;
+  line-height: 1.05;
+}
+.nx-q-calib-body ol {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 6px;
+  max-width: 720px;
+}
+.nx-q-calib-body li {
+  height: 8px;
+  background: #3a3e47;
+  clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
+}
+.nx-q-calib-body li.nx-win {
+  background: #12905a;
+}
+.nx-q-calib-body li.nx-loss {
+  background: #d92b4b;
+}
+.nx-q-calib-body small {
+  display: block;
+  margin-top: 10px;
+  color: #c3c6cd;
+  font-size: 15px;
+}
+.nx-q-calib-body small b {
+  color: #fff;
+}
+@media (max-width: 640px) {
+  .nx-q-calib {
+    gap: 16px;
+    padding: 18px;
+  }
+  .nx-q-gauge {
+    width: 84px;
+    height: 84px;
+  }
+  .nx-q-gauge b {
+    font-size: 36px;
+  }
+  .nx-q-calib-body small {
+    font-size: 13px;
+  }
+}
+
+.nx-q-unit {
+  color: #a9adb6;
+  font-size: 0.5em;
+}
+.nx-q-act {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.nx-q-error {
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: #d92b4b22;
+  color: #ff8a9a;
+  font-weight: 600;
+}
+.nx-q-loading {
+  min-height: 290px;
+}
+
+img.nx-q-ava {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.nx-q-who strong a:hover {
+  color: #ff8a42;
+}
+.nx-q-sec {
+  margin-left: 2px;
+  font-size: 0.4em;
+}
+/* карта игры после банов */
+.nx-q-played {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 4px;
+  min-height: 320px;
+  padding: 22px 24px;
+  overflow: hidden;
+  border-radius: 14px;
+  box-shadow: 0 0 0 2px #ff6a13;
+  color: #fff;
+}
+.nx-q-played img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.nx-q-played::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(0deg, #0b0c0ef0, #0b0c0e10 65%);
+}
+.nx-q-played > :not(img) {
+  position: relative;
+  z-index: 1;
+}
+.nx-q-played span {
+  align-self: flex-start;
+  padding: 2px 14px;
+  background: #ff6a13;
+  color: #16171a;
+  font-family: var(--font-names);
+  font-size: 13px;
+  font-weight: 800;
+  clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+}
+.nx-q-played strong {
+  font-family: var(--font-names);
+  font-size: 54px;
+  font-weight: 800;
+  line-height: 1.05;
+}
+.nx-q-played small {
+  color: #c3c6cd;
+  font-size: 14px;
+}
+
+/* профиль: F16 Points и график по играм */
+.nx-q-fp {
+  display: grid;
+  gap: 14px;
+  padding: 20px 24px;
+  border-radius: 14px;
+  background: var(--nx-dark);
+  color: #fff;
+}
+.nx-q-fp header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+.nx-q-fp header p {
+  color: #ff8a42;
+  font-family: var(--font-names);
+  font-size: 14px;
+  font-weight: 800;
+}
+.nx-q-fp h2 {
+  font-family: var(--font-display);
+  font-size: 40px;
+  font-weight: 800;
+  line-height: 1.05;
+}
+.nx-q-fp dl {
+  display: flex;
+  gap: 24px;
+}
+.nx-q-fp dd {
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 800;
+}
+.nx-q-fp dt {
+  color: #a9adb6;
+  font-size: 12px;
+}
+.nx-q-fp svg {
+  width: 100%;
+  height: 180px;
+}

@@ -1093,6 +1093,8 @@ export async function finishGame(gameId: string) {
     .maybeSingle();
   if (!data) return;
   const g = data as LobbyGame;
+  // быстрая игра: пересчёт F16 Points — до проверок лобби ниже (они выходят раньше для закрытых лобби)
+  if (g.settings?.quick) await (await import("./quick")).settleQuickGame(g).catch((e) => console.error("quick settle", e));
   const lobby = await getLobby(g.lobby_id);
   if (!lobby || lobby.status === "closed") return;
   // комната матча большого лобби: итог уходит в сетку, комната закрывается

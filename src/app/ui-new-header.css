@@ -148,6 +148,13 @@
   }
 }
 
+/* с «Быстрой игрой» строка длиннее: «Моменты» на средних экранах уходят в меню */
+@media (min-width: 1024px) and (max-width: 1400px) {
+  .nx-nav a[href="/moments"] {
+    display: none;
+  }
+}
+
 /* шапка отделена от страницы: светлее фона и с чертой снизу, иначе в тёмной теме сливается */
 [data-ui="new"]:where(:has(.nx-wrap)) header:has(> .nx-wrap) {
   border-bottom: 3px solid #ff6a13;

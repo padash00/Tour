@@ -673,6 +673,138 @@ export type Database = {
         }
         Relationships: []
       }
+      quick_ratings: {
+        Row: {
+          fp: number
+          games: number
+          leaves: number
+          losses: number
+          player_id: string
+          updated_at: string
+          wins: number
+        }
+        Insert: {
+          fp: number
+          games?: number
+          leaves?: number
+          losses?: number
+          player_id: string
+          updated_at?: string
+          wins?: number
+        }
+        Update: {
+          fp?: number
+          games?: number
+          leaves?: number
+          losses?: number
+          player_id?: string
+          updated_at?: string
+          wins?: number
+        }
+        Relationships: []
+      }
+      quick_history: {
+        Row: {
+          created_at: string
+          delta: number
+          fp_after: number
+          fp_before: number
+          game_id: string | null
+          id: number
+          player_id: string
+          reason: string
+        }
+        Insert: {
+          created_at?: string
+          delta: number
+          fp_after: number
+          fp_before: number
+          game_id?: string | null
+          id?: number
+          player_id: string
+          reason: string
+        }
+        Update: {
+          created_at?: string
+          delta?: number
+          fp_after?: number
+          fp_before?: number
+          game_id?: string | null
+          id?: number
+          player_id?: string
+          reason?: string
+        }
+        Relationships: []
+      }
+      quick_queue: {
+        Row: {
+          fp: number
+          newbie: boolean
+          player_id: string
+          since: string
+        }
+        Insert: {
+          fp: number
+          newbie?: boolean
+          player_id: string
+          since?: string
+        }
+        Update: {
+          fp?: number
+          newbie?: boolean
+          player_id?: string
+          since?: string
+        }
+        Relationships: []
+      }
+      quick_matches: {
+        Row: {
+          accepted: string[]
+          created_at: string
+          deadline: string
+          id: string
+          lobby_id: string | null
+          players: string[]
+          status: string
+        }
+        Insert: {
+          accepted?: string[]
+          created_at?: string
+          deadline: string
+          id?: string
+          lobby_id?: string | null
+          players: string[]
+          status?: string
+        }
+        Update: {
+          accepted?: string[]
+          created_at?: string
+          deadline?: string
+          id?: string
+          lobby_id?: string | null
+          players?: string[]
+          status?: string
+        }
+        Relationships: []
+      }
+      quick_bans: {
+        Row: {
+          player_id: string
+          reason: string
+          until: string
+        }
+        Insert: {
+          player_id: string
+          reason: string
+          until: string
+        }
+        Update: {
+          player_id?: string
+          reason?: string
+          until?: string
+        }
+        Relationships: []
+      }
       news_posts: {
         Row: {
           body: string

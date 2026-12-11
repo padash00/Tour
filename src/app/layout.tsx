@@ -35,6 +35,7 @@ import "./ui-new-cups.css";
 import "./ui-new-draw.css";
 import "./ui-new-info.css";
 import "./ui-new-plays.css";
+import "./ui-new-quick.css";
 import "./ui-new-set.css";
 import "./ui-new-team.css";
 import "./ui-new-moments.css";

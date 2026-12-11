@@ -14,6 +14,7 @@ import { refreshStaleProfilesTick } from "../profile-sync";
 import { checkCs2UpToDate, pruneIngest } from "./ops";
 import { balanceServersTick } from "./server-balance";
 import { allstarTick } from "../allstar";
+import { quickTick } from "../quick";
 
 export type AgentJobLane = "dispatch" | "maintenance";
 export type SafeJob = (name: string, job: () => Promise<unknown>) => Promise<void>;
@@ -27,6 +28,8 @@ export async function runAgentJobs(lane: AgentJobLane, safely: SafeJob, cs2Patch
     await safely("autopilot", autopilotTick);
     await safely("hall seating", hallTick);
     await safely("lobby", lobbyTick);
+    // быстрая игра: окна «Принять», запуск принятых, новые десятки — до раздачи серверов, чтобы новая игра получила сервер в этот же тик
+    await safely("quick match", quickTick);
     await safely("lobby servers", lobbyServersTick);
     // Telegram — в конце: медленный ответ сайта или Telegram не задерживает раздачу серверов
     await safely("tg match results", postMatchResults);

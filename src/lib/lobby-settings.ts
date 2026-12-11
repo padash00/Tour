@@ -94,6 +94,8 @@ export type LobbySettings = {
   cup_rounds: boolean;
   /** комната одного матча большого лобби: код большого лобби и матч сетки. Пишет только сервер */
   cup_of: { code: string; match: string } | null;
+  /** лобби «Быстрой игры»: команды собрал сайт по F16 Points. Пишет только сервер — из присланных настроек не берётся */
+  quick: boolean;
 };
 
 export const PICK_SECONDS = [30, 60, 120, 300, 0] as const;
@@ -152,6 +154,7 @@ export const DEFAULT_SETTINGS: LobbySettings = {
   cup_final: false,
   cup_rounds: false,
   cup_of: null,
+  quick: false,
 };
 
 /** Карты «Десятки» по умолчанию — соревновательный пул, вето */
@@ -272,6 +275,7 @@ export function normalizeSettings(input: unknown, base: LobbySettings = DEFAULT_
     cup_final: false,
   cup_rounds: false,
     cup_of: null,
+    quick: d.quick,
   };
   out.players = cupTeams(Number(s.players)) > 0 ? Number(s.players) : cupTeams(d.players) > 0 && s.players === undefined ? d.players : 0;
   out.cup_format = pick(s.cup_format, ["bracket", "round"] as const, d.cup_format);

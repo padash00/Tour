@@ -50,6 +50,7 @@ import { playersNeeded, potBank } from "@/lib/lobby-settings";
 import { phaseOf, useLobbyView, type Run } from "./use-lobby-view";
 import { useT } from "@/lib/i18n/client";
 import { RoomBracket, RoomChampion } from "@/components/next/room-cup";
+import { QuickRoom } from "@/components/next/quick-room";
 import {
   RoomHead,
   RoomLane,
@@ -550,17 +551,18 @@ export function LobbyRoom({
         <div className="nx-part nx-room">
           <nav className="nx-room-tools" aria-label={t("Лобби")}>
             <Link href={home.href}>{home.label}</Link>
-            {copyInvite && lobby.status !== "closed" && (
+            {/* быстрая игра: составы и настройки собрал сайт — приглашать, менять настройки и передавать хоста нечего */}
+            {!s.quick && copyInvite && lobby.status !== "closed" && (
               <button type="button" onClick={copyInvite}>
                 {Icon.link("size-[18px]")} {t("Пригласить")}
               </button>
             )}
-            {isHost && (
+            {!s.quick && isHost && (
               <button type="button" onClick={() => setSettingsOpen(true)}>
                 {Icon.gear("size-[18px]")} {t("Настройки")}
               </button>
             )}
-            {isHost && lobby.status !== "closed" && <HostButton ctx={ctx} />}
+            {!s.quick && isHost && lobby.status !== "closed" && <HostButton ctx={ctx} />}
             {liveMap && game?.server_address && (
               <CopyConnect address={game.server_address} size="md" />
             )}
@@ -669,13 +671,16 @@ export function LobbyRoom({
             }
           />
 
+          {/* быстрая игра: команды по краям, бан карт посередине — на всю ширину, над чатом */}
+          {s.quick && view.game && !(liveTabs && matchTab === "stats") && <QuickRoom view={view} busy={busy} run={run} code={code} />}
+
           <div className="nx-room-grid">
             <div className="nx-room-main">
               {view.me && view.me.slot !== "spec" && <GuardBanner required={lobby.settings.guard} />}
             {view.me && (view.game || view.history.length > 0) && <CheatReport code={code} members={view.members} meId={view.me.id} />}
               {view.cup?.myRoom && <MyMatchBanner room={view.cup.myRoom} />}
               {/* чей ход в выборе игроков — над самими игроками, отдельной плашки нет */}
-              {phase !== "draft" && phase !== "closed" && (
+              {phase !== "draft" && phase !== "closed" && !(s.quick && phase === "veto") && (
                 <StageBanner
                   view={view}
                   isHost={isHost}
@@ -778,7 +783,7 @@ export function LobbyRoom({
                 />
               )}
 
-              {!many && !(liveTabs && matchTab === "stats") && (
+              {!many && !(s.quick && view.game) && !(liveTabs && matchTab === "stats") && (
                 <>
                   {draft?.free && <FreeChoice ctx={ctx} />}
                   <div className="nx-sides">

@@ -50,8 +50,13 @@ export function RoomHead({ view, facts, now, need, score, photo, action }: { vie
   const { lobby, members } = view;
   const s = lobby.settings;
   const many = view.teams.length > 2;
-  const steps = many ? [tr("Набор"), tr("Выбор игроков"), tr("Матчи")] : [tr("Набор"), tr("Готовность"), tr("Вето"), tr("Сервер"), tr("Игра")];
-  const at = many ? (phase === "draft" ? 1 : phase === "live" ? 2 : 0) : { waiting: 0, draft: 0, ready_check: 1, veto: 2, server: 3, live: 4, closed: 5 }[phase];
+  const quick = s.quick;
+  const steps = quick ? [tr("Поиск"), tr("Принять"), tr("Бан карт"), tr("Сервер"), tr("Игра")] : many ? [tr("Набор"), tr("Выбор игроков"), tr("Матчи")] : [tr("Набор"), tr("Готовность"), tr("Вето"), tr("Сервер"), tr("Игра")];
+  const at = quick
+    ? { waiting: 2, draft: 2, ready_check: 2, veto: 2, server: 3, live: 4, closed: 5 }[phase]
+    : many
+      ? phase === "draft" ? 1 : phase === "live" ? 2 : 0
+      : { waiting: 0, draft: 0, ready_check: 1, veto: 2, server: 3, live: 4, closed: 5 }[phase];
   const bank = s.pot ? potBank(s) : 0;
   const paid = members.filter((m) => m.slot !== "spec" && m.paid).length;
   return (
@@ -63,7 +68,7 @@ export function RoomHead({ view, facts, now, need, score, photo, action }: { vie
       <div className="nx-poster-body">
         <div className="nx-poster-main">
           <div className="nx-poster-name">
-            <h1>{t("Лобби #{code}", { code: lobby.code })}</h1>
+            <h1>{quick ? t("Быстрая игра") : t("Лобби #{code}", { code: lobby.code })}</h1>
             <Status info={lobbyStatus[phase]} size="sm" />
           </div>
           <p>{facts}</p>

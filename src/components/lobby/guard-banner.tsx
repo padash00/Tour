@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { buttonClass } from "@/components/ds";
 import { useT } from "@/lib/i18n/client";
 
-const REASON: Record<string, string> = {
+export const REASON: Record<string, string> = {
   offline: "F16 Guard не запущен",
   logged_out: "Войдите в F16 Guard своим аккаунтом",
   no_steam: "Запустите Steam — Guard проверяет аккаунт",

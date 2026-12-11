@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { BarChart3, Crosshair, Crown, Home, LogOut, Mail, Medal, Menu as MenuIcon, Newspaper, RotateCcw, Search, Settings, Shield, Trophy, User, Users, X } from "lucide-react";
+import { BarChart3, Crosshair, Crown, Home, LogOut, Mail, Medal, Menu as MenuIcon, Newspaper, RotateCcw, Search, Settings, Shield, Trophy, User, Users, X, Zap } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { createPortal } from "react-dom";
@@ -20,6 +20,7 @@ type Item = NavItem & { Icon: typeof Home };
 const TILES: Item[] = [
   { href: "/twenty", label: tr("Микс"), match: ["/twenty"], Icon: Crown },
   { href: "/", label: tr("Главная"), match: ["/"], Icon: Home },
+  { href: "/quick", label: tr("Быстрая игра"), match: ["/quick"], Icon: Zap },
   { href: "/lobbies", label: tr("Лобби"), match: ["/lobbies", "/lobby"], Icon: Users },
   { href: "/tournaments", label: tr("Турниры"), match: ["/tournaments"], Icon: Trophy },
   { href: "/matches", label: tr("Матчи"), match: ["/matches"], Icon: Crosshair },
