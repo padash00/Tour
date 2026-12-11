@@ -2,9 +2,19 @@
 
 import { getCurrentPlayer } from "@/lib/auth";
 import { getT } from "@/lib/i18n/server";
-import { getVoiceLink, linkVoice, readVoiceToken, unlinkVoice } from "@/lib/voice";
+import { getVoiceLink, linkVoice, noteVoiceJoin, readVoiceToken, unlinkVoice } from "@/lib/voice";
 import type { ActionResult } from "@/components/forms";
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
+
+/** Кнопка «Войти в TeamSpeak»: запоминаем нажатие, чтобы бот узнал игрока без ссылки. Гость — null */
+export async function prepareVoiceJoin(): Promise<string | null> {
+  const player = await getCurrentPlayer();
+  if (!player || player.is_banned) return null;
+  // адрес ставит прокси (Caddy перезаписывает X-Forwarded-For)
+  const ip = (await headers()).get("x-forwarded-for")?.split(",").at(-1)?.trim() || null;
+  return noteVoiceJoin(player, ip);
+}
 
 /** Подтверждение привязки: подключение TeamSpeak из ссылки бота — к профилю вошедшего игрока */
 export async function confirmVoiceLink(token: string): Promise<{ ok: true } | { ok: false; error: string }> {

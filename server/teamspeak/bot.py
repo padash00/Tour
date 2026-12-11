@@ -2,7 +2,8 @@
 
 - «+ Создать комнату»: зашёл — бот создаёт личную временную комнату и переносит туда;
 - команды в чате сервера / лобби / в личке: !помощь, !комната, !5x5, !онлайн, !ранг, !бронь, !турнир, !afk;
-- ранги за часы в TeamSpeak (Свой → Завсегдатай → Легенда);
+- ранги за часы в TeamSpeak (Свой → Завсегдатай → Легенда): у привязанных часы идут на профиль сайта и не теряются на другом ПК;
+- метки: «Игрок F16» — привязан к профилю, «Капитан матча» — на время игры в лобби;
 - приветствие новичков, перенос отошедших в AFK;
 - «Привязка»: зашёл — бот шлёт в личку ссылку на сайт, по ней подключение привязывается к профилю игрока;
 - «Телепорт»: привязанных игроков бот переносит в закрытую комнату их команды, когда в лобби началась игра,
@@ -35,6 +36,11 @@ RANKS = [(10 * 3600, "Свой"), (50 * 3600, "Завсегдатай"), (200 * 
 BIND, TELEPORT = "Привязка", "Телепорт"
 TOUR = "https://tournament.f16-arena.kz"
 SITE_API = TOUR + "/api/voice/bot"
+SITE_HOST = "tournament.f16-arena.kz"
+LINKED_GROUP = "Игрок F16"             # метка привязанных игроков
+CAPTAIN_GROUP = "Капитан матча"        # метка капитанов на время игры; прав не даёт, группу ведёт только бот
+CAPTAIN_ICON = 1143922166              # значок группы «Капитан»
+SHARED_AFTER = 60                      # один ключ у двух подключений дольше минуты — это разные люди, а не переподключение
 SITE_ENV = "/opt/sites/tour/web.env"   # токен сайта (AGENT_TOKEN) читаем оттуда же, где его держит сайт
 ICON_IDS = "/opt/teamspeak/icons/ids.json"
 ROOM_TOPIC = "f16room:"                # тема канала-комнаты: по ней бот узнаёт свои комнаты после перезапуска
@@ -57,7 +63,7 @@ BIND_DESC = (
     "[b]1.[/b] Зайди в этот канал.\n"
     "[b]2.[/b] Бот пришлёт ссылку в личные сообщения.\n"
     "[b]3.[/b] Открой её и подтверди, что это ты, — профиль на [url=%s]tournament.f16-arena.kz[/url] привяжется к твоему TeamSpeak.\n\n"
-    "Привязка сохраняется: в следующий раз привязывать заново не нужно. Сменить профиль — команда [b]!отвязать[/b].\n"
+    "Проще всего — кнопка «Войти в TeamSpeak» на сайте: бот узнает тебя сам. Сменить профиль — команда [b]!отвязать[/b].\n"
     "В этом канале не разговаривают." % TOUR
 )
 TELEPORT_TOPIC = "Жди игру здесь — бот перенесёт в комнату твоей команды"
@@ -81,6 +87,9 @@ PM_RELINK = ("Этот TeamSpeak привязан к профилю [b]%s[/b]. �
              "Не ты? Открой ссылку, и он привяжется к твоему профилю: [url=%s]привязать к моему профилю[/url]\n"
              "Ссылка действует 10 минут.")
 PM_RELINKED = "Готово! Теперь этот TeamSpeak привязан к профилю [b]%s[/b]."
+PM_SHARED = ("Одним ключом TeamSpeak сейчас пользуются сразу несколько человек — я не могу понять, кто из вас кто, и не перенесу в комнату команды.\n"
+             "Создай свой ключ: в TeamSpeak открой «Инструменты» → «Идентификации» (Tools → Identities), нажми «Создать» (Create), "
+             "сделай его основным и зайди на сервер заново.")
 PM_NEED_BIND = "Чтобы я знал, в какую команду тебя перенести, сначала привяжи профиль — перенёс тебя в «Привязку»."
 PM_ROOM = "Твоя команда здесь: [b]%s[/b]. Удачи!"
 PM_BIND_HELP = ("Зайди в канал «Привязка» — пришлю ссылку, по ней TeamSpeak привяжется к твоему профилю на сайте турниров.\n"
@@ -107,6 +116,17 @@ HELP = (
     "[b]!afk[/b] — уйти в AFK"
 )
 
+
+
+# Сайт стоит на этом же сервере: ходим к нему напрямую, без DNS и сети. Раньше при обрыве сети бот замирал на 10–15 секунд
+_getaddrinfo = socket.getaddrinfo
+
+
+def _local_site(host, *a, **k):
+    return _getaddrinfo("127.0.0.1" if host == SITE_HOST else host, *a, **k)
+
+
+socket.getaddrinfo = _local_site
 
 
 def log(*a):
@@ -158,6 +178,12 @@ class Bot:
         self.room_members = {}  # канал комнаты команды -> идентификаторы игроков, которым в ней можно быть
         self.room_locked = set()  # комнаты, на которых уже выставлен порог входа
         self.room_open = set()    # комнаты, где порог пришлось опустить до запасного
+        self.pid = {}             # идентификатор клиента -> профиль сайта: по нему считаем часы и ранг
+        self.dup_since = {}       # идентификатор -> с какого времени он сразу у нескольких подключений
+        self.shared = set()       # идентификаторы, которыми пользуются несколько человек
+        self.shared_told = set()  # clid, кому уже объяснили про общий ключ
+        self.captain_sgid = None
+        self.captains = {}        # номер клиента в базе -> True: у кого сейчас метка «Капитан матча»
         self.guard_err = {}       # clid -> когда не удалось вывести постороннего (чтобы не писать в журнал каждую секунду)
         self.refresh()
         self.ts.cmd("clientmove clid=%s cid=%s" % (self.me, self.cid[LOBBY]))
@@ -165,6 +191,10 @@ class Bot:
             self.ensure_voice_channels()
         except Exception as e:
             log("voice channels", e)
+        try:
+            self.ensure_captain_group()
+        except Exception as e:
+            log("captain group", e)
         for ev in ("textserver", "textprivate"):
             self.ts.cmd("servernotifyregister event=" + ev)
         self.ts.cmd("servernotifyregister event=textchannel id=" + self.cid[LOBBY])
@@ -177,7 +207,7 @@ class Bot:
         self.cgroups = {g["name"]: g["cgid"] for g in self.ts.cmd("channelgrouplist") if g.get("type") == "1"}
 
     def clients(self):
-        return [c for c in self.ts.cmd("clientlist -uid -times -away -voice -country -groups") if c.get("client_type") == "0"]
+        return [c for c in self.ts.cmd("clientlist -uid -times -away -voice -country -groups -ip") if c.get("client_type") == "0"]
 
     def pm(self, clid, text):
         self.ts.cmd("sendtextmessage targetmode=1 target=%s msg=%s" % (clid, esc(text)))
@@ -235,6 +265,45 @@ class Bot:
                         "|permsid=i_channel_needed_delete_power permvalue=100" % (cid, ICONS[icon][0]))
             prev = cid
         self.refresh()
+
+    def ensure_captain_group(self):
+        """Метка «Капитан матча»: копия «Игрок F16» (без особых прав) со значком капитана. Есть — только читаем, у кого она."""
+        sgid = self.groups.get(CAPTAIN_GROUP)
+        if not sgid:
+            src = self.groups.get(LINKED_GROUP)
+            if not src:
+                return
+            sgid = self.ts.cmd("servergroupcopy ssgid=%s tsgid=0 name=%s type=1" % (src, esc(CAPTAIN_GROUP)))[0]["sgid"]
+            self.ts.cmd("servergroupaddperm sgid=%s permsid=i_icon_id permvalue=%d permnegated=0 permskip=0" % (sgid, CAPTAIN_ICON))
+            log("group", CAPTAIN_GROUP, "created")
+        self.captain_sgid = sgid
+        self.captains = {c["cldbid"]: True for c in self.ts.cmd("servergroupclientlist sgid=%s" % sgid) if c.get("cldbid")}
+
+    def sync_captains(self, uids, clients):
+        if not self.captain_sgid:
+            return
+        want = {c["client_database_id"] for c in clients if c["client_unique_identifier"] in uids and c["client_unique_identifier"] not in self.shared}
+        for db in want - set(self.captains):
+            self.ts.cmd("servergroupaddclient sgid=%s cldbid=%s" % (self.captain_sgid, db))
+            self.captains[db] = True
+        for db in set(self.captains) - want:
+            self.ts.cmd("servergroupdelclient sgid=%s cldbid=%s" % (self.captain_sgid, db))
+            self.captains.pop(db, None)
+
+    def find_shared(self, clients):
+        """Один ключ сразу у нескольких подключений. Первую минуту это может быть переподключение после обрыва — не трогаем."""
+        now, count = time.time(), {}
+        for c in clients:
+            count[c["client_unique_identifier"]] = count.get(c["client_unique_identifier"], 0) + 1
+        self.dup_since = {u: self.dup_since.get(u, now) for u, n in count.items() if n > 1}
+        shared = {u for u, t in self.dup_since.items() if now - t >= SHARED_AFTER}
+        for u in shared - self.shared:
+            log("shared identity", u[:8], [c["client_nickname"] for c in clients if c["client_unique_identifier"] == u])
+        self.shared = shared
+
+    def rank_key(self, uid):
+        pid = self.pid.get(uid)
+        return "p:" + pid if pid and uid not in self.shared else uid
 
     @property
     def icon_match(self):
@@ -330,11 +399,14 @@ class Bot:
         bind, tele = self.cid.get(BIND), self.cid.get(TELEPORT)
         if not bind or not tele:
             return
-        res = self.site("sync", clients=[{"uid": c["client_unique_identifier"], "nick": c["client_nickname"]}
+        self.find_shared(clients)
+        res = self.site("sync", clients=[{"uid": c["client_unique_identifier"], "nick": c["client_nickname"], "ip": c.get("connection_client_ip", "")}
                                          for c in clients if c["client_nickname"] not in SKIP_NICKS])
         if not res or "links" not in res:
             return
         links = {x["uid"]: x.get("nickname") or "профиль" for x in res.get("links", [])}
+        self.pid = {x["uid"]: x["player_id"] for x in res["links"] if x.get("player_id")}
+        joined = set(res.get("joined", []))  # привязались прямо сейчас кнопкой «Войти в TeamSpeak» на сайте
         self.refresh()
         room_of = self.sync_rooms(res.get("rooms", []), clients, tele)
         for c in clients:
@@ -342,6 +414,25 @@ class Bot:
                 continue
             uid, clid = c["client_unique_identifier"], c["clid"]
             try:
+                if uid in self.shared:
+                    if clid not in self.shared_told:
+                        self.shared_told.add(clid)
+                        self.pm(clid, PM_SHARED)
+                    if c["cid"] in (bind, tele):
+                        self.move(c, self.cid[LOBBY])
+                    continue
+                if uid in joined:
+                    self.described[clid] = links.get(uid)
+                    self.ts.cmd("clientedit clid=%s client_description=%s" % (clid, esc("Профиль F16 Arena: " + links.get(uid, ""))))
+                    self.pm(clid, PM_LINKED % links.get(uid, "F16 Arena"))
+                    log("joined", c["client_nickname"], "->", links.get(uid))
+                    if c["cid"] == bind:
+                        self.bind_sent.pop(clid, None)
+                        self.move(c, tele)
+                linked_group = self.groups.get(LINKED_GROUP)
+                if uid in links and linked_group and linked_group not in c.get("client_servergroups", "").split(","):
+                    self.ts.cmd("servergroupaddclient sgid=%s cldbid=%s" % (linked_group, c["client_database_id"]))
+                    c["client_servergroups"] = c.get("client_servergroups", "") + "," + linked_group
                 if uid in links and self.described.get(clid) != links[uid]:
                     was = self.described.get(clid)
                     self.described[clid] = links[uid]
@@ -397,11 +488,16 @@ class Bot:
                         self.pm(clid, PM_ROOM % self.cname.get(room, "комната команды"))
             except Exception as e:
                 log("voice", c["client_nickname"], e)
+        try:
+            self.sync_captains(set(res.get("captains", [])), clients)
+        except QueryError as e:
+            log("captains", e)
         waiting = {c["clid"] for c in clients if c["cid"] == bind}
         online = {c["clid"] for c in clients}
         self.bind_sent = {k: v for k, v in self.bind_sent.items() if k in waiting}
         self.described = {k: v for k, v in self.described.items() if k in online}
         self.room_told = {k: v for k, v in self.room_told.items() if k in online}
+        self.shared_told &= online
         self.guard_err = {k: v for k, v in self.guard_err.items() if k in online}
 
     def guard_rooms(self, clients):
@@ -489,6 +585,9 @@ class Bot:
         elif cmd in ("!отвязать", "!unlink"):
             r = self.site("unlink", uid=client["client_unique_identifier"])
             self.described.pop(clid, None)
+            group = self.groups.get(LINKED_GROUP)
+            if r and group and group in client.get("client_servergroups", "").split(","):
+                self.ts.cmd("servergroupdelclient sgid=%s cldbid=%s" % (group, client["client_database_id"]))
             self.pm(clid, "Привязка снята. Привязать снова — зайди в канал «Привязка»." if r else "Сайт сейчас не отвечает — попробуй через минуту.")
         elif cmd in ("!онлайн", "!online", "!кто"):
             by = {}
@@ -498,7 +597,7 @@ class Bot:
             lines = ["[b]%s[/b]: %s" % (ch, ", ".join(sorted(n))) for ch, n in sorted(by.items())]
             self.pm(clid, "[b]Сейчас на сервере %d[/b]\n%s" % (sum(len(v) for v in by.values()), "\n".join(lines)))
         elif cmd in ("!ранг", "!rank", "!время"):
-            sec = self.ranks.get(client["client_unique_identifier"], 0)
+            sec = self.ranks.get(self.rank_key(client["client_unique_identifier"]), 0)
             cur = next((n for t, n in reversed(RANKS) if sec >= t), None)
             nxt = next(((t, n) for t, n in RANKS if sec < t), None)
             text = "Ты провёл на сервере [b]%s ч[/b]." % hours(sec)
@@ -524,12 +623,19 @@ class Bot:
 
     def tick_ranks(self, clients, dt):
         rank_ids = {self.groups.get(n) for _, n in RANKS} - {None}
+        counted = set()  # вошёл с двух ПК сразу — часы идут один раз
         for c in clients:
             if c["client_nickname"] in SKIP_NICKS or self.cname.get(c["cid"]) == AFK_NAME or c.get("client_away") == "1":
                 continue
             uid = c["client_unique_identifier"]
-            sec = self.ranks.get(uid, 0) + dt
-            self.ranks[uid] = sec
+            key = self.rank_key(uid)
+            if key != uid and uid in self.ranks:  # привязался: часы этого подключения переходят к профилю
+                self.ranks[key] = self.ranks.get(key, 0) + self.ranks.pop(uid)
+            sec = self.ranks.get(key, 0)
+            if key not in counted:
+                counted.add(key)
+                sec += dt
+            self.ranks[key] = sec
             self.ranks_dirty = True
             want = next((self.groups.get(n) for t, n in reversed(RANKS) if sec >= t), None)
             have = set(c.get("client_servergroups", "").split(",")) & rank_ids

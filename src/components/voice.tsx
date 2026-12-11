@@ -5,17 +5,20 @@ import { Copy, Headphones } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button, buttonClass, cn } from "@/components/ds";
 import { useT } from "@/lib/i18n/client";
+import { prepareVoiceJoin } from "@/app/actions/voice";
 import { useToast } from "./toast";
 
 /*
  * Голосовая связь: сервер TeamSpeak клуба. Адрес — настройка TEAMSPEAK_ADDRESS в пульте.
  * «Войти» открывает программу TeamSpeak сразу на нашем сервере (ссылка ts3server://), рядом — копирование адреса.
+ * Вошедшего игрока программа заводит под его ником сайта в «Телепорт», и бот узнаёт его сам (src/lib/voice.ts → matchJoins).
  */
 
 /** Сколько человек сейчас на сервере — отдаёт сам сервер TeamSpeak клуба (обновляется раз в полминуты) */
 const STATUS_URL = "https://ts.f16-arena.kz/status.json";
 
-export const teamspeakLink = (address: string) => `ts3server://${address}`;
+export const teamspeakLink = (address: string, nick?: string | null) =>
+  `ts3server://${address}${nick ? `?nickname=${encodeURIComponent(nick)}&channel=${encodeURIComponent("Телепорт")}` : ""}`;
 
 export function VoiceCard({
   address,
@@ -47,6 +50,15 @@ export function VoiceCard({
       clearInterval(id);
     };
   }, []);
+  const [opening, setOpening] = useState(false);
+  const enter = async () => {
+    if (opening) return;
+    setOpening(true);
+    // сайт не ответил быстро — открываем без ника: войти важнее
+    const nick = await Promise.race([prepareVoiceJoin().catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), 2500))]);
+    window.location.href = teamspeakLink(address, nick);
+    setTimeout(() => setOpening(false), 1500);
+  };
   const copy = () =>
     navigator.clipboard.writeText(address).then(
       () => {
@@ -74,14 +86,21 @@ export function VoiceCard({
               <span>
                 {linked
                   ? t("Вы в голосе. Зайдите в канал «Телепорт» — с началом игры бот переведёт вас в комнату команды.")
-                  : t("Чтобы попасть в комнату своей команды, зайдите в TeamSpeak в канал «Привязка» — бот пришлёт ссылку.")}
+                  : t("Нажмите «Войти в TeamSpeak» — бот узнает вас и с началом игры переведёт в комнату команды.")}
               </span>
             </div>
           )}
         </div>
       </div>
       <div className={cn("mt-4 flex flex-wrap items-center gap-2", wide && "sm:mt-0 sm:shrink-0")}>
-        <a href={teamspeakLink(address)} className={buttonClass("primary", "md")}>
+        <a
+          href={teamspeakLink(address)}
+          className={buttonClass("primary", "md")}
+          onClick={(e) => {
+            e.preventDefault();
+            void enter();
+          }}
+        >
           {t("Войти в TeamSpeak")}
         </a>
         <Button variant="secondary" size="md" icon={<Copy />} onClick={copy}>

@@ -3509,7 +3509,7 @@ export type Database = {
           {
             foreignKeyName: "voice_links_player_id_fkey"
             columns: ["player_id"]
-            isOneToOne: true
+            isOneToOne: false
             referencedRelation: "players"
             referencedColumns: ["id"]
           },

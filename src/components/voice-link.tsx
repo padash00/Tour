@@ -14,14 +14,12 @@ export function VoiceLinkCard({
   token,
   valid,
   player,
-  replaces,
   already,
 }: {
   token: string;
   /** false — ссылка неверная или устарела */
   valid: boolean;
   player: { nickname: string; avatar_url: string | null } | null;
-  replaces: string | null;
   already: boolean;
 }) {
   const t = useT();
@@ -84,10 +82,6 @@ export function VoiceLinkCard({
               {error}
             </Callout>
           )}
-          {state !== "done" && replaces && (
-            <Callout className="mt-5">{t("Профиль сейчас привязан к подключению «{nick}» — оно будет отвязано.", { nick: replaces })}</Callout>
-          )}
-
           {state === "done" ? (
             <Button href="/lobbies" variant="secondary" block className="mt-8">
               {t("К лобби")}

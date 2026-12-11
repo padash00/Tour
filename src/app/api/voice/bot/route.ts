@@ -5,7 +5,7 @@ import { isTsUid, unlinkVoice, voiceSync, voiceToken } from "@/lib/voice";
 
 /*
  * Бот сервера TeamSpeak (F16 Bot) ↔ сайт. Токен — тот же, что у агента серверного ПК (AGENT_TOKEN).
- *   {action: "sync", clients: [{uid, nick}]} → {links, rooms}: кто привязан и какие комнаты команд нужны;
+ *   {action: "sync", clients: [{uid, nick, ip}]} → {links, rooms, joined, captains}: кто привязан, какие комнаты команд нужны;
  *   {action: "token", uid}                   → {url}: ссылка привязки для игрока в канале «Привязка»;
  *   {action: "unlink", uid}                  → снять привязку (команда !отвязать).
  */
@@ -22,8 +22,8 @@ export async function POST(request: NextRequest) {
   if (body.action === "sync") {
     const list = Array.isArray(body.clients) ? body.clients.slice(0, 600) : [];
     const clients = list
-      .filter((c): c is { uid: string; nick?: unknown } => !!c && typeof c === "object" && isTsUid((c as { uid?: unknown }).uid))
-      .map((c) => ({ uid: c.uid, nick: typeof c.nick === "string" ? c.nick : "" }));
+      .filter((c): c is { uid: string; nick?: unknown; ip?: unknown } => !!c && typeof c === "object" && isTsUid((c as { uid?: unknown }).uid))
+      .map((c) => ({ uid: c.uid, nick: typeof c.nick === "string" ? c.nick : "", ip: typeof c.ip === "string" ? c.ip : null }));
     try {
       return NextResponse.json(await voiceSync(clients));
     } catch {

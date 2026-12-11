@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getCurrentPlayer } from "@/lib/auth";
 import { getT } from "@/lib/i18n/server";
-import { getVoiceLink, readVoiceToken } from "@/lib/voice";
+import { isVoiceLinked, readVoiceToken } from "@/lib/voice";
 import { VoiceLinkCard } from "@/components/voice-link";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -19,16 +19,14 @@ export default async function VoiceLinkPage(props: PageProps<"/voice/link">) {
   const player = await getCurrentPlayer();
   // гость с рабочей ссылкой — сначала вход через Steam, потом вернём сюда же
   if (link && !player) redirect(`/login?next=${encodeURIComponent(`/voice/link?t=${token}`)}`);
-  const current = link && player ? await getVoiceLink(player.id) : null;
+  const already = !!link && !!player && (await isVoiceLinked(player.id, link.uid));
   return (
     <div className="flex min-h-[calc(100dvh-var(--header-h))] items-center justify-center px-4 py-12">
       <VoiceLinkCard
         token={token}
         valid={!!link}
         player={player ? { nickname: player.nickname, avatar_url: player.avatar_url } : null}
-        // профиль уже привязан к другому подключению — предупредим, что оно заменится
-        replaces={current && link && current.ts_uid !== link.uid ? current.ts_nick || "TeamSpeak" : null}
-        already={!!current && !!link && current.ts_uid === link.uid}
+        already={already}
       />
     </div>
   );
