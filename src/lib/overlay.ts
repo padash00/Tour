@@ -21,6 +21,9 @@ export type OverlayMap = {
   pick: 1 | 2 | null;
 };
 
+/** Шаг вето: чья команда, что сделала, с какой картой (id для картинки, name для людей); team null — решение по таймауту/последняя карта */
+export type OverlayVeto = { team: 1 | 2 | null; action: "ban" | "pick" | "decider"; id: string; name: string };
+
 export type OverlayMatch = {
   id: string;
   status: "live" | "ready" | "veto" | "upcoming" | "pending";
@@ -37,6 +40,10 @@ export type OverlayMatch = {
   /** идущая карта; между картами — null, тогда next — следующая по порядку */
   current: OverlayMap | null;
   next: OverlayMap | null;
+  /** вето карт: сделанные шаги, весь пул (id карт) и до какого времени текущий ход — только пока идёт вето или ждём сервер */
+  veto: OverlayVeto[];
+  pool: string[];
+  vetoDeadline: string | null;
 };
 
 export type OverlayPayload = {
@@ -110,6 +117,10 @@ export type OverlaySource = {
   rounds: StageRound[];
   /** готовая подпись этапа (игра лобби — не матч сетки) */
   stage?: string;
+  /** вето: team — сторона 1/2 (уже переведённая из id команды) */
+  veto?: { team: 1 | 2 | null; action: string; map: string }[];
+  pool?: string[];
+  vetoDeadline?: string | null;
 };
 
 const TBD: OverlayTeam = { name: "TBD", tag: "TBD", logo: null };
@@ -166,6 +177,11 @@ export function shapeOverlay(src: OverlaySource | null, now = new Date()): Overl
       maps,
       current,
       next,
+      veto: (src.veto ?? [])
+        .filter((v): v is { team: 1 | 2 | null; action: OverlayVeto["action"]; map: string } => ["ban", "pick", "decider"].includes(v.action) && typeof v.map === "string")
+        .map((v) => ({ team: v.team === 1 || v.team === 2 ? v.team : null, action: v.action, id: v.map, name: mapLabel(v.map) })),
+      pool: src.pool ?? [],
+      vetoDeadline: src.vetoDeadline ?? null,
     },
     updated_at,
   };

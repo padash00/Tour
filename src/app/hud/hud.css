@@ -381,6 +381,7 @@
 .hx-dot > i {
   position: absolute;
   inset: 0;
+  transition: transform 0.13s linear;
 }
 .hx-dot > i::after {
   position: absolute;
@@ -532,7 +533,7 @@
   background: #fff;
 }
 .hx-hp-lost {
-  transition: width 0.5s ease 0.25s;
+  transition: width 0.35s ease 0.12s;
 }
 .hx-hp-now {
   background: var(--c);
@@ -858,4 +859,309 @@
 }
 .hx-steps p.hx-live.hx-on::before {
   background: #12905a;
+}
+
+/* ── сцены трансляции: вето, перерывы, итог карты (hud-scenes.tsx) ── */
+.hx-series {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  min-width: 300px;
+  padding: 10px 14px 12px;
+  background: var(--panel);
+  clip-path: polygon(12px 0, 100% 0, 100% 100%, 0 100%, 0 12px);
+}
+.hx-series > p {
+  margin: 0;
+  color: #c9ced6;
+  font-size: 15px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.hx-series i {
+  color: var(--t);
+  font-style: normal;
+}
+.hx-series ol {
+  display: flex;
+  gap: 6px;
+  margin: 9px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.hx-series li {
+  display: flex;
+  flex: 1;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 9px;
+  background: #ffffff12;
+  color: #9aa3ae;
+  font-size: 15px;
+  font-weight: 700;
+}
+.hx-series li.hx-now {
+  background: #fff;
+  color: var(--ink);
+}
+.hx-series li.hx-done {
+  color: #fff;
+}
+.hx-series li em {
+  opacity: 0.5;
+}
+
+.hx-scene {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 48px;
+  background:
+    linear-gradient(115deg, #ff7a1f24 0 18%, transparent 18% 82%, #3f9dff1f 82%),
+    radial-gradient(ellipse at 50% 30%, #1d222a 0%, #0b0d10 75%);
+  animation: hx-scene 0.4s ease-out;
+}
+@keyframes hx-scene {
+  from {
+    opacity: 0;
+  }
+}
+.hx-scene header,
+.hx-pause header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  text-align: center;
+}
+.hx-scene header > span,
+.hx-pause header > span {
+  color: var(--t);
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.hx-scene h2,
+.hx-pause h2 {
+  display: flex;
+  align-items: center;
+  gap: 36px;
+  margin: 0;
+  font-size: 76px;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+.hx-scene h2 i,
+.hx-vs i {
+  color: #6b7480;
+  font-size: 40px;
+  font-style: normal;
+}
+.hx-scene h2 b {
+  padding: 6px 30px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 84px;
+  clip-path: polygon(18px 0, 100% 0, calc(100% - 18px) 100%, 0 100%);
+}
+.hx-scene header p,
+.hx-pause header p {
+  margin: 0;
+  color: #c9ced6;
+  font-size: 28px;
+  font-weight: 700;
+}
+.hx-scene header p b {
+  color: #fff;
+}
+.hx-count {
+  margin-top: 6px;
+  font-size: 96px;
+}
+.hx-vs {
+  display: flex;
+  align-items: center;
+  gap: 40px;
+  font-size: 54px;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+.hx-vs strong:first-child,
+.hx-scene h2 strong:first-child {
+  color: var(--t);
+}
+.hx-vs strong:last-child,
+.hx-scene h2 strong:last-child {
+  color: var(--ct);
+}
+
+/* пауза и тайм-аут: карточка по центру, игра видна */
+.hx-pause {
+  position: absolute;
+  top: 300px;
+  left: 50%;
+  padding: 34px 80px 38px;
+  background: var(--panel);
+  transform: translateX(-50%);
+  clip-path: polygon(24px 0, 100% 0, calc(100% - 24px) 100%, 0 100%);
+  animation: hx-scene 0.3s ease-out;
+}
+.hx-pause h2 {
+  font-size: 64px;
+}
+.hx-pause .hx-count {
+  font-size: 72px;
+}
+
+/* вето */
+.hx-veto {
+  display: flex;
+  gap: 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hx-veto li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  width: 220px;
+  height: 330px;
+  padding: 18px;
+  overflow: hidden;
+  background: #171b21;
+  border-bottom: 6px solid #333a44;
+  transition:
+    opacity 0.4s,
+    filter 0.4s;
+}
+.hx-veto img {
+  position: absolute;
+  inset: -10% -40%;
+  width: 180%;
+  height: 120%;
+  object-fit: cover;
+  opacity: 0.55;
+}
+.hx-veto strong,
+.hx-veto span {
+  position: relative;
+}
+.hx-veto strong {
+  font-size: 34px;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+.hx-veto span {
+  margin-top: 6px;
+  color: #c9ced6;
+  font-size: 17px;
+  font-weight: 700;
+}
+.hx-veto .hx-ban {
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+.hx-veto .hx-ban strong {
+  text-decoration: line-through 4px;
+}
+.hx-veto .hx-pick.hx-a,
+.hx-veto .hx-decider {
+  border-color: var(--t);
+}
+.hx-veto .hx-pick.hx-b {
+  border-color: var(--ct);
+}
+.hx-veto .hx-pick span,
+.hx-veto .hx-decider span {
+  color: #fff;
+}
+.hx-veto .hx-decider {
+  border-color: #fff;
+}
+
+/* итог карты */
+.hx-results {
+  display: flex;
+  gap: 40px;
+}
+.hx-res {
+  width: 760px;
+  background: var(--panel);
+  border-top: 6px solid var(--c);
+}
+.hx-res h3 {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 0;
+  padding: 18px 22px;
+  color: var(--c);
+  font-size: 30px;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+.hx-res h3 em {
+  padding: 5px 14px;
+  background: var(--c);
+  color: var(--ink);
+  font-size: 18px;
+}
+.hx-res table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 24px;
+}
+.hx-res th {
+  padding: 6px 10px;
+  color: #8b939e;
+  font-size: 16px;
+  text-align: center;
+}
+.hx-res td {
+  padding: 10px;
+  border-top: 1px solid #ffffff14;
+  font-family: var(--font-digits), var(--font-exo), sans-serif;
+  font-weight: 700;
+  text-align: center;
+}
+.hx-res td:first-child {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-left: 22px;
+  font-family: var(--font-exo), sans-serif;
+  text-align: left;
+}
+.hx-res td img,
+.hx-res td u {
+  width: 40px;
+  height: 40px;
+  object-fit: cover;
+}
+.hx-res td u {
+  display: grid;
+  place-items: center;
+  background: #ffffff1a;
+  text-decoration: none;
+}
+.hx-res .hx-top1 td:first-child {
+  color: var(--c);
+}
+.hx-res .hx-plus {
+  color: #4ade80;
+}
+.hx-res .hx-minus {
+  color: #f87171;
+}
+/* итог карты: имена в цвет стороны, как таблицы */
+.hx-scene h2 strong.hx-t,
+.hx-scene h2 strong.hx-ct {
+  color: var(--c);
 }

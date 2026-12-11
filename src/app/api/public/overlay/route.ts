@@ -17,7 +17,7 @@ const headers = {
   "Access-Control-Allow-Origin": "*",
 };
 
-const MATCH_COLUMNS = "id, status, number, bracket, round, group_label, best_of, team1_id, team2_id, team1_score, team2_score, scheduled_at, tournament_id";
+const MATCH_COLUMNS = "id, status, number, bracket, round, group_label, best_of, team1_id, team2_id, team1_score, team2_score, scheduled_at, tournament_id, veto_deadline";
 const ACTIVE: MatchStatus[] = ["live", "ready", "veto", "upcoming", "pending"];
 
 export async function GET(request: NextRequest) {
@@ -34,7 +34,7 @@ export async function GET(request: NextRequest) {
   return NextResponse.json(shapeOverlay(await load(query)), { headers });
 }
 
-type Row = { id: string; status: string; number: number; bracket: string; round: number; group_label: string | null; best_of: number; team1_id: string | null; team2_id: string | null; team1_score: number; team2_score: number; scheduled_at: string | null; tournament_id: string };
+type Row = { id: string; status: string; number: number; bracket: string; round: number; group_label: string | null; best_of: number; team1_id: string | null; team2_id: string | null; team1_score: number; team2_score: number; scheduled_at: string | null; tournament_id: string; veto_deadline: string | null };
 
 /** Оверлей трансляции: матчи закрытых турниров наружу не отдаём */
 async function findMatch(query: OverlayQuery): Promise<Row | null> {
@@ -70,9 +70,9 @@ type LobbyMap = { map: string; status: string; winner: 1 | 2 | null; team1_score
 async function lobbySource(server: string): Promise<OverlaySource | null> {
   const { data: g } = await db()
     .from("lobby_games")
-    .select("id, status, best_of, team1, team2, team1_score, team2_score, maps, created_at")
+    .select("id, status, best_of, team1, team2, team1_score, team2_score, maps, veto, veto_pool, veto_deadline, created_at")
     .eq("server_instance", server)
-    .in("status", ["waiting", "live"])
+    .in("status", ["veto", "waiting", "live"])
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
@@ -94,7 +94,7 @@ async function lobbySource(server: string): Promise<OverlaySource | null> {
   return {
     match: {
       id: g.id,
-      status: g.status === "live" ? "live" : "ready",
+      status: g.status === "live" ? "live" : g.status === "veto" ? "veto" : "ready",
       bracket: "lobby",
       round: 1,
       best_of: g.best_of,
@@ -112,6 +112,9 @@ async function lobbySource(server: string): Promise<OverlaySource | null> {
     maps,
     rounds: [],
     stage: "Лобби",
+    veto: g.status === "live" ? [] : ((g.veto ?? []) as { team: number | null; action: string; map: string }[]).map((v) => ({ team: v.team === 1 || v.team === 2 ? v.team : null, action: v.action, map: v.map })),
+    pool: g.status === "live" ? [] : (g.veto_pool ?? []),
+    vetoDeadline: g.status === "veto" ? g.veto_deadline : null,
   };
 }
 
@@ -119,20 +122,26 @@ async function load(query: OverlayQuery): Promise<OverlaySource | null> {
   const m = await findMatch(query);
   if (!m) return "server" in query ? lobbySource(query.server) : null;
   const teamIds = [m.team1_id, m.team2_id].filter((x): x is string => !!x);
-  const [tournament, teams, maps, rounds] = await Promise.all([
-    db().from("tournaments").select("name").eq("id", m.tournament_id).maybeSingle(),
+  const vetoNow = m.status === "veto" || m.status === "ready";
+  const [tournament, teams, maps, rounds, veto] = await Promise.all([
+    db().from("tournaments").select("name, map_pool").eq("id", m.tournament_id).maybeSingle(),
     teamIds.length ? db().from("teams").select("id, name, tag, logo_url").in("id", teamIds) : Promise.resolve({ data: [] }),
     db().from("match_maps").select("map_number, map_name, status, team1_score, team2_score, winner_id, picked_by").eq("match_id", m.id).order("map_number"),
     // для подписи этапа нужны только раунды верхней/нижней сетки
     m.bracket === "upper" || m.bracket === "lower"
       ? db().from("matches").select("bracket, round, is_walkover, team1_id, team2_id").eq("tournament_id", m.tournament_id).in("bracket", ["upper", "lower"])
       : Promise.resolve({ data: [] }),
+    vetoNow ? db().from("veto_actions").select("team_id, action, map_name").eq("match_id", m.id).order("step") : Promise.resolve({ data: [] }),
   ]);
+  const side = (id: string | null) => (id && id === m.team1_id ? 1 : id && id === m.team2_id ? 2 : null);
   return {
     match: m,
-    tournament: tournament.data ?? null,
+    tournament: tournament.data ? { name: tournament.data.name } : null,
     teams: teams.data ?? [],
     maps: maps.data ?? [],
     rounds: (rounds.data ?? []) as StageRound[],
+    veto: ((veto.data ?? []) as { team_id: string | null; action: string; map_name: string }[]).map((v) => ({ team: side(v.team_id), action: v.action, map: v.map_name })),
+    pool: vetoNow ? (tournament.data?.map_pool ?? []) : [],
+    vetoDeadline: m.status === "veto" ? m.veto_deadline : null,
   };
 }

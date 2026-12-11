@@ -96,6 +96,16 @@ export function SelfCard({ g, m }: { g: Gsi | null; m: HudMeta | null }) {
 
 // ───────────────────────── радар
 
+/** Взгляд игрока на радаре: поворот по кратчайшей дуге, чтобы стрелка не крутилась через весь круг на переходе 180° */
+const turns = new Map<string, number>();
+function heading(sid: string, f: number[]) {
+  const a = (Math.atan2(-(f[1] ?? 0), f[0] ?? 1) * 180) / Math.PI;
+  const p = turns.get(sid);
+  const v = p == null ? a : p + ((((a - p) % 360) + 540) % 360) - 180;
+  turns.set(sid, v);
+  return v;
+}
+
 export function HudRadar({ g, big = false }: { g: Gsi; big?: boolean }) {
   const id = mapId(g.map?.name);
   const meta = radars[id];
@@ -129,7 +139,7 @@ export function HudRadar({ g, big = false }: { g: Gsi; big?: boolean }) {
               className={cn("hx-dot", sideOf(p.team), dead && "hx-dead", sid === g.player?.steamid && "hx-focus", isLow(pos[2]) !== low && "hx-off", (p.state?.flashed ?? 0) > 80 && "hx-flash")}
               style={at(pos)}
             >
-              {!dead && <i style={{ transform: `rotate(${(Math.atan2(-(f[1] ?? 0), f[0] ?? 1) * 180) / Math.PI}deg)` }} />}
+              {!dead && <i style={{ transform: `rotate(${heading(sid, f)}deg)` }} />}
               <b>{dead ? "×" : ((p.observer_slot ?? 0) + 1) % 10}</b>
               {kit(p).bomb && !dead && <u />}
             </span>

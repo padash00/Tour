@@ -6,7 +6,7 @@ import { buttonClass, cn } from "@/components/ds";
 import { DEMO, DEMO_SELF, useHud } from "./hud-data";
 import { ProHud, SelfCard } from "./hud-view";
 
-type Props = { hudKey: string; site: string; nick: string; avatar: string | null };
+type Props = { hudKey: string; site: string; nick: string; avatar: string | null; servers: string[] };
 
 /** Сцена 1920×1080, уменьшенная под ширину блока */
 function Stage() {
@@ -27,8 +27,9 @@ function Stage() {
 }
 
 /** Настройка худов: что стримишь — предпросмотр, шаги, ссылки для OBS и «идут ли данные» */
-export function StreamSetup({ hudKey, site, nick, avatar }: Props) {
+export function StreamSetup({ hudKey, site, nick, avatar, servers }: Props) {
   const [mode, setMode] = useState<"self" | "pro">("self");
+  const [server, setServer] = useState("");
   const live = useHud(hudKey);
   const on = !!live.g;
   const base = `${site}/hud?key=${hudKey}`;
@@ -75,9 +76,17 @@ export function StreamSetup({ hudKey, site, nick, avatar }: Props) {
           <p>
             Источники → «+» → «Браузер». {mode === "self" ? "Ширина 500, высота 260. Карточку поставьте мышкой, куда удобно." : "Ширина 1920, высота 1080, поверх захвата CS2."}
           </p>
-          <CopyField value={mode === "self" ? base : `${base}&view=pro`} />
+          <CopyField value={mode === "self" ? base : `${base}&view=pro${server ? `&server=${server}` : ""}`} />
           {mode === "pro" && (
             <>
+              <p>Сервер матча — тогда худ сам покажет вето карт, «Скоро начнём», паузы, итог карты и счёт серии. Выберите и скопируйте ссылку заново:</p>
+              <div className="flex flex-wrap gap-2" role="group" aria-label="Сервер матча">
+                {["", ...servers].map((x) => (
+                  <button key={x || "none"} type="button" aria-pressed={server === x} className={buttonClass(server === x ? "primary" : "secondary", "sm")} onClick={() => setServer(x)}>
+                    {x || "Без сервера"}
+                  </button>
+                ))}
+              </div>
               <p>Отдельный радар — ширина 1080, высота 1080:</p>
               <CopyField value={`${base}&view=radar`} />
             </>

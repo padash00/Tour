@@ -4,6 +4,7 @@ import { StreamSetup } from "@/components/hud/stream-setup";
 import { requirePlayer } from "@/lib/auth";
 import { SITE_URL } from "@/lib/site";
 import { readKey } from "@/lib/stream-hud";
+import { db } from "@/lib/supabase";
 import "../hud/hud.css";
 
 export const metadata: Metadata = { title: "Худы для стрима", description: "Худ для OBS: своя игра или трансляция матча CS2.", robots: { index: false } };
@@ -12,10 +13,12 @@ export const dynamic = "force-dynamic";
 /** Худы для стрима: файл для CS2 и ссылки для OBS — у каждого игрока свои */
 export default async function StreamPage() {
   const p = await requirePlayer("/stream");
+  const { data: inst } = await db().from("server_instances").select("name").order("name");
+  const servers = (inst ?? []).map((x) => x.name).filter((n) => /^CS2-\d{2}$/.test(n));
   return (
     <Container className="pb-16 pt-8">
       <PageTitle>Худы для стрима</PageTitle>
-      <StreamSetup hudKey={readKey(p.id)} site={SITE_URL} nick={p.nickname} avatar={p.avatar_url} />
+      <StreamSetup hudKey={readKey(p.id)} site={SITE_URL} nick={p.nickname} avatar={p.avatar_url} servers={servers} />
     </Container>
   );
 }
