@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { quickAccept, quickJoin, quickLeave } from "@/app/actions/quick";
 import { cn } from "@/components/ds";
 import { REASON } from "@/components/lobby/guard-banner";
+import { plural } from "@/lib/format";
 import type { QuickState } from "@/lib/quick";
 
 /*
@@ -25,6 +26,7 @@ function clock(sec: number) {
 export function QuickSearch({ login, maps }: { login: boolean; maps: MapCard[] }) {
   const router = useRouter();
   const [s, setS] = useState<QuickState | null>(null);
+  const [searching, setSearching] = useState<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -33,14 +35,14 @@ export function QuickSearch({ login, maps }: { login: boolean; maps: MapCard[] }
     const r = await fetch("/api/quick", { cache: "no-store" }).catch(() => null);
     if (!r?.ok) return;
     const data = await r.json();
+    setSearching(data.searching ?? null);
     if (!data.anon) setS(data);
   }, []);
 
   useEffect(() => {
-    if (!login) return;
     const first = setTimeout(load, 0);
     const fast = s?.phase === "accept" || s?.phase === "searching";
-    const id = setInterval(load, fast ? 1000 : 2000);
+    const id = setInterval(load, fast ? 1000 : login ? 2000 : 10_000);
     return () => {
       clearTimeout(first);
       clearInterval(id);
@@ -159,7 +161,20 @@ export function QuickSearch({ login, maps }: { login: boolean; maps: MapCard[] }
         )}
         <div className="nx-q-say">
           <h1>{accept ? "Игра найдена" : search ? "Ищем игру" : s?.match ? "Игра собрана" : "Быстрая игра"}</h1>
-          {accept ? <b>{clock(-since(accept.deadline))}</b> : search ? <b>{clock(since(search.since))}</b> : null}
+          <div className="nx-q-side">
+            {accept ? <b>{clock(-since(accept.deadline))}</b> : search ? <b>{clock(since(search.since))}</b> : null}
+            {!accept && !s?.match && searching != null && (
+              <p className={cn("nx-q-count", searching > 0 && "nx-on")}>
+                {searching > 0 ? (
+                  <>
+                    В поиске <strong>{searching}</strong> {plural(searching, "игрок", "игрока", "игроков")}
+                  </>
+                ) : (
+                  "В поиске пока никого"
+                )}
+              </p>
+            )}
+          </div>
         </div>
       </div>
 

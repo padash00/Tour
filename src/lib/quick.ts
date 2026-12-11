@@ -36,6 +36,8 @@ export type QuickState = {
   phase: "idle" | "banned" | "searching" | "accept" | "match";
   ban: { until: string; reason: string } | null;
   search: { since: string } | null;
+  /** сколько человек сейчас ищут игру (вместе с самим игроком) */
+  searching: number | null;
   accept: { id: string; deadline: string; accepted: number; total: number; mine: boolean } | null;
   match: { code: string } | null;
   /** другое активное лобби мешает поиску */
@@ -101,16 +103,23 @@ async function activeBan(playerId: string) {
   return data && new Date(data.until).getTime() > Date.now() ? data : null;
 }
 
+/** Сколько человек сейчас в поиске; null — база не ответила (не выдаём это за «никого») */
+export async function searchingCount(): Promise<number | null> {
+  const { count, error } = await db().from("quick_queue").select("player_id", { count: "exact", head: true });
+  return error ? null : (count ?? 0);
+}
+
 export async function quickState(player: Me): Promise<QuickState> {
   await refreshAllow();
   if (Date.now() - lastTick > STATE_TICK_MS) await quickTick().catch((e) => console.error("quick tick", e));
-  const [rating, ban, queued, open, busyLobby, hist] = await Promise.all([
+  const [rating, ban, queued, open, busyLobby, hist, searching] = await Promise.all([
     ratingOf(player),
     activeBan(player.id),
     db().from("quick_queue").select("since").eq("player_id", player.id).maybeSingle(),
     openMatchOf(player.id),
     playerLobby(player.id),
     db().from("quick_history").select("reason").eq("player_id", player.id).not("game_id", "is", null).order("created_at", { ascending: true }).limit(CALIBRATION_GAMES),
+    searchingCount(),
   ]);
   const calib = rating.calibrated ? [] : (hist.data ?? []).map((h) => (h.reason === "win" ? "W" : h.reason === "leave" ? "X" : "L") as "W" | "L" | "X");
   const guard = guardOf(player.steam_id);
@@ -120,7 +129,7 @@ export async function quickState(player: Me): Promise<QuickState> {
   if (open?.status === "started" && open.code) match = { code: open.code };
   const busy = !match && busyLobby && !busyLobby.released ? { code: busyLobby.code } : null;
   const phase: QuickState["phase"] = match ? "match" : accept ? "accept" : queued.data ? "searching" : ban ? "banned" : "idle";
-  return { rating, calib, guard, phase, ban, search: queued.data ? { since: queued.data.since } : null, accept, match, busy };
+  return { rating, calib, guard, phase, ban, search: queued.data ? { since: queued.data.since } : null, searching, accept, match, busy };
 }
 
 // ───────────────────────── действия игрока

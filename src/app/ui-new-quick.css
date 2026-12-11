@@ -424,6 +424,37 @@
   font-variant-numeric: tabular-nums;
   line-height: 0.9;
 }
+.nx-q-side {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 12px;
+}
+/* сколько человек сейчас ищут игру */
+.nx-q-count {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 18px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.nx-q-count::before {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #8b909b;
+  content: "";
+}
+.nx-q-count.nx-on::before {
+  background: #4fd097;
+}
+.nx-q-count strong {
+  font-family: var(--font-digits);
+  font-size: 30px;
+  line-height: 1;
+}
 .nx-q-dock {
   display: flex;
   align-items: stretch;
@@ -544,6 +575,11 @@
     right: 18px;
     bottom: 14px;
     left: 18px;
+    flex-wrap: wrap;
+    gap: 10px 20px;
+  }
+  .nx-q-side {
+    align-items: flex-start;
   }
   .nx-q-dock {
     flex-direction: column;
