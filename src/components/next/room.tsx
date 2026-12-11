@@ -51,6 +51,8 @@ export function RoomHead({ view, facts, now, need, score, photo, action }: { vie
   const s = lobby.settings;
   const many = view.teams.length > 2;
   const quick = s.quick;
+  // быстрая игра до первого раунда: команды и карты говорят всё сами — от шапки остаются название и шаги
+  const bare = quick && !!view.game && !score && phase !== "closed";
   const steps = quick ? [tr("Поиск"), tr("Принять"), tr("Бан карт"), tr("Сервер"), tr("Игра")] : many ? [tr("Набор"), tr("Выбор игроков"), tr("Матчи")] : [tr("Набор"), tr("Готовность"), tr("Вето"), tr("Сервер"), tr("Игра")];
   const at = quick
     ? { waiting: 2, draft: 2, ready_check: 2, veto: 2, server: 3, live: 4, closed: 5 }[phase]
@@ -60,12 +62,13 @@ export function RoomHead({ view, facts, now, need, score, photo, action }: { vie
   const bank = s.pot ? potBank(s) : 0;
   const paid = members.filter((m) => m.slot !== "spec" && m.paid).length;
   return (
-    <header className="nx-poster">
-      {photo && (
+    <header className={cn("nx-poster", bare && "nx-q-head")}>
+      {photo && !bare && (
         // eslint-disable-next-line @next/next/no-img-element -- фото карты из хранилища сайта
         <img src={photo} alt="" />
       )}
-      <div className="nx-poster-body">
+      {bare && <h1>{t("Быстрая игра")}</h1>}
+      {!bare && <div className="nx-poster-body">
         <div className="nx-poster-main">
           <div className="nx-poster-name">
             <h1>{quick ? t("Быстрая игра") : t("Лобби #{code}", { code: lobby.code })}</h1>
@@ -107,7 +110,7 @@ export function RoomHead({ view, facts, now, need, score, photo, action }: { vie
             </div>
           </div>
         )}
-      </div>
+      </div>}
       {phase !== "closed" && (
         <ol className="nx-steps">
           {steps.map((x, i) => (

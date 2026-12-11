@@ -1,6 +1,6 @@
 "use client";
 
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import * as A from "@/app/actions/lobby";
 import { Button, cn } from "@/components/ds";
 import { Countdown } from "@/components/lobby/countdown";
@@ -83,7 +83,7 @@ function Lane({ i, view, veto }: { i: 0 | 1; view: LobbyView; veto: boolean }) {
   );
 }
 
-export function QuickRoom({ view, busy, run, code }: { view: LobbyView; busy: boolean; run: Run; code: string }) {
+export function QuickRoom({ view, busy, run, code, after }: { view: LobbyView; busy: boolean; run: Run; code: string; /** под картой игры: подключение к серверу */ after: ReactNode }) {
   const t = useT();
   const game = view.game;
   if (!game) return null;
@@ -145,6 +145,7 @@ export function QuickRoom({ view, busy, run, code }: { view: LobbyView; busy: bo
             <small>{game.status === "finished" ? `${game.team1_score}:${game.team2_score}` : t("стороны — ножевой раунд")}</small>
           </div>
         ) : null}
+        {!veto && after}
       </section>
       <Lane i={1} view={view} veto={veto} />
     </div>

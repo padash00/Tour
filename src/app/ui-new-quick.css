@@ -84,7 +84,7 @@
 }
 .nx-q-who dl {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: 1.35fr 1fr 1fr 1fr;
   gap: 6px;
   width: 100%;
 }
@@ -108,13 +108,14 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-width: 92px;
-  padding: 0 18px 0 22px;
+  width: 104px;
+  padding: 0 8px 0 16px;
   background: var(--team);
   color: #fff;
   font-family: var(--font-display);
   font-size: 24px;
   line-height: 1;
+  text-align: center;
   clip-path: polygon(14px 0, 100% 0, 100% 100%, 0 100%);
 }
 .nx-q-pl > b small {
@@ -147,8 +148,77 @@
   .nx-sides .nx-lane:last-child .nx-q-pl > b {
     grid-column: 1;
     grid-row: 1;
-    padding: 0 22px 0 18px;
+    padding: 0 16px 0 8px;
     clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
+  }
+}
+
+/* шапка комнаты до первого раунда: название и шаги одной полосой */
+.nx-poster.nx-q-head {
+  display: flex;
+  align-items: stretch;
+  min-height: 0;
+}
+.nx-q-head::before,
+.nx-q-head::after {
+  display: none;
+}
+.nx-q-head h1 {
+  flex: none;
+  align-self: center;
+  padding: 0 28px;
+  font-size: 26px;
+  white-space: nowrap;
+}
+.nx-q-head .nx-steps {
+  flex: 1;
+  border-top: 0;
+}
+/* столбец карты тянется на высоту команд; чат под ними — во всю ширину */
+.nx-sides.nx-q-sides {
+  align-items: stretch;
+}
+.nx-q-sides > .nx-lane {
+  align-content: start;
+}
+.nx-q-mid:has(.nx-q-played) {
+  display: flex;
+  flex-direction: column;
+}
+.nx-q-mid .nx-q-played {
+  flex: 1;
+}
+.nx-q-mid:has(.nx-q-maps) {
+  grid-template-rows: auto 1fr;
+}
+.nx-q-mid .nx-q-maps {
+  grid-auto-rows: 1fr;
+}
+.nx-q-mid .nx-q-maps li {
+  height: auto;
+  min-height: 56px;
+}
+.nx-q-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+.nx-q-grid .nx-room-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+.nx-q-grid .nx-room-side {
+  position: static;
+}
+.nx-q-grid .nx-room-side > h2 + div {
+  height: 300px;
+}
+@media (max-width: 760px) {
+  .nx-poster.nx-q-head {
+    display: block;
+  }
+  .nx-q-head h1 {
+    padding: 14px 18px;
   }
 }
 
@@ -217,6 +287,10 @@
   .nx-q-sides {
     grid-template-columns: minmax(0, 1fr);
   }
+  /* в одну колонку бан карт и подключение — первыми: это то, что нужно нажать */
+  .nx-q-mid {
+    order: -1;
+  }
 }
 @media (max-width: 640px) {
   .nx-q-pl {
@@ -236,8 +310,8 @@
     font-size: 15px;
   }
   .nx-q-pl > b {
-    min-width: 70px;
-    padding: 0 10px 0 16px;
+    width: 84px;
+    padding: 0 6px 0 14px;
     font-size: 19px;
   }
   .nx-q-maps li {
@@ -249,89 +323,252 @@
   }
 }
 
-/* ── калибровка, как «Нет ранга» на FACEIT: дуга с «?», десять отрезков, сколько матчей осталось ── */
-.nx-q-calib {
-  display: flex;
-  align-items: center;
-  gap: 28px;
-  padding: 24px 28px;
+/* ── страница поиска: косые пластины и панель под ними ── */
+.nx-q-stage {
+  overflow: hidden;
   border-radius: 14px;
-  background: repeating-linear-gradient(115deg, #ffffff06 0 2px, transparent 2px 22px), var(--nx-dark);
+  background: #16181c;
   color: #fff;
 }
-.nx-q-gauge {
+.nx-q-view {
   position: relative;
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 128px;
-  height: 128px;
-  border-radius: 50%;
-  background:
-    radial-gradient(closest-side, #16181c 78%, transparent 79%),
-    conic-gradient(from 225deg, #ff6a13 0 calc(var(--p) * 270deg), #3a3e47 0 270deg, transparent 0);
+  height: clamp(300px, 54vh, 560px);
+  overflow: hidden;
 }
-.nx-q-gauge b {
-  font-family: var(--font-display);
-  font-size: 54px;
+.nx-q-slats {
+  --cut: 44px;
+  display: flex;
+  height: 100%;
+}
+.nx-q-slats li {
+  position: relative;
+  flex: 1;
+  margin-left: -38px;
+  overflow: hidden;
+  background: #262a31;
+  clip-path: polygon(var(--cut) 0, 100% 0, calc(100% - var(--cut)) 100%, 0 100%);
+}
+.nx-q-slats li:first-child {
+  margin-left: 0;
+  clip-path: polygon(0 0, 100% 0, calc(100% - var(--cut)) 100%, 0 100%);
+}
+.nx-q-slats li:last-child {
+  clip-path: polygon(var(--cut) 0, 100% 0, 100% 100%, 0 100%);
+}
+.nx-q-slats li:first-child span {
+  left: 18px;
+}
+.nx-q-slats img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: saturate(0.75) brightness(0.62);
+}
+.nx-q-slats span {
+  position: absolute;
+  top: 18px;
+  right: 14px;
+  left: 56px;
+  color: #fff;
+  font-family: var(--font-names);
+  font-size: 17px;
+  font-weight: 700;
+  text-shadow: 0 1px 6px #000c;
+}
+.nx-q-slats li.nx-on {
+  background: #ff6a13;
+}
+.nx-q-hit .nx-q-slats li {
+  transition: background 0.25s;
+}
+.nx-q-seek .nx-q-slats li {
+  animation: nx-q-sweep 2s ease-in-out infinite;
+}
+@keyframes nx-q-sweep {
+  0%,
+  45%,
+  100% {
+    filter: brightness(0.6);
+  }
+  18% {
+    filter: brightness(1.7);
+  }
+}
+.nx-q-view::after {
+  position: absolute;
+  inset: 35% 0 0;
+  background: linear-gradient(transparent, #16181c);
+  content: "";
+  pointer-events: none;
+}
+.nx-q-say {
+  position: absolute;
+  z-index: 1;
+  right: 32px;
+  bottom: 22px;
+  left: 32px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  text-shadow: 0 2px 18px #000a;
+}
+.nx-q-say h1 {
+  font-size: clamp(36px, 5vw, 72px);
+  font-weight: 800;
   line-height: 1;
 }
-.nx-q-calib-body {
-  flex: 1;
-  min-width: 0;
+.nx-q-say b {
+  font-family: var(--font-digits);
+  font-size: clamp(48px, 7vw, 104px);
+  font-variant-numeric: tabular-nums;
+  line-height: 0.9;
 }
-.nx-q-calib-body p {
-  color: #a9adb6;
-  font-family: var(--font-names);
-  font-size: 14px;
-  font-weight: 700;
+.nx-q-dock {
+  display: flex;
+  align-items: stretch;
+  gap: 32px;
+  min-height: 104px;
+  padding-left: 32px;
 }
-.nx-q-calib-body h2 {
-  margin: 2px 0 14px;
-  font-size: clamp(30px, 3 * var(--u), 46px);
-  font-weight: 800;
-  line-height: 1.05;
+.nx-q-points {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  min-width: 250px;
 }
-.nx-q-calib-body ol {
+.nx-q-points p {
+  color: #c3c6cd;
+  font-size: 16px;
+}
+.nx-q-points b {
+  margin-right: 4px;
+  color: #fff;
+  font-family: var(--font-digits);
+  font-size: 30px;
+  line-height: 1;
+}
+.nx-q-points ol {
   display: grid;
-  grid-template-columns: repeat(10, minmax(0, 1fr));
-  gap: 6px;
-  max-width: 720px;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 3px;
 }
-.nx-q-calib-body li {
+.nx-q-points li {
   height: 8px;
   background: #3a3e47;
   clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
 }
-.nx-q-calib-body li.nx-win {
+.nx-q-points li.nx-win {
   background: #12905a;
 }
-.nx-q-calib-body li.nx-loss {
+.nx-q-points li.nx-loss {
   background: #d92b4b;
 }
-.nx-q-calib-body small {
-  display: block;
-  margin-top: 10px;
+.nx-q-status {
+  flex: 1;
+  align-self: center;
+  min-width: 0;
   color: #c3c6cd;
-  font-size: 15px;
+  font-size: 16px;
 }
-.nx-q-calib-body small b {
+.nx-q-status.nx-ok {
+  color: #4fd097;
+}
+.nx-q-status.nx-warn {
+  color: #ff9aa8;
+}
+.nx-q-status a {
+  color: #fff;
+  font-weight: 700;
+  text-decoration: underline;
+}
+.nx-q-do {
+  display: flex;
+  flex: none;
+  align-items: stretch;
+}
+.nx-q-go {
+  display: grid;
+  place-items: center;
+  min-width: 360px;
+  padding: 0 40px 0 64px;
+  background: #ff6a13;
+  clip-path: polygon(34px 0, 100% 0, 100% 100%, 0 100%);
+  color: #16181c;
+  font-family: var(--font-names);
+  font-size: 24px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.nx-q-go:hover {
+  background: #ff8a42;
+}
+.nx-q-go:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: -6px;
+}
+.nx-q-go.nx-q-stop {
+  background: #f3f3ef;
+}
+.nx-q-go:disabled {
+  background: #343840;
+  color: #a9adb6;
+  cursor: not-allowed;
+}
+.nx-q-quiet {
+  padding: 0 24px;
+  color: #c3c6cd;
+  font-weight: 600;
+  cursor: pointer;
+}
+.nx-q-quiet:hover {
   color: #fff;
 }
-@media (max-width: 640px) {
-  .nx-q-calib {
-    gap: 16px;
-    padding: 18px;
+@media (max-width: 900px) {
+  .nx-q-view {
+    height: 300px;
   }
-  .nx-q-gauge {
-    width: 84px;
-    height: 84px;
+  .nx-q-slats li:not(:first-child) {
+    margin-left: -26px;
   }
-  .nx-q-gauge b {
-    font-size: 36px;
+  .nx-q-slats {
+    --cut: 30px;
   }
-  .nx-q-calib-body small {
-    font-size: 13px;
+  .nx-q-slats span {
+    display: none;
+  }
+  .nx-q-say {
+    right: 18px;
+    bottom: 14px;
+    left: 18px;
+  }
+  .nx-q-dock {
+    flex-direction: column;
+    gap: 14px;
+    padding: 16px 0 0;
+  }
+  .nx-q-points,
+  .nx-q-status {
+    align-self: stretch;
+    padding: 0 18px;
+  }
+  .nx-q-go {
+    flex: 1;
+    min-width: 0;
+    min-height: 72px;
+    padding: 0 18px;
+    clip-path: none;
+    font-size: 21px;
+  }
+}
+/* бег света — плавная смена яркости без движения, и это знак «поиск идёт»: оставляем и при выключенных анимациях Windows */
+@media (prefers-reduced-motion: reduce) {
+  .nx-q-seek .nx-q-slats li {
+    animation-duration: 2s !important;
+    animation-iteration-count: infinite !important;
   }
 }
 
@@ -339,22 +576,6 @@
   color: #a9adb6;
   font-size: 0.5em;
 }
-.nx-q-act {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-.nx-q-error {
-  padding: 12px 16px;
-  border-radius: 12px;
-  background: #d92b4b22;
-  color: #ff8a9a;
-  font-weight: 600;
-}
-.nx-q-loading {
-  min-height: 290px;
-}
-
 img.nx-q-ava {
   width: 100%;
   height: 100%;
@@ -374,7 +595,7 @@ img.nx-q-ava {
   flex-direction: column;
   justify-content: flex-end;
   gap: 4px;
-  min-height: 320px;
+  min-height: 240px;
   padding: 22px 24px;
   overflow: hidden;
   border-radius: 14px;

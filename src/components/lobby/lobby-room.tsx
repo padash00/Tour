@@ -550,7 +550,7 @@ export function LobbyRoom({
       <LobbyClock value={offset}>
         <div className="nx-part nx-room">
           <nav className="nx-room-tools" aria-label={t("Лобби")}>
-            <Link href={home.href}>{home.label}</Link>
+            {!(s.quick && me?.inGame) && <Link href={home.href}>{home.label}</Link>}
             {/* быстрая игра: составы и настройки собрал сайт — приглашать, менять настройки и передавать хоста нечего */}
             {!s.quick && copyInvite && lobby.status !== "closed" && (
               <button type="button" onClick={copyInvite}>
@@ -672,15 +672,28 @@ export function LobbyRoom({
           />
 
           {/* быстрая игра: команды по краям, бан карт посередине — на всю ширину, над чатом */}
-          {s.quick && view.game && !(liveTabs && matchTab === "stats") && <QuickRoom view={view} busy={busy} run={run} code={code} />}
+          {s.quick && view.game && !(liveTabs && matchTab === "stats") && (
+            <QuickRoom
+              view={view}
+              busy={busy}
+              run={run}
+              code={code}
+              after={
+                phase !== "closed" ? <StageBanner view={view} isHost={isHost} busy={busy} run={run} code={code} /> : null
+              }
+            />
+          )}
+          {s.quick && view.game && voice && phase !== "live" && phase !== "closed" && (
+            <VoiceCard wide address={voice} linked={me ? !!view.members.find((m) => m.id === me.id)?.voice : undefined} />
+          )}
 
-          <div className="nx-room-grid">
+          <div className={cn("nx-room-grid", s.quick && phase !== "live" && "nx-q-grid")}>
             <div className="nx-room-main">
               {view.me && view.me.slot !== "spec" && <GuardBanner required={lobby.settings.guard} />}
             {view.me && (view.game || view.history.length > 0) && <CheatReport code={code} members={view.members} meId={view.me.id} />}
               {view.cup?.myRoom && <MyMatchBanner room={view.cup.myRoom} />}
               {/* чей ход в выборе игроков — над самими игроками, отдельной плашки нет */}
-              {phase !== "draft" && phase !== "closed" && !(s.quick && phase === "veto") && (
+              {phase !== "draft" && phase !== "closed" && !(s.quick && view.game && !(liveTabs && matchTab === "stats")) && (
                 <StageBanner
                   view={view}
                   isHost={isHost}
@@ -834,7 +847,7 @@ export function LobbyRoom({
                 onSent={load}
                 canWrite={isMember || !!me?.isAdmin}
               />
-              {voice && (
+              {voice && !(s.quick && view.game && phase !== "live" && phase !== "closed") && (
                 <VoiceCard
                   address={voice}
                   linked={
