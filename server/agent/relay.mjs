@@ -87,6 +87,33 @@ export function createRelay({
     if (wake) wake();
   }
 
+  // ── F16 Guard, когда сайт не отвечает (сбой, выкладка): последний ответ сайта по каждому игроку.
+  // Был исправный Guard за 10 минут — пускаем; Guard не было меньше 2 минут назад — по-прежнему нет; о ком не знаем —
+  // пускаем, но каждый такой допуск идёт в журнал античита (через буфер: дойдёт, когда сайт вернётся)
+  const guardLast = new Map(); // steam|strict → { e, at }
+  const guardUnchecked = new Map(); // steam → когда последний раз писали в журнал
+  function guardRemember(ids, strict, r) {
+    for (const s of ids) if (r[s] && typeof r[s] === "object") guardLast.set(`${s}|${strict ? 1 : 0}`, { e: r[s], at: Date.now() });
+    if (guardLast.size > 5000) guardLast.clear();
+  }
+  function guardFallback(ids, strict) {
+    const out = {};
+    for (const s of ids) {
+      const h = guardLast.get(`${s}|${strict ? 1 : 0}`);
+      const age = h ? Date.now() - h.at : Infinity;
+      if (h && h.e.ok && age < 10 * 60_000) out[s] = h.e;
+      else if (h && !h.e.ok && age < 2 * 60_000) out[s] = h.e;
+      else {
+        out[s] = { ok: true, reason: "unchecked", ips: [] };
+        if (Date.now() - (guardUnchecked.get(s) ?? 0) > 10 * 60_000) {
+          guardUnchecked.set(s, Date.now());
+          enqueue({ path: "/api/agent/guard", headers: { "Content-Type": "application/json", Authorization: `Bearer ${agentToken}` }, body: JSON.stringify({ steam: s, kind: "unchecked", reason: "сайт не отвечал — пущен без проверки Guard" }) });
+        }
+      }
+    }
+    return out;
+  }
+
   const readBody = (req) =>
     new Promise((resolve, reject) => {
       const chunks = [];
@@ -145,8 +172,13 @@ export function createRelay({
       }
       if (req.method === "GET" && url.pathname === "/guard") {
         const ids = (url.searchParams.get("steam") ?? "").split(",").filter((x) => /^7656\d{13}$/.test(x)).slice(0, 64);
-        const r = onGuard && ids.length ? await onGuard(ids, url.searchParams.get("strict") === "1").catch(() => null) : null;
-        return send(200, r ?? { unavailable: true });
+        const strict = url.searchParams.get("strict") === "1";
+        const r = onGuard && ids.length ? await onGuard(ids, strict).catch(() => null) : null;
+        if (r && typeof r === "object" && !r.error && !r.unavailable) {
+          guardRemember(ids, strict, r);
+          return send(200, r);
+        }
+        return send(200, ids.length ? guardFallback(ids, strict) : { unavailable: true });
       }
       if (req.method === "GET" && url.pathname === "/health") return send(200, stats());
       send(404, { error: "not found" });

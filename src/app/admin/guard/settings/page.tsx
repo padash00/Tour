@@ -73,6 +73,7 @@ export default async function AdminGuardSettingsPage() {
               { key: "sb", title: "Secure Boot", text: "Безопасная загрузка: Windows и драйверы с проверенной подписью с самого старта. Включается в BIOS/UEFI." },
               { key: "tpm", title: "TPM 2.0", text: "Чип безопасности на материнской плате. Почти у всех ПК с 2017 года, иногда выключен в BIOS." },
               { key: "hvci", title: "Целостность памяти", text: "Защита ядра от неподписанных драйверов — главный путь читов уровня ядра. Безопасность Windows → Безопасность устройства → Изоляция ядра, нужна перезагрузка." },
+              { key: "dma", title: "Защиту памяти от DMA (IOMMU)", text: "Kernel DMA Protection: платы DMA-читов не читают память напрямую. Включается в BIOS (VT-d / AMD-Vi / IOMMU) и есть не на всех платах — сначала смотрите, у скольких игроков она есть (Guard показывает это с 1.3.7), потом требуйте." },
             ].map((o) => (
               <label key={o.key} className="flex items-start gap-3 text-[15px]">
                 <input type="checkbox" name={`req_${o.key}`} defaultChecked={s.require.includes(o.key as "sb")} className="mt-0.5 size-5 accent-[var(--color-accent)]" />

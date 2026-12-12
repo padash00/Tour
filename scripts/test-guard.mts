@@ -57,6 +57,34 @@ assert.deepEqual(await G.registerDevice(d.spki, "a".repeat(64), "1.0.0"), { devi
   ok("Beats: only a signed answer to a fresh challenge counts; replay, another key and an edited payload are refused");
 }
 
+// ── ключ в TPM: замена ключа у того же устройства (вход сохраняется); без подписи новым ключом — не заменяется
+{
+  const x = device();
+  const xr = await G.registerDevice(x.spki, "f".repeat(64), "1.3.6");
+  const xid = "deviceId" in xr ? xr.deviceId! : "";
+  const t = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
+  const tSpki = t.publicKey.export({ format: "der", type: "spki" }).toString("base64");
+  const tSign = (s: string) => sign("sha256", Buffer.from(s), { key: t.privateKey, dsaEncoding: "ieee-p1363" }).toString("base64");
+  // чужая подпись «новым» ключом — замены нет, отметка при этом проходит
+  let n = (await G.beat({ deviceId: xid }, null)).nonce!;
+  let payload = JSON.stringify({ steam: STEAM, v: "1.3.6", lan: [], flags: [], kt: "soft", nk: tSpki, nks: device().signBeat("x", "y") });
+  let r = await G.beat({ deviceId: xid, nonce: n, payload, sig: x.signBeat(n, payload) }, null);
+  assert.ok(!r.error && !(r as { rekeyed?: boolean }).rekeyed, "a rekey without proof of the new key is ignored, the beat still counts");
+  // правильная замена
+  n = r.nonce!;
+  payload = JSON.stringify({ steam: STEAM, v: "1.3.6", lan: [], flags: [], kt: "soft", nk: tSpki, nks: tSign(`rekey.${n}`) });
+  r = await G.beat({ deviceId: xid, nonce: n, payload, sig: x.signBeat(n, payload) }, null);
+  assert.equal((r as { rekeyed?: boolean }).rekeyed, true, "the site accepts the TPM key");
+  // дальше — только новым ключом
+  n = r.nonce!;
+  payload = JSON.stringify({ steam: STEAM, v: "1.3.6", lan: [], flags: [], kt: "tpm" });
+  assert.equal((await G.beat({ deviceId: xid, nonce: n, payload, sig: x.signBeat(n, payload) }, null)).error, "sig", "the old key no longer works");
+  n = (await G.beat({ deviceId: xid }, null)).nonce!;
+  assert.ok(!(await G.beat({ deviceId: xid, nonce: n, payload, sig: tSign(`${n}.${payload}`) }, null)).error, "the new key signs beats for the same device");
+  assert.ok((await events(xid)).includes("rekey"), "the journal shows the key move");
+  ok("TPM key: the same device switches to the new key only with proof from both keys; the old key stops working");
+}
+
 // ── проверка целостности: ответ на вопрос соседней копии сайта (выкладка) — не подмена; один неверный — переспрашиваем, второй подряд — изменён
 {
   const exe = readFileSync(path.join(process.cwd(), "public", "guard", "F16Guard.exe"));
@@ -115,6 +143,34 @@ assert.deepEqual(await G.registerDevice(d.spki, "a".repeat(64), "1.0.0"), { devi
   assert.equal((await signedBeat(id, d, { steam: "76561190000000001" })).status, "wrong_steam");
   assert.equal(G.guardState([STEAM])[STEAM].ok, false);
   assert.equal((await signedBeat(id, d, {})).status, "ok");
+  // перезапуск сайта (выкладка): память пуста — состояние поднимается из guard_live, без минуты «не знаю»
+  {
+    const h = (globalThis as unknown as { __f16Guard: { live: Map<string, unknown>; startedAt: number } }).__f16Guard;
+    const l = (globalThis as unknown as { __f16GuardLive: { restored: boolean } }).__f16GuardLive;
+    h.live.clear();
+    h.startedAt = Date.now();
+    l.restored = false;
+    assert.equal(G.guardState([STEAM])[STEAM].ok, false, "memory alone is empty after a restart");
+    await G.restoreLive();
+    assert.equal(G.guardWarming(), false, "restored from the database: no blind minute");
+    assert.equal(G.guardState([STEAM])[STEAM].ok, true, "the live Guard is known right after the restart");
+    assert.deepEqual([...G.guardState([STEAM])[STEAM].ips].sort(), ["192.168.100.250", "37.150.141.168"]);
+    ok("Site restart: Guard state comes back from guard_live at once; nobody is let in blind");
+  }
+  // привязка к игре: в зале сервер видит настоящий порт CS2 — сверяем с портами CS2 у Guard этого аккаунта
+  {
+    await signedBeat(id, d, { cp: [27005] });
+    const acc = BigInt(STEAM) - BigInt("76561197960265728");
+    const line = (ip: string, port: number) => `L 12/12/2026 - 12:00:00: "ALTX_F4<3><[U:1:${acc}]><>" connected, address "${ip}:${port}"`;
+    assert.deepEqual(G.guardBindCheck(line("192.168.100.250", 27005)).map((x) => x.ok), [true], "the game comes from the PC with Guard");
+    assert.deepEqual(G.guardBindCheck(line("192.168.100.77", 27005)).map((x) => x.ok), [false], "another PC in the hall is a find");
+    assert.deepEqual(G.guardBindCheck(line("37.150.141.168", 51000)), [], "from the internet the router changes the port — not checked here");
+    const h = (globalThis as unknown as { __f16Guard: { siteFlags: Map<string, Set<string>> } }).__f16Guard;
+    assert.ok([...(h.siteFlags.get(id) ?? [])].some((f) => f.startsWith("bind:")), "the mismatch lands in the journal as a find");
+    h.siteFlags.delete(id);
+    assert.equal(G.guardState([STEAM])[STEAM].ok, true, "a bind mismatch alone kicks nobody");
+    ok("Match binding: a hall player's game port must belong to the PC with Guard; a mismatch is a find, not a kick");
+  }
   // выход: Guard работает дальше, но без аккаунта
   const out = await signedBeat(id, d, { act: "logout" });
   assert.equal(out.status, "logged_out");
@@ -213,6 +269,31 @@ assert.deepEqual(await G.registerDevice(d.spki, "a".repeat(64), "1.0.0"), { devi
   const ev0 = await sql.query("select 1 from guard_events where device_id = $1 and kind = 'flag'", [devs[0]]);
   assert.equal(ev0.rows.length, 0, "the common file is not flagged");
   ok("Game files: a hash nobody else has (while 3+ share another) is flagged; the common one is not");
+  // эталон сборки из нашей клиентской CS2: есть — сравниваем только с ним (большинство не важно); подпись Valve — отдельно
+  const names = ["cs2.exe", "engine2.dll", "tier0.dll", "inputsystem.dll", "rendersystemdx11.dll", "materialsystem2.dll", "scenesystem.dll", "schemasystem.dll", "client.dll"];
+  const ref = Object.fromEntries(names.map((n) => [n, n === "client.dll" ? bad : good]));
+  assert.equal(await G.saveCs2Reference("888", { "client.dll": bad }), false, "a reference must have every known file");
+  assert.equal(await G.saveCs2Reference("888", ref), true);
+  const flagsOf = async (did: string) => (await sql.query<{ detail: { flags: string[] } }>("select detail from guard_events where device_id = $1 and kind = 'flag'", [did])).rows.flatMap((r) => r.detail.flags);
+  const dv = device();
+  const r = await G.registerDevice(dv.spki, "9".repeat(64), "1.3.7");
+  const did = "deviceId" in r ? r.deviceId! : "";
+  const code = (await signedBeat(did, dv, { act: "login" })).login!;
+  const pl = await one<{ id: string }>("insert into players(steam_id, nickname) values($1, $2) returning id", ["76561199000009999", "gfref"]);
+  await G.confirmLogin(code, pl.id);
+  await signedBeat(did, dv, { v: "1.3.7", steam: "76561199000009999", gf: { b: "888", f: { "client.dll": bad, "engine2.dll": good } } });
+  assert.deepEqual(await flagsOf(did), [], "a file equal to the reference is clean even if it is rare among players");
+  const dv2 = device();
+  const r2 = await G.registerDevice(dv2.spki, "8".repeat(64), "1.3.7");
+  const did2 = "deviceId" in r2 ? r2.deviceId! : "";
+  const code2 = (await signedBeat(did2, dv2, { act: "login" })).login!;
+  const pl2 = await one<{ id: string }>("insert into players(steam_id, nickname) values($1, $2) returning id", ["76561199000008888", "gfref2"]);
+  await G.confirmLogin(code2, pl2.id);
+  await signedBeat(did2, dv2, { v: "1.3.7", steam: "76561199000008888", gf: { b: "888", f: { "client.dll": good }, u: ["tier0.dll"] } });
+  const f2 = await flagsOf(did2);
+  assert.ok(f2.includes("gamefile:client.dll — не как в эталоне сборки 888"), "a file different from the reference is a find");
+  assert.ok(f2.includes("gamefile:tier0.dll — без действительной подписи Valve"), "a game file without Valve's signature is a find");
+  ok("Game files: the reference of our client build wins over the majority; a broken Valve signature is a find");
 }
 
 // ── снимок окна игры: только по одноразовому токену и с подписью устройства; выключено — не просим
@@ -379,15 +460,29 @@ if (exe) {
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   const port = (server.address() as { port: number }).port;
   const home = mkdtempSync(path.join(tmpdir(), "f16guard-"));
-  const code = await new Promise<number>((resolve) => {
-    execFile(exe, ["--selftest"], { env: { ...process.env, F16GUARD_URL: `http://127.0.0.1:${port}`, F16GUARD_HOME: home } }, (err) => resolve(err ? ((err as { code?: number }).code ?? 1) : 0));
-  });
-  const log = readFileSync(path.join(home, "selftest.txt"), "utf8");
+  const run = (args: string[], extra: Record<string, string> = {}) =>
+    new Promise<number>((resolve) => {
+      execFile(exe, args, { env: { ...process.env, F16GUARD_URL: `http://127.0.0.1:${port}`, F16GUARD_HOME: home, ...extra } }, (err) => resolve(err ? ((err as { code?: number }).code ?? 1) : 0));
+    });
+  // 1) Guard без TPM — обычный ключ; 2) тот же Guard с TPM — переносит ключ в TPM у того же устройства
+  await run(["--selftest"], { F16GUARD_NOTPM: "1" });
+  const log1 = readFileSync(path.join(home, "selftest.txt"), "utf8");
+  const dev1 = JSON.parse(readFileSync(path.join(home, "device.json"), "utf8")) as { deviceId: string; tpm?: boolean };
+  await run(["--selftest"]);
+  const log2 = readFileSync(path.join(home, "selftest.txt"), "utf8");
+  const dev2 = JSON.parse(readFileSync(path.join(home, "device.json"), "utf8")) as { deviceId: string; tpm?: boolean };
+  await run(["--lab-tpm-delete"]);
   server.close();
-  console.log(log.trim().replace(/^/gm, "    "));
-  void code;
-  assert.match(log, /beat 2: ok status=logged_out/, "the real client signs its beats and the site accepts them");
+  console.log(log1.trim().replace(/^/gm, "    "));
+  console.log(log2.trim().replace(/^/gm, "    "));
+  assert.match(log1, /beat 2: ok status=logged_out/, "the real client signs its beats and the site accepts them");
   ok("The real F16Guard.exe registers, signs its beats, and the site code accepts them");
+  assert.match(log2, /beat 2: ok status=logged_out/, "after the move the TPM key signs beats");
+  assert.equal(dev2.deviceId, dev1.deviceId, "the same device, the login is kept");
+  if (dev2.tpm) {
+    assert.ok((await events(dev1.deviceId)).includes("rekey"));
+    ok("The real Guard moves its key into this PC's TPM: same device, beats keep working");
+  } else console.log("    (TPM 2.0 на этом ПК нет или недоступен — ключ остался обычным, Guard работает)");
 }
 
 console.log(`\n${checks} guard checks passed`);

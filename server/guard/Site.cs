@@ -13,13 +13,14 @@ internal sealed record BeatIn(string deviceId, string? nonce, string? payload, s
 internal sealed record Account(string nickname, string? avatar, string? since, string steam);
 internal sealed record Update(string version, string sha256, string url, string? sig);
 internal sealed record ProbeReq(long o, int l, string s);
-internal sealed record BeatOut(string? nonce, int? every, string? status, string? ban, string? error, string? login, Account? account, Update? update, Rules? rules, ProbeReq? probe, string? shot, bool? gf, List<string>? req);
+internal sealed record BeatOut(string? nonce, int? every, string? status, string? ban, string? error, string? login, Account? account, Update? update, Rules? rules, ProbeReq? probe, string? shot, bool? gf, List<string>? req, bool? rekeyed = null);
 /// <param name="mc">движение мыши от устройств с прошлой отметки</param><param name="mi">движение мыши, вставленное программами</param>
 /// <param name="pr">ответ на проверку целостности Guard</param><param name="gf">суммы файлов игры</param>
-internal sealed record SecState(bool sb, bool tpm, bool hvci, bool ts, bool dbg);
+internal sealed record SecState(bool sb, bool tpm, bool hvci, bool ts, bool dbg, bool dma = false);
 /// <param name="bl">игра запущена от администратора: Guard не видит её модули и мышь — сайту «не вижу», а не «чисто»</param>
-internal sealed record Payload(string? steam, bool cs2, string v, List<string> lan, List<string> flags, string? act, string? rv, long? mc, long? mi, string? pr, GameReport? gf, SecState? sec, bool? bl, string? sh = null, List<Artifact>? art = null);
-internal sealed record Saved(string deviceId, string key);
+internal sealed record Payload(string? steam, bool cs2, string v, List<string> lan, List<string> flags, string? act, string? rv, long? mc, long? mi, string? pr, GameReport? gf, SecState? sec, bool? bl, string? sh = null, List<Artifact>? art = null, string? kt = null, string? nk = null, string? nks = null, List<int>? cp = null);
+/// <param name="tpm">ключ в TPM (key — имя ключа в Microsoft Platform Crypto Provider), иначе key — закрытый ключ под DPAPI</param>
+internal sealed record Saved(string deviceId, string key, bool tpm = false);
 
 [JsonSerializable(typeof(RegisterIn))]
 [JsonSerializable(typeof(RegisterOut))]
@@ -54,6 +55,11 @@ internal sealed class Site
     private readonly HttpClient http = new(new SocketsHttpHandler { AutomaticDecompression = DecompressionMethods.All }) { Timeout = TimeSpan.FromSeconds(10), BaseAddress = new Uri(Url) };
     private readonly string file = Path.Combine(Program.Home, "device.json");
     private ECDsa? key;
+    /// <summary>ключ устройства в TPM: его нельзя скопировать на другой ПК (это не аттестация — сайт верит Guard на слово)</summary>
+    private bool keyTpm;
+    /// <summary>новый ключ в TPM, ждёт подтверждения сайта (замена ключа у того же устройства — вход в аккаунт не теряется)</summary>
+    private ECDsa? pendingKey;
+    private bool rekeyTried;
     private string? deviceId;
     private string? nonce;
 
@@ -78,7 +84,13 @@ internal sealed class Site
             if (File.Exists(file))
             {
                 var s = JsonSerializer.Deserialize(File.ReadAllText(file), Json.Default.Saved);
-                if (s != null)
+                if (s != null && s.tpm)
+                {
+                    // ключ в TPM; TPM сбросили или ПК другой — ключа нет, регистрируемся заново (нужен новый вход)
+                    if (Tpm.Open(s.key) is { } t) { key = t; keyTpm = true; deviceId = s.deviceId; return; }
+                    Program.Log("ключ в TPM не открылся — новое устройство");
+                }
+                else if (s != null)
                 {
                     var k = ECDsa.Create();
                     k.ImportPkcs8PrivateKey(Native.Dpapi(Convert.FromBase64String(s.key), false), out _);
@@ -89,15 +101,41 @@ internal sealed class Site
             }
         }
         catch { }
-        key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        // новое устройство: сразу ключ в TPM, если он есть; нет — обычный ключ под DPAPI
+        if (Tpm.Create(Tpm.Name) is { } nt) { key = nt; keyTpm = true; }
+        else { key = ECDsa.Create(ECCurve.NamedCurves.nistP256); keyTpm = false; }
         deviceId = null;
+    }
+
+    /// <summary>Обычный ключ → ключ в TPM: просьба в отметке, подписанная старым ключом, и подпись вызова новым</summary>
+    private (string nk, string nks)? RekeyOffer(string nonce)
+    {
+        if (keyTpm || rekeyTried || deviceId == null) return null;
+        if (pendingKey == null)
+        {
+            if (!Probe.Security().Any(f => f.key == "tpm" && f.ok)) { rekeyTried = true; return null; }
+            pendingKey = Tpm.Create(Tpm.Name);
+            if (pendingKey == null) { rekeyTried = true; return null; }
+        }
+        try
+        {
+            return (Convert.ToBase64String(pendingKey.ExportSubjectPublicKeyInfo()), Convert.ToBase64String(pendingKey.SignData(Encoding.UTF8.GetBytes($"rekey.{nonce}"), HashAlgorithmName.SHA256)));
+        }
+        catch (Exception e)
+        {
+            Program.Log($"ключ в TPM: {e.GetType().Name}");
+            Tpm.Delete(Tpm.Name);
+            pendingKey = null;
+            rekeyTried = true;
+            return null;
+        }
     }
 
     private void Save()
     {
         Directory.CreateDirectory(Program.Home);
-        var protectedKey = Convert.ToBase64String(Native.Dpapi(key!.ExportPkcs8PrivateKey(), true));
-        File.WriteAllText(file, JsonSerializer.Serialize(new Saved(deviceId!, protectedKey), Json.Default.Saved));
+        var saved = keyTpm ? new Saved(deviceId!, Tpm.Name, true) : new Saved(deviceId!, Convert.ToBase64String(Native.Dpapi(key!.ExportPkcs8PrivateKey(), true)));
+        File.WriteAllText(file, JsonSerializer.Serialize(saved, Json.Default.Saved));
     }
 
     private async Task<bool> Register()
@@ -153,7 +191,7 @@ internal sealed class Site
         var f = Probe.Security();
         var ci = Probe.CodeIntegrity();
         bool On(string k) => f.FirstOrDefault(x => x.key == k)?.ok ?? false;
-        return new SecState(On("sb"), On("tpm"), On("hvci"), ci.testSign, ci.debug);
+        return new SecState(On("sb"), On("tpm"), On("hvci"), ci.testSign, ci.debug, On("dma"));
     }
 
     /// <summary>
@@ -218,8 +256,10 @@ internal sealed class Site
             bool blind = gp != null && Checks.GameBlind(gp.Value);
             if (Program.Debug && Input.Listening) Program.Log($"мышь: устройства {mc}, программы {mi}");
             var gf = GameFiles.Take();
+            var offer = RekeyOffer(nonce);
             var p = new Payload(Probe.SteamId(), Probe.Cs2Running(), Version, Probe.LanAddresses(), Checks.Flags().Concat(Sweep.Flags()).Distinct().Take(20).ToList(), sentAct, Sweep.Version,
-                Input.Listening && !blind ? mc : null, Input.Listening && !blind ? mi : null, probeAnswer, gf, Sec(), blind ? true : null, Probe.SteamHow is { Length: > 0 } h ? h[..Math.Min(h.Length, 200)] : null, Artifacts.Take());
+                Input.Listening && !blind ? mc : null, Input.Listening && !blind ? mi : null, probeAnswer, gf, Sec(), blind ? true : null, Probe.SteamHow is { Length: > 0 } h ? h[..Math.Min(h.Length, 200)] : null, Artifacts.Take(),
+                keyTpm ? "tpm" : "soft", offer?.nk, offer?.nks, Probe.Cs2Ports());
             payload = JsonSerializer.Serialize(p, Json.Default.Payload);
             sig = Convert.ToBase64String(key!.SignData(Encoding.UTF8.GetBytes($"{nonce}.{payload}"), HashAlgorithmName.SHA256));
         }
@@ -244,6 +284,20 @@ internal sealed class Site
             if (r.status != null) Account = r.account;
             // ответ на проверку целостности дошёл с этой отметкой — больше не шлём (не дошёл — пошлём снова)
             if (payload.Contains("\"pr\":")) probeAnswer = null;
+        }
+        // сайт принял ключ из TPM — дальше подписываем им; не принял (старая версия сайта) — до следующего запуска не просим
+        if (pendingKey != null && payload != null && payload.Contains("\"nk\":\"") && r.error == null)
+        {
+            if (r.rekeyed == true)
+            {
+                key = pendingKey;
+                keyTpm = true;
+                Save();
+                Program.Log("ключ устройства перенесён в TPM");
+            }
+            else Tpm.Delete(Tpm.Name);
+            pendingKey = null;
+            rekeyTried = true;
         }
         if (r.every is > 2 and < 120) Every = r.every.Value;
         if (r.status != null) Status = r.status;

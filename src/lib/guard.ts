@@ -58,7 +58,7 @@ export function latestClient() {
 export type GuardStatus = "ok" | "logged_out" | "no_steam" | "wrong_steam" | "banned" | "outdated" | "tampered" | "insecure";
 type Device = { id: string; public_key: string; player_id: string | null; banned: boolean; ban_reason: string | null };
 type Account = { id: string; steam_id: string; nickname: string; avatar_url: string | null; created_at: string; is_banned?: boolean | null };
-type Live = { deviceId: string; at: number; status: GuardStatus; cs2: boolean; flags: string[]; ips: string[]; version: string; blind?: boolean; missing?: string[] };
+type Live = { deviceId: string; at: number; status: GuardStatus; cs2: boolean; flags: string[]; ips: string[]; version: string; blind?: boolean; missing?: string[]; ports?: number[] };
 
 type Hub = {
   nonces: Map<string, { nonce: string; exp: number }>;
@@ -137,7 +137,7 @@ export async function guardEvent(e: { device: string | null; player: string | nu
 /** Настройки античита в app_settings (пульт → «Античит» → «Настройки») */
 export const GUARD_SETTINGS = { tg: "GUARD_TG", shots: "GUARD_SHOTS", require: "GUARD_REQUIRE", lobby: "GUARD_LOBBY", lobbyStrict: "GUARD_LOBBY_STRICT" } as const;
 /** что можно требовать от ПК игрока для игры с античитом */
-export const SECURITY_KEYS = ["sb", "tpm", "hvci"] as const;
+export const SECURITY_KEYS = ["sb", "tpm", "hvci", "dma"] as const;
 export type SecurityKey = (typeof SECURITY_KEYS)[number];
 let settingsCache: { at: number; v: { tg: boolean; shots: "off" | "request" | "random"; require: SecurityKey[]; lobby: boolean; lobbyStrict: boolean } } | null = null;
 export async function guardSettings() {
@@ -287,15 +287,22 @@ type Payload = {
   /** ответ на проверку целостности Guard */
   pr?: string | null;
   /** суммы файлов игры: сборка Steam и файл → SHA-256 */
-  gf?: { b?: string; f?: Record<string, string> };
+  gf?: { b?: string; f?: Record<string, string>; u?: string[] };
   /** защита Windows: Secure Boot, TPM 2.0, «Целостность памяти», тестовая подпись и отладка ядра */
-  sec?: { sb?: boolean; tpm?: boolean; hvci?: boolean; ts?: boolean; dbg?: boolean };
+  sec?: { sb?: boolean; tpm?: boolean; hvci?: boolean; ts?: boolean; dbg?: boolean; dma?: boolean };
   /** игра запущена от администратора: Guard не видит её изнутри */
   bl?: boolean;
   /** как Guard определил Steam на ПК или почему не смог (1.3.2+) */
   sh?: string;
   /** описания подозрительных файлов для ИИ-разбора (1.3.6+) */
   art?: { sha: string; kind: string; meta: unknown }[];
+  /** ключ устройства: tpm — в TPM, soft — под DPAPI (со слов Guard, не аттестация) */
+  kt?: string;
+  /** замена ключа на ключ из TPM: новый открытый ключ и подпись им строки `rekey.${nonce}` */
+  nk?: string;
+  nks?: string;
+  /** UDP-порты CS2 на ПК с этим Guard (1.3.7+): сверка с адресом игрока в журнале сервера (зал, локальная сеть) */
+  cp?: number[];
 };
 
 /**
@@ -332,6 +339,23 @@ export async function beat(input: BeatIn, rawIp: string | null) {
     p = JSON.parse(payload) as Payload;
   } catch {}
 
+  // замена ключа устройства на ключ из TPM: отметка подписана старым ключом (проверено выше), новым — подписан вызов.
+  // Устройство то же — вход в аккаунт не теряется
+  let rekeyed = false;
+  if (typeof p.nk === "string" && typeof p.nks === "string" && p.nk.length < 400 && p.nks.length < 200) {
+    try {
+      const nk = createPublicKey({ key: Buffer.from(p.nk, "base64"), format: "der", type: "spki" });
+      const okCurve = nk.asymmetricKeyType === "ec" && nk.asymmetricKeyDetails?.namedCurve === "prime256v1";
+      if (okCurve && verify("sha256", Buffer.from(`rekey.${input.nonce}`), { key: nk, dsaEncoding: "ieee-p1363" }, Buffer.from(p.nks, "base64"))) {
+        const { error } = await db().from("guard_devices").update({ public_key: p.nk }).eq("id", id);
+        if (!error) {
+          rekeyed = true;
+          forget(id);
+          await guardEvent({ device: id, player: d.player_id, kind: "rekey", detail: { to: "tpm" }, ip });
+        }
+      }
+    } catch {}
+  }
   let login: string | null = null;
   if (p.act === "logout" && d.player_id) {
     await db().from("guard_devices").update({ player_id: null, linked_at: null }).eq("id", id);
@@ -410,7 +434,7 @@ export async function beat(input: BeatIn, rawIp: string | null) {
   }
   // ── файлы игры
   // суммы файлов игры — только от устройств, вошедших в аккаунт (иначе пустые устройства «накрутили» бы большинство)
-  if (d.player_id && p.gf?.f && typeof p.gf.b === "string") for (const f of await gameFiles(id, p.gf.b.slice(0, 20), p.gf.f)) siteFlag(id, f);
+  if (d.player_id && p.gf?.f && typeof p.gf.b === "string") for (const f of await gameFiles(id, p.gf.b.slice(0, 20), p.gf.f, Array.isArray(p.gf.u) ? p.gf.u.map(String) : [])) siteFlag(id, f);
 
   // аккаунт заблокирован (вердикт «Бан» в разборе): новый Guard с другим отпечатком железа бан не обходит
   const accBan = acc?.is_banned ? "аккаунт заблокирован" : null;
@@ -446,7 +470,12 @@ export async function beat(input: BeatIn, rawIp: string | null) {
     // Guard на втором ПК того же аккаунта не перебивает свежую исправную запись первого
     const cur = hub.live.get(acc.steam_id);
     if (!(cur && cur.deviceId !== id && cur.status === "ok" && status !== "ok" && Date.now() - cur.at < ALIVE_SECONDS * 1000))
-      hub.live.set(acc.steam_id, { deviceId: id, at: Date.now(), status, cs2: !!p.cs2, flags, ips: allIps, version, blind: !!p.bl, missing });
+    {
+      const ports = Array.isArray(p.cp) ? p.cp.map(Number).filter((x) => Number.isInteger(x) && x > 0 && x < 65536).slice(0, 8) : undefined;
+      const rec = { deviceId: id, at: Date.now(), status, cs2: !!p.cs2, flags, ips: allIps, version, blind: !!p.bl, missing, ports };
+      hub.live.set(acc.steam_id, rec);
+      await persistLive(acc.steam_id, rec);
+    }
   }
   // Guard работает, но не вошёл: только подсказка «войдите в Guard» по Steam на ПК — запись аккаунта (hub.live) не трогаем,
   // иначе любой мог бы прислать чужой Steam и выбить игрока из матча
@@ -457,7 +486,7 @@ export async function beat(input: BeatIn, rawIp: string | null) {
   // журнал: смена состояния, Steam на ПК, внешнего адреса, новые находки проверок
   const was = hub.last.get(id);
   const now = { status, steam, ip: ip && IPV4.test(ip) ? ip : null, flags: [...flags].sort().join(",") };
-  if (!was || was.status !== now.status || was.steam !== now.steam) await guardEvent({ device: id, player: d.player_id, steam, kind: "status", detail: { status, version, lan, ...(typeof p.sh === "string" ? { steamHow: p.sh.slice(0, 200) } : {}) }, ip: now.ip });
+  if (!was || was.status !== now.status || was.steam !== now.steam) await guardEvent({ device: id, player: d.player_id, steam, kind: "status", detail: { status, version, lan, ...(p.kt === "tpm" || p.kt === "soft" ? { key: p.kt } : {}), ...(typeof p.sh === "string" ? { steamHow: p.sh.slice(0, 200) } : {}) }, ip: now.ip });
   else if (was.ip !== now.ip && now.ip) await guardEvent({ device: id, player: d.player_id, steam, kind: "ip", ip: now.ip });
   // находка пишется один раз на устройство: после перезапуска Guard (пока он заново ищет) та же находка — не новая
   // после перезапуска сайта память пуста — берём уже записанные находки устройства из журнала, чтобы не повторять
@@ -510,6 +539,7 @@ export async function beat(input: BeatIn, rawIp: string | null) {
   return {
     nonce: newNonce(id),
     every: BEAT_SECONDS,
+    rekeyed: rekeyed || undefined,
     rules: p.rv === rules.v ? null : rules,
     probe: probeOut,
     // что пульт требует включить: Guard покажет «нужно включить» и ссылку на инструкцию
@@ -531,8 +561,47 @@ export type GuardCheck = { ok: boolean; reason: GuardStatus | "offline" | "no_ga
 
 /** Для сервера матча: у этих Steam (аккаунтов сайта) сейчас живой чистый Guard и с каких адресов. Адрес сверяет сам сервер */
 /** Сайт только что запущен (выкладка): Guard игроков ещё не успели отметиться — не судим, пока не пройдёт минута */
+/**
+ * Сайт только что запущен (выкладка): Guard игроков ещё не отметились в этой копии. Пока состояние не поднято из базы
+ * (guard_live) — «не знаю» (не больше минуты); поднято — сразу работаем по нему
+ */
 export function guardWarming(): boolean {
+  if (live.restored) return false;
+  void restoreLive();
   return Date.now() - hub.startedAt < 60_000;
+}
+
+const live: { restored: boolean; restoring: boolean; saved: Map<string, { key: string; at: number }> } = ((globalThis as { __f16GuardLive?: { restored: boolean; restoring: boolean; saved: Map<string, { key: string; at: number }> } }).__f16GuardLive ??= { restored: false, restoring: false, saved: new Map() });
+
+/** Состояние Guard аккаунта — в базу: при смене и не чаще раза в 20 секунд (после перезапуска сайт поднимет его отсюда) */
+async function persistLive(steam: string, l: Live) {
+  const key = [l.status, l.cs2, [...l.ips].sort().join(","), (l.missing ?? []).join(","), l.blind ? 1 : 0, l.deviceId].join("|");
+  const was = live.saved.get(steam);
+  if (was && was.key === key && Date.now() - was.at < 20_000) return;
+  live.saved.set(steam, { key, at: Date.now() });
+  if (live.saved.size > 20_000) live.saved.clear();
+  try {
+    await db().from("guard_live").upsert({ steam_id: steam, device_id: l.deviceId, status: l.status, cs2: l.cs2, ips: l.ips, missing: l.missing ?? [], blind: !!l.blind, version: l.version, at: new Date(l.at).toISOString() });
+  } catch {}
+}
+
+/** Поднять состояние из базы: только свежие записи (моложе ALIVE_SECONDS) и только если в памяти ещё нет своей */
+export async function restoreLive() {
+  if (live.restored || live.restoring) return;
+  live.restoring = true;
+  try {
+    const since = new Date(Date.now() - ALIVE_SECONDS * 1000).toISOString();
+    const { data, error } = await db().from("guard_live").select("steam_id, device_id, status, cs2, ips, missing, blind, version, at").gte("at", since).limit(5000);
+    if (error) return; // таблицы нет (миграция не применена) — работаем как раньше: минута «не знаю»
+    for (const r of data ?? []) {
+      if (hub.live.has(r.steam_id) || !r.device_id) continue;
+      hub.live.set(r.steam_id, { deviceId: r.device_id, at: Date.parse(r.at), status: r.status as GuardStatus, cs2: r.cs2, flags: [], ips: r.ips ?? [], version: r.version ?? "", blind: r.blind, missing: r.missing ?? [] });
+    }
+    live.restored = true;
+  } catch {
+  } finally {
+    live.restoring = false;
+  }
 }
 
 /** game — проверка сервера матча: игрок уже в игре, значит на ПК с этим Guard должна быть запущена CS2 (иначе чистый Guard
@@ -602,6 +671,30 @@ const CLIENT_FLAGS = ["dll", "overlay", "hidden", "tool", "title", "mem", "site"
 const TAMPER_MS = 10 * 60_000;
 
 /** Находка, которую нашёл сам сайт (держится до перезапуска сайта; в журнал — один раз, как и находки Guard) */
+/**
+ * Привязка Guard к игре: строки журнала сервера «… connected, address "ip:port"». Адрес в локальной сети (зал) —
+ * сервер видит настоящий порт CS2 игрока; если у живого Guard этого аккаунта CS2 работает на других портах или ПК
+ * с другим адресом — игра идёт не с того ПК, где запущен Guard. Только находка на разбор, кика нет
+ */
+export function guardBindCheck(logText: string) {
+  const re = /"[^"\n]*<\d+><\[U:1:(\d+)\]><[^>]*>" connected, address "(\d+\.\d+\.\d+\.\d+):(\d+)"/g;
+  const out: { steam: string; ip: string; port: number; ok: boolean | null }[] = [];
+  for (const m of logText.matchAll(re)) {
+    const steam = (BigInt("76561197960265728") + BigInt(m[1])).toString();
+    const ip = m[2], port = Number(m[3]);
+    if (!/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip)) continue; // из интернета порт меняет роутер — только IP (сверяет сервер)
+    const l = hub.live.get(steam);
+    if (!l || Date.now() - l.at > ALIVE_SECONDS * 1000 || l.status !== "ok" || !l.ports?.length) {
+      out.push({ steam, ip, port, ok: null });
+      continue;
+    }
+    const ok = l.ports.includes(port) && l.ips.includes(ip);
+    out.push({ steam, ip, port, ok });
+    if (!ok) siteFlag(l.deviceId, `bind:игра идёт с ${ip}:${port}, а Guard — на ПК ${l.ips.filter((x) => /^(10\.|192\.168\.|172\.)/.test(x)).join(", ") || "?"} (CS2 на портах ${l.ports.join(", ")})`);
+  }
+  return out;
+}
+
 function siteFlag(device: string, flag: string) {
   const set = hub.siteFlags.get(device) ?? new Set<string>();
   set.add(flag);
@@ -644,14 +737,22 @@ export function answersRecentProbe(device: string, answer: string, now: number, 
  * Суммы файлов игры с ПК: учитываем у себя (сколько устройств с такой суммой в этой сборке игры) и сравниваем —
  * сумма, которой нет больше ни у кого, когда у других (от 3 устройств) одна и та же, — подменённый файл игры.
  */
-async function gameFiles(device: string, build: string, files: Record<string, string>): Promise<string[]> {
+async function gameFiles(device: string, build: string, files: Record<string, string>, unsigned: string[] = []): Promise<string[]> {
   const out: string[] = [];
+  // файл игры без подписи Valve (Guard 1.3.7+): все эти файлы Valve подписывает — изменённый файл подпись теряет
+  for (const n of unsigned) if (GAME_FILES.includes(n)) out.push(`gamefile:${n} — без действительной подписи Valve`);
   if (!/^\d{1,12}$/.test(build)) return out;
   // только известные файлы игры (как в GameFiles.cs) — иначе таблицу можно засыпать произвольными именами
   const list = Object.entries(files).filter(([n, s]) => GAME_FILES.includes(n) && /^[0-9a-f]{64}$/.test(s));
   if (!list.length) return out;
   try {
     await db().from("guard_game_file_devices").upsert(list.map(([name, sha256]) => ({ build, name, sha256, device_id: device, seen_at: new Date().toISOString() })), { onConflict: "build,name,sha256,device_id" });
+    // эталон этой сборки из нашей клиентской CS2 (агент, подпись Valve сверена): есть — сравниваем только с ним
+    const ref = (await cs2References())[build];
+    if (ref) {
+      for (const [name, sha] of list) if (ref[name] && ref[name] !== sha) out.push(`gamefile:${name} — не как в эталоне сборки ${build}`);
+      return out;
+    }
     for (const [name, sha] of list) {
       const { data } = await db().from("guard_game_file_devices").select("sha256").eq("build", build).eq("name", name).limit(1000);
       const by = new Map<string, number>();
@@ -662,6 +763,32 @@ async function gameFiles(device: string, build: string, files: Record<string, st
     }
   } catch {}
   return out;
+}
+
+/** Эталоны файлов CS2 по сборкам (app_settings GUARD_CS2_REF: { build: { file: sha } }), последние 8 сборок */
+const refCache: { at: number; v: Record<string, Record<string, string>> } = ((globalThis as { __f16Cs2Ref?: { at: number; v: Record<string, Record<string, string>> } }).__f16Cs2Ref ??= { at: 0, v: {} });
+export async function cs2References(force = false) {
+  if (!force && Date.now() - refCache.at < 60_000) return refCache.v;
+  try {
+    const { data } = await db().from("app_settings").select("value").eq("key", "GUARD_CS2_REF").maybeSingle();
+    refCache.v = data?.value ? (JSON.parse(String(data.value)) as Record<string, Record<string, string>>) : {};
+    refCache.at = Date.now();
+  } catch {}
+  return refCache.v;
+}
+export async function saveCs2Reference(build: string, files: unknown): Promise<boolean> {
+  if (!/^\d{1,12}$/.test(build) || !files || typeof files !== "object") return false;
+  const f = Object.fromEntries(Object.entries(files as Record<string, unknown>).filter(([n, s]) => GAME_FILES.includes(n) && typeof s === "string" && /^[0-9a-f]{64}$/.test(s))) as Record<string, string>;
+  if (Object.keys(f).length !== GAME_FILES.length) return false;
+  const cur = await cs2References(true);
+  const next = { ...cur, [build]: f };
+  const keep = Object.keys(next).sort((a, b) => Number(b) - Number(a)).slice(0, 8);
+  const value = JSON.stringify(Object.fromEntries(keep.map((k) => [k, next[k]])));
+  const { error } = await db().from("app_settings").upsert({ key: "GUARD_CS2_REF", value, updated_at: new Date().toISOString() });
+  if (error) return false;
+  refCache.v = JSON.parse(value);
+  refCache.at = Date.now();
+  return true;
 }
 
 /** файлы игры, которые сверяем (имена — как в server/guard/GameFiles.cs) */

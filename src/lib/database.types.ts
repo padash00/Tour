@@ -511,6 +511,42 @@ export type Database = {
           },
         ]
       }
+      guard_live: {
+        Row: {
+          at: string
+          blind: boolean
+          cs2: boolean
+          device_id: string | null
+          ips: string[]
+          missing: string[]
+          status: string
+          steam_id: string
+          version: string | null
+        }
+        Insert: {
+          at?: string
+          blind?: boolean
+          cs2?: boolean
+          device_id?: string | null
+          ips?: string[]
+          missing?: string[]
+          status: string
+          steam_id: string
+          version?: string | null
+        }
+        Update: {
+          at?: string
+          blind?: boolean
+          cs2?: boolean
+          device_id?: string | null
+          ips?: string[]
+          missing?: string[]
+          status?: string
+          steam_id?: string
+          version?: string | null
+        }
+        Relationships: []
+      }
       guard_events: {
         Row: {
           created_at: string

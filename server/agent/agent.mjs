@@ -43,6 +43,7 @@ import { createMatchLoader } from "./match-load.mjs";
 import { createRecovery, latestBackup } from "./recovery.mjs";
 import { createRelay } from "./relay.mjs";
 import { createSkins } from "./skins.mjs";
+import { createCs2Ref } from "./cs2ref.mjs";
 import { createOwnMatchzy } from "./own-matchzy.mjs";
 import { createSkinSync } from "./skin-sync.mjs";
 import { createTechPause } from "./techpause.mjs";
@@ -168,6 +169,8 @@ const techPause = createTechPause({
 // автопауза при вылете игрока — только игры лобби (dropguard.mjs)
 const dropGuard = createDropGuard({ stateDir: STATE_DIR, rc, log, find: findByMatch, teamOf, enabled: (inst) => !!recovery.assignments[inst.name]?.payload?.lobby });
 setInterval(() => techPause.tick(INSTANCES).catch((e) => log(`техпауза: ${e?.message ?? e}`)), 1000);
+// эталон файлов CS2 для античита: клиентская сборка на этом ПК → сайт (cs2ref.mjs)
+createCs2Ref({ stateDir: STATE_DIR, siteUrl: config.siteUrl, token: config.token, log }).start();
 setInterval(() => dropGuard.tick(INSTANCES).catch((e) => log(`автопауза: ${e?.message ?? e}`)), 1000);
 // запись демо карт ведёт агент: tv_record от MatchZy с полным путём CS2 не принимает (recorder.mjs)
 const recorder = config.demos === false ? null : createRecorder({ rc, log });

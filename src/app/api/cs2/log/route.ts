@@ -32,6 +32,11 @@ export async function POST(request: NextRequest) {
     await completeIngest(key, claim.token);
     // вылеты игроков: переигровка раунда по п. 5.8.1 (своя ошибка не ломает приём журнала)
     await scanDisconnects(matchzyId, body).catch((e) => console.error("disconnect guard", e));
+    // F16 Guard: игра идёт с того ПК, где запущен Guard (зал, локальная сеть) — только находка на разбор
+    try {
+      const { guardBindCheck } = await import("@/lib/guard");
+      guardBindCheck(body);
+    } catch {}
     return NextResponse.json({ ok: true, ...result });
   } catch (e) {
     await releaseIngest(key, claim.token).catch(() => {});

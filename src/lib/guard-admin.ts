@@ -348,6 +348,8 @@ export function flagText(f: string): string {
       return `«читерский» заголовок окна (${what})`;
     case "mem":
       return `программа открыла память игры: ${what}`;
+    case "bind":
+      return `не тот ПК: ${what}`;
     case "admin":
       return `во время игры запущена неподписанная программа от администратора с доступом к памяти программ: ${what}`;
     case "exec":
@@ -424,6 +426,10 @@ export function guardEventText(e: GuardEventRow, me: string | null, nick: Record
   if (other && e.kind === "login") return { text: `На этом ПК в Guard вошёл аккаунт ${other}`, bad: true };
   if (other && e.kind === "logout") return { text: `Аккаунт ${other} вышел из Guard на этом ПК` };
   switch (e.kind) {
+    case "unchecked":
+      return { text: `Сайт не отвечал — сервер пустил без проверки Guard${d.reason ? ` (${d.reason})` : ""}` };
+    case "rekey":
+      return { text: "Ключ устройства перенесён в TPM (защищён от копирования на другой ПК)" };
     case "register":
       return { text: `Новый ПК: установил F16 Guard ${d.version ?? ""}${d.hwBanned ? " — на заблокированном ПК" : ""}`, bad: !!d.hwBanned };
     case "login":

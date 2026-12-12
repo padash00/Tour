@@ -20,7 +20,7 @@ export async function GET(request: NextRequest) {
 /** Сервер матча отключил игрока без Guard — запись в журнал античита игрока (пульт → «Античит») */
 export async function POST(request: NextRequest) {
   if (!checkBearer(request, "AGENT_TOKEN")) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  let body: { steam?: unknown; reason?: unknown; server?: unknown; match?: unknown };
+  let body: { steam?: unknown; reason?: unknown; server?: unknown; match?: unknown; kind?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -30,6 +30,11 @@ export async function POST(request: NextRequest) {
   if (!/^7656\d{13}$/.test(steam)) return NextResponse.json({ error: "steam" }, { status: 400 });
   const { data: p } = await db().from("players").select("id").eq("steam_id", steam).maybeSingle();
   const { data: d } = p ? await db().from("guard_devices").select("id").eq("player_id", p.id).order("last_seen_at", { ascending: false }).limit(1).maybeSingle() : { data: null };
+  // сайт не отвечал, сервер пустил игрока без проверки Guard (агент дослал после) — в журнал, без Telegram
+  if (body.kind === "unchecked") {
+    await guardEvent({ device: d?.id ?? null, player: p?.id ?? null, steam, kind: "unchecked", detail: { reason: String(body.reason ?? "").slice(0, 200) } });
+    return NextResponse.json({ ok: true });
+  }
   void guardAlert(p?.id ?? null, steam, "kick", `Сервер ${String(body.server ?? "")} отключил из матча: ${String(body.reason ?? "").slice(0, 200)}`);
   await guardEvent({ device: d?.id ?? null, player: p?.id ?? null, steam, kind: "kick", detail: { reason: String(body.reason ?? "").slice(0, 200), server: String(body.server ?? "").slice(0, 20), match: String(body.match ?? "").slice(0, 20) } });
   return NextResponse.json({ ok: true });

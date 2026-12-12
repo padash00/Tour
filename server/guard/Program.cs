@@ -89,6 +89,7 @@ internal static unsafe class Program
             File.WriteAllText(Path.Combine(Home, "describe.json"), art == null ? "null" : JsonSerializer.Serialize(art, Json.Default.Artifact));
             return 0;
         }
+        if (LabMode.On && args.Contains("--lab-tpm-delete")) { Tpm.Delete(Tpm.Name); return 0; }
         if (args.Contains("--uninstall")) return Uninstall();
         if (args.Contains("--selftest-checks"))
         {
@@ -123,6 +124,7 @@ internal static unsafe class Program
                 $"подпись выпуска: {ReleaseCheck()}",
                 $"защита: {string.Join(", ", Probe.Security().Select(f => $"{f.name} {(f.ok ? "да" : "нет")}"))}",
                 $"подпись ядра: тестовая {(Probe.CodeIntegrity().testSign ? "ВКЛ" : "нет")}, отладка {(Probe.CodeIntegrity().debug ? "ВКЛ" : "нет")}",
+                $"порты CS2: {(Probe.Cs2Ports() is { } cps ? string.Join(", ", cps) : "нет")}",
                 $"виртуальная машина: {Checks.VirtualMachine() ?? "нет"}",
                 $"код без файла в игре: {(Checks.GamePid() is { } gp ? (Checks.ScanExec(gp) is { Count: > 0 } ex ? ex[0] : "нет") : "игра не запущена")}",
                 $"драйверы: {(Checks.ScanDrivers() is { Count: > 0 } dr ? string.Join(", ", dr) : "опасных нет")}",

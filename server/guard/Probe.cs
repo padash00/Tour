@@ -251,9 +251,24 @@ internal static class Probe
             new("sb", "Secure Boot", RegDword(@"SYSTEM\CurrentControlSet\Control\SecureBoot\State", "UEFISecureBootEnabled") == 1),
             new("tpm", "TPM 2.0", Tpm2()),
             new("hvci", "Целостность памяти", HvciRunning()),
+            new("dma", "Защита памяти от DMA", KernelDmaProtection()),
         };
         security = (Environment.TickCount64, list);
         return list.Select(f => f with { required = req.Contains(f.key) }).ToList();
+    }
+
+    /// <summary>
+    /// «Защита ядра от DMA» (Kernel DMA Protection, IOMMU): устройства PCIe не читают память напрямую — так работают
+    /// платы DMA-читов. NtQuerySystemInformation(SystemDmaGuardPolicyInformation), без прав администратора, как в msinfo32
+    /// </summary>
+    private static unsafe bool KernelDmaProtection()
+    {
+        try
+        {
+            byte on = 0;
+            return NtQuerySystemInformation(202, &on, 1, out _) == 0 && on != 0;
+        }
+        catch { return false; }
     }
 
     /// <summary>
@@ -278,6 +293,8 @@ internal static class Probe
     private struct CI_INFO { public uint Length, Options; }
     [System.Runtime.InteropServices.DllImport("ntdll.dll")]
     private static extern int NtQuerySystemInformation(int cls, ref CI_INFO info, int len, out int ret);
+    [System.Runtime.InteropServices.DllImport("ntdll.dll")]
+    private static extern unsafe int NtQuerySystemInformation(int cls, byte* info, int len, out int ret);
 
     private static int? RegDword(string path, string name)
     {
@@ -303,6 +320,41 @@ internal static class Probe
 
     /// <summary>Запущена ли игра CS2 — выделенные серверы с тем же именем (-dedicated) не считаем</summary>
     public static bool Cs2Running() => Checks.GamePid() != null;
+
+    /// <summary>
+    /// UDP-порты, на которых работает CS2 этого ПК (по ним игра ходит на сервер). В зале по локальной сети сервер видит
+    /// тот же порт — сайт сверяет: игра идёт именно с ПК, где запущен этот Guard
+    /// </summary>
+    public static unsafe List<int>? Cs2Ports()
+    {
+        if (Checks.GamePid() is not int pid) return null;
+        try
+        {
+            int size = 0;
+            GetExtendedUdpTable(0, ref size, false, 2, 1, 0); // AF_INET, UDP_TABLE_OWNER_PID
+            if (size <= 0 || size > 4 << 20) return null;
+            byte* buf = (byte*)System.Runtime.InteropServices.NativeMemory.Alloc((nuint)size);
+            try
+            {
+                if (GetExtendedUdpTable((nint)buf, ref size, false, 2, 1, 0) != 0) return null;
+                uint n = *(uint*)buf;
+                var outp = new List<int>();
+                for (uint i = 0; i < n && outp.Count < 8; i++)
+                {
+                    uint* row = (uint*)(buf + 4 + i * 12); // dwLocalAddr, dwLocalPort, dwOwningPid
+                    if (row[2] != (uint)pid) continue;
+                    int port = (int)(((row[1] & 0xFF) << 8) | ((row[1] >> 8) & 0xFF));
+                    if (port > 0 && !outp.Contains(port)) outp.Add(port);
+                }
+                return outp.Count > 0 ? outp : null;
+            }
+            finally { System.Runtime.InteropServices.NativeMemory.Free(buf); }
+        }
+        catch { return null; }
+    }
+
+    [System.Runtime.InteropServices.DllImport("iphlpapi.dll")]
+    private static extern uint GetExtendedUdpTable(nint table, ref int size, bool order, int af, int cls, uint reserved);
 
     /// <summary>IPv4 этого ПК в локальных сетях: игрок в зале заходит на сервер по такому адресу</summary>
     public static List<string> LanAddresses()

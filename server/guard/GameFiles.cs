@@ -19,6 +19,7 @@ internal static unsafe partial class GameFiles
         @"game\bin\win64\schemasystem.dll", @"game\csgo\bin\win64\client.dll",
     ];
 
+    private static readonly Dictionary<string, bool> signedCache = new(StringComparer.OrdinalIgnoreCase);
     private static readonly Dictionary<string, (long size, long time, string sum)> cache = new(StringComparer.OrdinalIgnoreCase);
     private static int lastGame;
     private static long gameSeenAt;
@@ -69,6 +70,7 @@ internal static unsafe partial class GameFiles
         }
         catch { }
         var sums = new Dictionary<string, string>();
+        var unsigned = new List<string>();
         foreach (var rel in Files)
         {
             string path = Path.Combine(root, rel);
@@ -84,10 +86,13 @@ internal static unsafe partial class GameFiles
                     cache[path] = c;
                 }
                 sums[Path.GetFileName(rel).ToLowerInvariant()] = c.sum;
+                string sk = $"{path}|{c.sum}";
+                if (!signedCache.TryGetValue(sk, out bool signed)) signedCache[sk] = signed = Authenticode.IsSigned(path);
+                if (!signed) unsigned.Add(Path.GetFileName(rel).ToLowerInvariant());
             }
             catch { }
         }
-        return sums.Count == 0 ? null : new GameReport(build, sums);
+        return sums.Count == 0 ? null : new GameReport(build, sums, unsigned.Count > 0 ? unsigned : null);
     }
 
     public static string? ExePath(int pid)
@@ -111,4 +116,5 @@ internal static unsafe partial class GameFiles
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern bool QueryFullProcessImageNameW(nint h, int flags, char* buf, ref int size);
 }
 
-internal sealed record GameReport(string b, Dictionary<string, string> f);
+/// <param name="u">файлы игры без действительной подписи Valve (все эти файлы Valve подписывает — изменённый файл её теряет)</param>
+internal sealed record GameReport(string b, Dictionary<string, string> f, List<string>? u = null);

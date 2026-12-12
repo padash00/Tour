@@ -91,6 +91,27 @@ check(cfg === '{"matchid":7}', "конфиг матча отдаётся лок�
 const miss = await fetch(`http://127.0.0.1:${PORT + 1}/config/none`).then((r) => r.status);
 check(miss === 404, "нет конфига → 404");
 
+console.log("\n6) F16 Guard, когда сайт не отвечает");
+{
+  const A = "76561190000000011", B = "76561190000000022", C = "76561190000000033";
+  let siteUp = true;
+  const onGuard = async (ids) => {
+    if (!siteUp) return null;
+    return Object.fromEntries(ids.map((s) => [s, s === B ? { ok: false, reason: "offline", ips: [] } : { ok: true, reason: "ok", ips: ["1.2.3.4"] }]));
+  };
+  const g = createRelay({ port: PORT + 2, dir: mkdtempSync(path.join(os.tmpdir(), "f16-relay-g-")), siteUrl, onGuard, agentToken: "t" });
+  await g.start();
+  const ask = (ids) => fetch(`http://127.0.0.1:${PORT + 2}/guard?steam=${ids.join(",")}`).then((r) => r.json());
+  const up = await ask([A, B]);
+  check(up[A].ok && !up[B].ok, "сайт отвечает — ответ сайта как есть");
+  siteUp = false;
+  const down = await ask([A, B, C]);
+  check(down[A].ok && down[A].ips[0] === "1.2.3.4", "сайт лёг: игрок с исправным Guard играет дальше (последний ответ)");
+  check(down[B].ok === false, "сайт лёг: у кого Guard не было только что — по-прежнему не пускаем");
+  check(down[C].ok === true && down[C].reason === "unchecked", "сайт лёг: о ком не знаем — пускаем, честных не выкидываем");
+  check(g.stats().queued >= 1, "каждый допуск без проверки — в журнал (очередь до сайта)");
+}
+
 site.close();
 rmSync(dir, { recursive: true, force: true });
 console.log(failed ? `\nПРОВАЛЕНО: ${failed}` : "\nВСЕ ПРОВЕРКИ ПРОЙДЕНЫ");
