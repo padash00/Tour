@@ -446,6 +446,37 @@ assert.deepEqual(await G.registerDevice(d.spki, "a".repeat(64), "1.0.0"), { devi
 }
 
 // ── настоящий клиент: подпись .NET (ECDSA P-256, IEEE P1363) проверяется кодом сайта
+// ── апелляции: только с баном, одна открытая, отказ с ответом, новая — через 7 дней, «снять бан» снимает аккаунт и ПК
+{
+  const AP = await import("../src/lib/guard-appeals");
+  const pl = await one<{ id: string }>("insert into players(steam_id, nickname, is_banned) values('76561199000007777', 'appealer', true) returning id");
+  const clean = await one<{ id: string }>("insert into players(steam_id, nickname) values('76561199000007778', 'clean') returning id");
+  const dv = device();
+  const r = await G.registerDevice(dv.spki, "7".repeat(64), "1.3.7");
+  const did = "deviceId" in r ? r.deviceId! : "";
+  await sql.query("update guard_devices set player_id = $1, banned = true, ban_reason = 'чит' where id = $2", [pl.id, did]);
+  assert.deepEqual(await AP.createAppeal(clean.id, "я ни в чём не виноват, честно играю"), { error: "У вас нет бана" });
+  assert.ok("error" in (await AP.createAppeal(pl.id, "коротко")), "too short");
+  const first = await AP.createAppeal(pl.id, "Играл в клубе на чужом ПК, никаких читов не запускал");
+  assert.ok("id" in first);
+  assert.deepEqual(await AP.createAppeal(pl.id, "ещё одна апелляция подряд, длинный текст"), { error: "Апелляция уже на рассмотрении" });
+  const admin = { id: me.id, nickname: "ALTX_F4" };
+  assert.ok("error" in (await AP.decideAppeal((first as { id: number }).id, admin, false, "")), "a refusal needs an answer");
+  assert.ok("player" in (await AP.decideAppeal((first as { id: number }).id, admin, false, "По демкам видно наводку сквозь стены")));
+  assert.ok("error" in (await AP.decideAppeal((first as { id: number }).id, admin, true, "")), "a decided appeal cannot be decided again");
+  const again = await AP.createAppeal(pl.id, "Прошу пересмотреть, приложу запись с экрана");
+  assert.ok("error" in again && again.error.startsWith("Новую апелляцию можно подать после"), "a new appeal waits 7 days after a refusal");
+  await sql.query("update guard_appeals set decided_at = now() - interval '8 days' where player_id = $1", [pl.id]);
+  const second = await AP.createAppeal(pl.id, "Прошу пересмотреть, приложу запись с экрана");
+  assert.ok("id" in second, "after 7 days a new appeal is allowed");
+  assert.ok("player" in (await AP.decideAppeal((second as { id: number }).id, admin, true, "Проверили запись — снимаем")));
+  assert.equal((await one<{ is_banned: boolean }>("select is_banned from players where id = $1", [pl.id])).is_banned, false, "accept unbans the account");
+  assert.equal((await one<{ banned: boolean }>("select banned from guard_devices where id = $1", [did])).banned, false, "accept unbans the player's PC");
+  assert.equal(await AP.banInfo(pl.id), null);
+  assert.equal((await one<{ verdict: string }>("select verdict from guard_reviews where player_id = $1 order by id desc limit 1", [pl.id])).verdict, "clean");
+  ok("Appeals: only with a ban, one open at a time, a refusal needs an answer, 7 days to retry, accept lifts the account and PC ban");
+}
+
 // GUARD_EXE — сборка для стенда (dotnet publish -p:Lab=1): в обычной F16GUARD_URL/F16GUARD_HOME не работают
 const exe = process.env.GUARD_EXE;
 if (exe) {

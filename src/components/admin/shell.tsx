@@ -170,6 +170,7 @@ const SEGMENT_LABEL: Record<string, string> = {
   news: "Новости",
   rules: "Что ищет Guard",
   files: "Файлы на разбор",
+  appeals: "Апелляции",
   premium: "Подписки",
   telegram: "Telegram",
   messages: "Жалобы",

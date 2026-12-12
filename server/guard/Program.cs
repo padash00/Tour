@@ -90,6 +90,30 @@ internal static unsafe class Program
             return 0;
         }
         if (LabMode.On && args.Contains("--lab-tpm-delete")) { Tpm.Delete(Tpm.Name); return 0; }
+        // стенд: ложные срабатывания — какие DLL/EXE честных программ в этих папках Guard счёл бы «неподписанной DLL в игре»
+        if (LabMode.On && Array.IndexOf(args, "--lab-fp") is int fi and >= 0)
+        {
+            Directory.CreateDirectory(Home);
+            var lines = new List<string>();
+            int total = 0, flagged = 0;
+            foreach (var dir in args.Skip(fi + 1).Where(Directory.Exists))
+            {
+                int n = 0, bad = 0;
+                foreach (var f in Directory.EnumerateFiles(dir, "*.*", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, MaxRecursionDepth = 6 })
+                    .Where(x => x.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) || x.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)).Take(4000))
+                {
+                    n++;
+                    if (Checks.IsTrustedModule(f) || Authenticode.IsSigned(f)) continue;
+                    bad++;
+                    if (bad <= 40) lines.Add($"  ЛОЖНОЕ? {f}");
+                }
+                total += n; flagged += bad;
+                lines.Insert(0, $"{dir}: файлов {n}, было бы находок {bad}");
+            }
+            lines.Insert(0, $"всего файлов {total}, находок {flagged}");
+            File.WriteAllLines(Path.Combine(Home, "lab-fp.txt"), lines);
+            return 0;
+        }
         if (args.Contains("--uninstall")) return Uninstall();
         if (args.Contains("--selftest-checks"))
         {

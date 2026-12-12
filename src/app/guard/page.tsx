@@ -5,6 +5,7 @@ import path from "node:path";
 import { Download, EyeOff, Gauge, MonitorCheck, ShieldCheck, Wifi } from "lucide-react";
 import { Container, PageTitle, Section, Stack, buttonClass } from "@/components/ds";
 import { GuardHero } from "@/components/guard/hero";
+import { GuardAppeal } from "@/components/guard/appeal";
 import { getCurrentPlayer } from "@/lib/auth";
 import { Avatar } from "@/components/ui";
 import { formatDate } from "@/lib/format";
@@ -177,6 +178,8 @@ export default async function GuardPage() {
             </p>
           )}
         </Section>
+
+        {me && <GuardAppeal playerId={me.id} t={t} />}
 
         <Section id="how" title={t("Как начать")}>
           <ol className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">

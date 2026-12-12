@@ -1,3 +1,4 @@
+import { openAppealsCount } from "@/lib/guard-appeals";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AdminHeader, ADMIN_CARD, Dot, Metric, Panel, TableBox } from "@/components/admin/control";
@@ -29,7 +30,7 @@ export default async function AdminGuardPage(props: PageProps<"/admin/guard">) {
   await requireAdmin("/admin/guard");
   const sp = await props.searchParams;
   const f = sp.f === "queue" || sp.f === "sus" ? sp.f : "all";
-  const [{ rows, devices, queue }, { feed, now }, shots, settings] = await Promise.all([guardOverview(), guardActivity(), latestShots(), guardSettings()]);
+  const [{ rows, devices, queue }, { feed, now }, shots, settings, appeals] = await Promise.all([guardOverview(), guardActivity(), latestShots(), guardSettings(), openAppealsCount()]);
   const sus = rows.filter((r) => r.score >= SUS_SCORE);
   const list = f === "queue" ? rows.filter((r) => r.queue) : f === "sus" ? sus : rows;
   return (
@@ -189,6 +190,12 @@ export default async function AdminGuardPage(props: PageProps<"/admin/guard">) {
           className="ml-auto inline-flex h-11 items-center rounded-control bg-surface px-5 text-[15px] font-semibold text-fg-2 shadow-[inset_0_0_0_1px_var(--color-line-subtle)] transition hover:bg-surface-2"
         >
           Настройки
+        </Link>
+        <Link
+          href="/admin/guard/appeals"
+          className="inline-flex h-11 items-center gap-2 rounded-control bg-surface px-5 text-[15px] font-semibold text-fg-2 shadow-[inset_0_0_0_1px_var(--color-line-subtle)] transition hover:bg-surface-2"
+        >
+          Апелляции {appeals > 0 && <span className="num rounded-full bg-accent px-2 text-[13px] text-accent-ink">{appeals}</span>}
         </Link>
         <Link
           href="/admin/guard/files"

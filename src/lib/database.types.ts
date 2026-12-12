@@ -547,6 +547,39 @@ export type Database = {
         }
         Relationships: []
       }
+      guard_appeals: {
+        Row: {
+          answer: string | null
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          id: number
+          player_id: string
+          status: string
+          text: string
+        }
+        Insert: {
+          answer?: string | null
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          id?: never
+          player_id: string
+          status?: string
+          text: string
+        }
+        Update: {
+          answer?: string | null
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          id?: never
+          player_id?: string
+          status?: string
+          text?: string
+        }
+        Relationships: []
+      }
       guard_events: {
         Row: {
           created_at: string

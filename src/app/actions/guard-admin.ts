@@ -108,6 +108,23 @@ export async function guardShotAction(_prev: ActionResult, formData: FormData): 
   return { success: "Попросил снимок — придёт в журнал через 10–20 секунд, если игра на переднем плане" };
 }
 
+/** Решение по апелляции: снять бан (аккаунт и ПК игрока) или оставить с ответом. Игроку — уведомление */
+export async function guardAppealDecideAction(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
+  const admin = await requireAdmin("/admin/guard");
+  const id = Number(formData.get("id"));
+  const accept = formData.get("decision") === "accept";
+  const answer = String(formData.get("answer") ?? "");
+  if (!Number.isInteger(id) || id <= 0) return { error: "Нет такой апелляции" };
+  const { decideAppeal } = await import("@/lib/guard-appeals");
+  const r = await decideAppeal(id, admin, accept, answer);
+  if ("error" in r) return { error: r.error };
+  const { notify } = await import("@/lib/audit");
+  await notify([r.player], accept ? "Бан снят по апелляции" : "Апелляция отклонена", answer.trim() || (accept ? "Можно снова играть с F16 Guard" : undefined), "/guard#appeal").catch(() => {});
+  await audit(admin.id, accept ? "guard.appeal.accept" : "guard.appeal.reject", { type: "guard_appeal", id: String(id) }, { player: r.player, answer: answer.slice(0, 300) });
+  revalidatePath("/admin/guard", "layout");
+  return { success: accept ? "Бан снят, игрок получил уведомление" : "Бан оставлен, игрок получил ответ" };
+}
+
 /** ИИ-разбор файла по кнопке в пульте (из кэша, если уже разобран; «Ещё раз» — заново) */
 export async function guardAiAnalyzeAction(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
   const admin = await requireAdmin("/admin/guard");
