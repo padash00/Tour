@@ -30,7 +30,7 @@ internal static unsafe class GuardWindow
         if (Hwnd != 0)
         {
             ShowWindow(Hwnd, 9); // SW_RESTORE
-            SetForegroundWindow(Hwnd);
+            Raise(Hwnd);
             return true;
         }
         url = pageUrl;
@@ -61,9 +61,20 @@ internal static unsafe class GuardWindow
             return false;
         }
         ShowWindow(Hwnd, 5); // SW_SHOW
-        SetForegroundWindow(Hwnd);
+        Raise(Hwnd);
         SetTimer(Hwnd, 1, 200, 0);
         return true;
+    }
+
+    /// <summary>
+    /// Поверх всех окон. Windows не даёт фоновой программе забрать фокус (окно только мигнёт на панели задач) —
+    /// на миг делаем окно «поверх всех» и снимаем это: оно встаёт над браузером и без фокуса
+    /// </summary>
+    private static void Raise(nint h)
+    {
+        SetWindowPos(h, -1, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0040); // HWND_TOPMOST, SWP_NOSIZE | SWP_NOMOVE | SWP_SHOWWINDOW
+        SetWindowPos(h, -2, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0040); // HWND_NOTOPMOST
+        SetForegroundWindow(h);
     }
 
     public static void Close()

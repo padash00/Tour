@@ -21,7 +21,7 @@ export function GuardLogin({ code, valid, player, texts }: { code: string; valid
       <div className="flex flex-col gap-3 p-6">
         <h1 className="text-center text-[22px] font-extrabold text-fg">{done ? t("Готово") : texts.title}</h1>
         {done ? (
-          <p className="text-center text-[15px] text-fg-2">{t("F16 Guard вошёл в аккаунт {name}. Вернитесь в окно Guard — эту вкладку можно закрыть.", { name: player.nickname })}</p>
+          <p className="text-center text-[15px] text-fg-2">{t("F16 Guard вошёл в аккаунт {name}. Окно Guard откроется само — эту вкладку можно закрыть.", { name: player.nickname })}</p>
         ) : (
           <>
             {error && <p className="rounded-control bg-danger/10 px-3 py-2 text-center text-[14px] text-danger">{error}</p>}

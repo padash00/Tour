@@ -334,7 +334,17 @@ internal static unsafe class Program
                 OpenUrl($"{Site.Url}/guard/login?code={code}");
                 Log("вход: открыт сайт");
             }
-            if (site.Account != null) loginWaitUntil = 0;
+            if (site.Account != null)
+            {
+                // вход подтвердили на сайте — окно Guard само выходит поверх браузера: видно, что вошли
+                if (loginWaitUntil != 0)
+                {
+                    Log("вход: подтверждён на сайте — показываю окно");
+                    Ui.Show();
+                    balloon = $"F16 Guard — вошли как {site.Account.nickname}, Guard работает";
+                }
+                loginWaitUntil = 0;
+            }
             if (site.Update is { } up && up.version != updateTried) TryUpdate(site, up);
             Ui.Online = ok || (fails < 3 && Ui.Beats > 0);
             Ui.Registered = site.Registered;
