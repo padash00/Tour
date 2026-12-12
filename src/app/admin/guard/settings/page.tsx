@@ -4,6 +4,8 @@ import { AdminHeader, Panel } from "@/components/admin/control";
 import { ActionForm, SubmitButton } from "@/components/forms";
 import { requireAdmin } from "@/lib/auth";
 import { guardSettings } from "@/lib/guard";
+import { AI_MODEL, aiAuto, aiConfigured, aiSpend } from "@/lib/guard-ai";
+import Link from "next/link";
 
 export const metadata: Metadata = { title: "Настройки античита — F16 Control" };
 export const dynamic = "force-dynamic";
@@ -17,7 +19,8 @@ const SHOTS = [
 /** Пульт → «Античит» → «Настройки»: античит в лобби, Telegram админам, защита Windows, снимки окна игры */
 export default async function AdminGuardSettingsPage() {
   await requireAdmin("/admin/guard");
-  const s = await guardSettings();
+  const [s, ai, auto] = await Promise.all([guardSettings(), aiSpend(), aiAuto()]);
+  const aiReady = aiConfigured();
   return (
     <div className="space-y-6">
       <AdminHeader title="Настройки античита" back={{ href: "/admin/guard", label: "Античит" }} />
@@ -40,6 +43,21 @@ export default async function AdminGuardSettingsPage() {
             </label>
           </div>
           <p className="mt-3 text-[13px] text-fg-3">Действует на все лобби сразу (через полминуты). Турниры — своей галочкой в настройках турнира. «Быстрая игра» всегда с Guard.</p>
+        </Panel>
+        <Panel title="ИИ-разбор подозрительных файлов (OpenAI)">
+          <label className="flex items-start gap-3 text-[15px]">
+            <input type="checkbox" name="ai_auto" defaultChecked={auto} className="mt-0.5 size-5 accent-[var(--color-accent)]" />
+            <span>
+              <span className="font-semibold text-fg">Разбирать новые файлы автоматически</span>
+              <span className="block text-fg-2">Когда Guard находит новый подозрительный файл, сайт сам отправляет его техническое описание в {AI_MODEL}. Каждый файл — один раз (по SHA-256). Выключено — только кнопкой «Анализировать через AI».</span>
+            </span>
+          </label>
+          <p className="mt-3 text-[14px] text-fg-2">
+            {aiReady ? "Ключ OpenAI задан." : "Ключа OpenAI на сервере нет (OPENAI_API_KEY) — разбор не работает, античит работает как обычно."} Расход за месяц <b>${ai.month.toFixed(3)}</b> из ${ai.limitMonth}, всего <b>${ai.total.toFixed(3)}</b> из ${ai.limitTotal} · разборов {ai.calls} (в этом месяце {ai.monthCalls}) · токенов {ai.tokensIn} / {ai.tokensOut}.
+          </p>
+          <p className="mt-1 text-[13px] text-fg-3">
+            Лимиты жёсткие: сверх них запрос не уходит. В ИИ не передаются игрок, Steam, адреса, снимки и содержимое файлов. Банов по заключению ИИ нет. <Link href="/admin/guard/files" className="text-accent hover:underline">Файлы на разбор →</Link>
+          </p>
         </Panel>
         <Panel title="Сообщения админам в Telegram">
           <label className="flex items-start gap-3 text-[15px]">

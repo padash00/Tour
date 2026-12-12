@@ -81,6 +81,14 @@ internal static unsafe class Program
         if (args.Contains("--selftest")) return SelfTest();
         // проверка определения Steam без сети: пишет аккаунт и способ в steam-test.txt рядом с данными Guard
         if (args.Contains("--steam-test")) { Directory.CreateDirectory(Home); File.WriteAllText(Path.Combine(Home, "steam-test.txt"), $"{Probe.SteamId() ?? "нет"} | {Probe.SteamHow}"); return 0; }
+        // описание файла для ИИ-разбора (как его увидит сайт) — в describe.json рядом с данными Guard; для проверки на стенде
+        if (Array.IndexOf(args, "--describe") is int di and >= 0 && di + 1 < args.Length)
+        {
+            Directory.CreateDirectory(Home);
+            var art = Artifacts.Describe(args[di + 1], "lab");
+            File.WriteAllText(Path.Combine(Home, "describe.json"), art == null ? "null" : JsonSerializer.Serialize(art, Json.Default.Artifact));
+            return 0;
+        }
         if (args.Contains("--uninstall")) return Uninstall();
         if (args.Contains("--selftest-checks"))
         {

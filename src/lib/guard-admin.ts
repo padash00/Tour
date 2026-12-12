@@ -446,6 +446,10 @@ export function guardEventText(e: GuardEventRow, me: string | null, nick: Record
       return { text: `ПК заблокирован${d.by ? ` — ${d.by}` : ""}${d.reason ? `: ${d.reason}` : ""}`, bad: true };
     case "unban":
       return { text: `Бан ПК снят${d.by ? ` — ${d.by}` : ""}` };
+    case "artifact": {
+      const m = (d.meta ?? {}) as { name?: string; where?: string };
+      return { text: `Файл на разбор: ${m.name ?? "?"} (${m.where ?? ""}) — Античит → Файлы` };
+    }
     default:
       return { text: e.kind };
   }
@@ -456,7 +460,7 @@ export function guardEventText(e: GuardEventRow, me: string | null, nick: Record
 export async function guardActivity() {
   const live = guardLive();
   const [{ data: events }, { data: reports }, { data: livePlayers }] = await Promise.all([
-    db().from("guard_events").select("id, device_id, player_id, steam_id, kind, detail, ip, created_at").neq("kind", "ip").order("id", { ascending: false }).limit(60),
+    db().from("guard_events").select("id, device_id, player_id, steam_id, kind, detail, ip, created_at").not("kind", "in", "(ip,ai)").order("id", { ascending: false }).limit(60),
     db().from("guard_reports").select("id, reporter_id, player_id, lobby_code, round, note, created_at").order("id", { ascending: false }).limit(20),
     live.length ? db().from("players").select("id, nickname, steam_id, avatar_url").in("steam_id", live.map((l) => l.steam)) : Promise.resolve({ data: [] }),
   ]);

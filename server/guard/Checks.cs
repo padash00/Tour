@@ -162,7 +162,7 @@ internal static unsafe class Checks
             {
                 string path = new string(me.szExePath);
                 if (IsTrustedModule(path)) continue;
-                if (!SignedOnce(path)) outp.Add($"dll:{Path.GetFileName(path)}");
+                if (!SignedOnce(path)) { outp.Add($"dll:{Path.GetFileName(path)}"); Artifacts.Note(path, "dll"); }
             }
         }
         finally { CloseHandle(snap); }
@@ -289,6 +289,7 @@ internal static unsafe class Checks
                     string? path = GameFiles.ExePath(pid);
                     if (path == null || IsTrustedModule(path) || SignedOnce(path)) continue;
                     outp.Add($"mem:{Path.GetFileName(path)}");
+                    Artifacts.Note(path, "mem");
                 }
                 finally { CloseHandle(owner); }
             }
@@ -302,6 +303,7 @@ internal static unsafe class Checks
                 string? path = GameFiles.ExePath(pid);
                 if (path == null || IsTrustedModule(path) || SignedOnce(path)) continue;
                 outp.Add($"admin:{Path.GetFileName(path)}");
+                Artifacts.Note(path, "admin");
             }
         }
         finally
@@ -491,6 +493,7 @@ internal static unsafe class Checks
                 if (hashes.Contains(sum)) flag = $"driver:{name} — файл из списка ({where})";
             }
         }
+        if (flag != null) Artifacts.Note(path, "driver");
         if (driverCache.Count > 2000) driverCache.Clear();
         driverCache[path] = (fi.Length, t, flag);
         return flag;

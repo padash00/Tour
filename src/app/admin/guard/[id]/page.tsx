@@ -3,6 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { guardAllowAction, guardBanAction, guardReviewAction, guardShotAction, guardUnbanAction } from "@/app/actions/guard-admin";
 import { allowedUntil, guardSettings, refreshAllow } from "@/lib/guard";
+import { aiConfigured, listArtifacts } from "@/lib/guard-ai";
+import { GuardArtifacts, type ArtifactRow } from "@/components/admin/guard-artifacts";
 import { AdminHeader, ADMIN_CARD, Dot, Panel, TableBox } from "@/components/admin/control";
 import { ActionForm, SubmitButton } from "@/components/forms";
 import { Avatar, EmptyState } from "@/components/ui";
@@ -22,6 +24,7 @@ export default async function AdminGuardPlayerPage(props: PageProps<"/admin/guar
   if (!g) notFound();
   const { player, devices, events, others, ips, nick, live, marks, score, reviews, check, shots, reports } = g;
   const shotsOn = (await guardSettings()).shots !== "off";
+  const files = await listArtifacts({ player: id, limit: 30 });
   await refreshAllow(true);
   const allowed = allowedUntil(player.steam_id);
   return (
@@ -262,6 +265,12 @@ export default async function AdminGuardPlayerPage(props: PageProps<"/admin/guar
               </a>
             ))}
           </div>
+        </Panel>
+      )}
+
+      {files.length > 0 && (
+        <Panel title={`Подозрительные файлы · ${files.length}`}>
+          <GuardArtifacts rows={files as ArtifactRow[]} aiReady={aiConfigured()} />
         </Panel>
       )}
 

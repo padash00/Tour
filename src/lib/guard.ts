@@ -294,6 +294,8 @@ type Payload = {
   bl?: boolean;
   /** как Guard определил Steam на ПК или почему не смог (1.3.2+) */
   sh?: string;
+  /** описания подозрительных файлов для ИИ-разбора (1.3.6+) */
+  art?: { sha: string; kind: string; meta: unknown }[];
 };
 
 /**
@@ -392,6 +394,20 @@ export async function beat(input: BeatIn, rawIp: string | null) {
   hub.lastAt.set(id, now0);
   const accSteam = (await account(d.player_id))?.steam_id;
   if (accSteam && typeof p.mc === "number" && typeof p.mi === "number") for (const f of aimCheck(accSteam, p.mc, p.mi, from, now0)) siteFlag(id, f);
+  // ── описания подозрительных файлов: в журнал, разбор ИИ — после ответа Guard (after), отметку не задерживает
+  if (Array.isArray(p.art) && p.art.length) {
+    const { storeArtifact, aiQueue } = await import("./guard-ai");
+    let fresh = false;
+    for (const a of p.art.slice(0, 3)) if (a && typeof a === "object" && (await storeArtifact({ sha: String(a.sha ?? ""), kind: String(a.kind ?? ""), meta: a.meta }, id, d.player_id).catch(() => false))) fresh = true;
+    if (fresh) {
+      try {
+        const { after } = await import("next/server");
+        after(() => aiQueue());
+      } catch {
+        void aiQueue();
+      }
+    }
+  }
   // ── файлы игры
   // суммы файлов игры — только от устройств, вошедших в аккаунт (иначе пустые устройства «накрутили» бы большинство)
   if (d.player_id && p.gf?.f && typeof p.gf.b === "string") for (const f of await gameFiles(id, p.gf.b.slice(0, 20), p.gf.f)) siteFlag(id, f);

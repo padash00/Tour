@@ -191,6 +191,12 @@ export default async function AdminGuardPage(props: PageProps<"/admin/guard">) {
           Настройки
         </Link>
         <Link
+          href="/admin/guard/files"
+          className="inline-flex h-11 items-center rounded-control bg-surface px-5 text-[15px] font-semibold text-fg-2 shadow-[inset_0_0_0_1px_var(--color-line-subtle)] transition hover:bg-surface-2"
+        >
+          Файлы
+        </Link>
+        <Link
           href="/admin/guard/rules"
           className="inline-flex h-11 items-center rounded-control bg-surface px-5 text-[15px] font-semibold text-fg-2 shadow-[inset_0_0_0_1px_var(--color-line-subtle)] transition hover:bg-surface-2"
         >

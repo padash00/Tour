@@ -295,7 +295,7 @@ internal static unsafe class Sweep
                             if (level + 1 < depth && !SkipDirs.Contains(name) && !name.StartsWith('.')) stack.Push((path, level + 1));
                             continue;
                         }
-                        if (hashes.Count > 0 && (ext == ".exe" || ext == ".dll") && Sum((FileInfo)info) is { } s && hashes.Contains(s)) outp.Add($"hash:{Short(label, root, path)}");
+                        if (hashes.Count > 0 && (ext == ".exe" || ext == ".dll") && Sum((FileInfo)info) is { } s && hashes.Contains(s)) { outp.Add($"hash:{Short(label, root, path)}"); Artifacts.Note(path, "hash"); }
                     }
                 }
                 detail.Add($"{root}: {seen - before} записей, {sw.ElapsedMilliseconds - t0} мс; больше всего: {string.Join(", ", big.OrderByDescending(kv => kv.Value).Take(5).Select(kv => $"{kv.Key} {kv.Value}"))}");

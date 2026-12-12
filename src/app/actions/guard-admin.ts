@@ -108,6 +108,20 @@ export async function guardShotAction(_prev: ActionResult, formData: FormData): 
   return { success: "Попросил снимок — придёт в журнал через 10–20 секунд, если игра на переднем плане" };
 }
 
+/** ИИ-разбор файла по кнопке в пульте (из кэша, если уже разобран; «Ещё раз» — заново) */
+export async function guardAiAnalyzeAction(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
+  const admin = await requireAdmin("/admin/guard");
+  const sha = String(formData.get("sha") ?? "");
+  const force = formData.get("force") === "1";
+  const { analyzeArtifact } = await import("@/lib/guard-ai");
+  const r = await analyzeArtifact(sha, admin.nickname, { force });
+  await audit(admin.id, "guard.ai", { type: "guard_artifact", id: sha.slice(0, 16) }, { status: r?.status ?? "none", cost: r?.cost_usd ?? 0 });
+  revalidatePath("/admin/guard", "layout");
+  if (!r) return { error: "Нет описания этого файла" };
+  if (r.status === "ok") return { success: `Готово${r.cost_usd ? ` · $${r.cost_usd.toFixed(4)}` : " (из кэша)"}` };
+  return { error: r.error ?? "Не получилось" };
+}
+
 /** Настройки античита: Telegram админам, снимки окна игры */
 export async function guardSettingsAction(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
   const admin = await requireAdmin("/admin/guard");
@@ -117,6 +131,7 @@ export async function guardSettingsAction(_prev: ActionResult, formData: FormDat
   const require = SECURITY_KEYS.filter((k) => formData.get(`req_${k}`) === "on").join(",");
   const lobby = formData.get("lobby") === "on" ? "on" : "off";
   const lobbyStrict = formData.get("lobby_strict") === "on" ? "on" : "off";
+  const aiAuto = formData.get("ai_auto") === "on" ? "on" : "off";
   const now = new Date().toISOString();
   await db().from("app_settings").upsert([
     { key: GUARD_SETTINGS.tg, value: tg, updated_by: admin.id, updated_at: now },
@@ -124,9 +139,10 @@ export async function guardSettingsAction(_prev: ActionResult, formData: FormDat
     { key: GUARD_SETTINGS.require, value: require, updated_by: admin.id, updated_at: now },
     { key: GUARD_SETTINGS.lobby, value: lobby, updated_by: admin.id, updated_at: now },
     { key: GUARD_SETTINGS.lobbyStrict, value: lobbyStrict, updated_by: admin.id, updated_at: now },
+    { key: "GUARD_AI_AUTO", value: aiAuto, updated_by: admin.id, updated_at: now },
   ]);
   forgetGuardSettings();
-  await audit(admin.id, "guard.settings", undefined, { tg, shots, require, lobby, lobbyStrict });
+  await audit(admin.id, "guard.settings", undefined, { tg, shots, require, lobby, lobbyStrict, aiAuto });
   revalidatePath("/admin/guard/settings");
   return { success: "Сохранено" };
 }
