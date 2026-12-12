@@ -18,7 +18,10 @@ export default async function StreamPage() {
   return (
     <Container className="pb-16 pt-8">
       <PageTitle>Худы для стрима</PageTitle>
-      <StreamSetup hudKey={readKey(p.id)} site={SITE_URL} nick={p.nickname} avatar={p.avatar_url} servers={servers} />
+      <p className="mt-1 max-w-2xl text-meta text-fg-3">Плашка с вашей игрой для OBS или полный худ трансляции матча. Зрители видят её на стриме, в вашей игре ничего не меняется.</p>
+      <div className="mt-6">
+        <StreamSetup hudKey={readKey(p.id)} site={SITE_URL} nick={p.nickname} avatar={p.avatar_url} servers={servers} />
+      </div>
     </Container>
   );
 }

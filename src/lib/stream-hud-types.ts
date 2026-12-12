@@ -21,7 +21,13 @@ export type Gsi = {
 };
 export type HudMeta = {
   me: { nick: string; avatar: string | null };
-  rating: { fp: number; games: number; calibrated: boolean; tier: string | null };
+  rating: { fp: number; games: number; calibrated: boolean; tier: string | null; /** игр до конца калибровки */ need?: number };
   day: { w: number; l: number };
   avatars: Record<string, string>;
+  /** F16 Guard сейчас работает у стримера */
+  guard?: boolean;
+  /** форма за последние карты на сайте (лобби, быстрая игра, турниры); last — исходы последних игр, новые первыми */
+  form?: { maps: number; kd: number; adr: number; hs: number; last: ("W" | "L")[] } | null;
+  /** строка в плашке: ник для ссылки «Играй со мной», объявление и спонсор из пульта */
+  promo?: { ref: string; news: string; sponsor: { name: string; text: string } | null };
 };

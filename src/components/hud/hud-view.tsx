@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { cn } from "@/components/ds";
 import RADARS from "@/lib/radar-maps.json";
 import type { Gsi, GsiPlayer, GsiWeapon, HudMeta } from "@/lib/stream-hud-types";
+import { GuardMark, RatingLine } from "./hud-widgets";
 
 type Radar = { pos_x: number; pos_y: number; scale: number; size: number; lower?: { image: string; below_z: number | null } };
 const radars = RADARS as unknown as Record<string, Radar>;
@@ -66,15 +67,10 @@ export function SelfCard({ g, m }: { g: Gsi | null; m: HudMeta | null }) {
         <div>
           <strong>{m.me.nick}</strong>
           <p>
-            {m.rating.calibrated ? (
-              <>
-                <b>{m.rating.fp}</b> F16 Points <i>{m.rating.tier}</i>
-              </>
-            ) : (
-              "F16 Arena"
-            )}
+            <RatingLine m={m} />
           </p>
         </div>
+        <GuardMark on={m.guard} label={false} />
       </div>
       <dl>
         {cells.map(([k, v]) => (

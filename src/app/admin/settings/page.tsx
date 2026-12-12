@@ -16,6 +16,8 @@ import { ActionForm, SubmitButton } from "@/components/forms";
 import { ADMIN_CARD, AdminHeader, Dot, Panel } from "@/components/admin/control";
 import { requireAdmin } from "@/lib/auth";
 import { db } from "@/lib/supabase";
+import { getStreamPromo } from "@/lib/stream-promo";
+import { streamPromoAction } from "@/app/actions/stream-promo";
 
 export const metadata: Metadata = { title: "Настройки — F16 Control" };
 
@@ -352,7 +354,12 @@ export default async function SettingsPage(props: PageProps<"/admin/settings">) 
 
       {tab === "servers" && <ServersInfo />}
 
-      {tab === "broadcast" && <ObserversBlock />}
+      {tab === "broadcast" && (
+        <div className="space-y-6">
+          <StreamPromoBlock />
+          <ObserversBlock />
+        </div>
+      )}
 
       {tab === "security" && (
         <div className="space-y-6 max-w-2xl">
@@ -419,6 +426,38 @@ async function ServersInfo() {
 }
 
 /** Наблюдатели трансляции: список с ником и кнопкой «Убрать», добавление по одному (SteamID или ссылка) */
+/** Строка в плашках всех стримеров: объявление и спонсор (по очереди с «Играй со мной», каждая раз в 10 минут) */
+async function StreamPromoBlock() {
+  const p = await getStreamPromo();
+  const field = "mt-1 w-full rounded-control border border-line bg-surface-2 px-3 py-2 text-[14.5px] text-fg";
+  return (
+    <div className={`${ADMIN_CARD} max-w-2xl p-5`}>
+      <div className="text-[16px] font-bold text-fg">Плашки стримеров</div>
+      <p className="mt-1 text-[13.5px] text-fg-3">
+        Внизу плашки у каждого, кто стримит с F16 Arena, по очереди выходят: «Играй со мной» со ссылкой стримера (всегда), объявление и спонсор. Каждая строка —
+        15 секунд раз в 10 минут. Пустое поле — строки нет. Обновится у всех в течение минуты.
+      </p>
+      <ActionForm action={streamPromoAction} className="mt-4 space-y-4">
+        <label className="block text-[14px] font-semibold text-fg-2">
+          Объявление <span className="font-normal text-fg-3">— до 120 знаков</span>
+          <input name="news" defaultValue={p.news} maxLength={120} placeholder="Турнир в субботу 19:00 — регистрация открыта" className={field} />
+        </label>
+        <div className="grid gap-4 sm:grid-cols-[200px_1fr]">
+          <label className="block text-[14px] font-semibold text-fg-2">
+            Спонсор
+            <input name="sponsorName" defaultValue={p.sponsor?.name ?? ""} maxLength={30} placeholder="Название" className={field} />
+          </label>
+          <label className="block text-[14px] font-semibold text-fg-2">
+            Текст спонсора
+            <input name="sponsorText" defaultValue={p.sponsor?.text ?? ""} maxLength={80} placeholder="Промокод F16 — скидка 10%" className={field} />
+          </label>
+        </div>
+        <SubmitButton>Сохранить</SubmitButton>
+      </ActionForm>
+    </div>
+  );
+}
+
 async function ObserversBlock() {
   const { data } = await db().from("app_settings").select("value").eq("key", "OBSERVER_STEAM_IDS").maybeSingle();
   const ids = String(data?.value ?? "")

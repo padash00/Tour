@@ -3,7 +3,41 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { db } from "./supabase";
 import { env } from "./env";
 import { ratingOf } from "./quick";
+import { CALIBRATION_GAMES } from "./quick-core";
+import { guardLive } from "./guard";
+import { getStreamPromo } from "./stream-promo";
 import type { Gsi, HudMeta } from "./stream-hud-types";
+
+type StatRow = { kills: number; deaths: number; damage: number; headshot_kills: number; rounds_played: number; updated_at: string };
+const FORM_MAPS = 10;
+
+/** Форма за последние карты: У/С, урон за раунд, % в голову; исходы последних 5 игр в лобби и быстрой игре */
+async function formOf(steam: string): Promise<HudMeta["form"]> {
+  const cols = "kills, deaths, damage, headshot_kills, rounds_played, updated_at";
+  const [lobby, cup] = await Promise.all([
+    db().from("lobby_player_stats").select(`${cols}, game_id, map_number, team`).eq("steam_id", steam).order("updated_at", { ascending: false }).limit(FORM_MAPS),
+    db().from("player_map_stats").select(cols).eq("steam_id", steam).order("updated_at", { ascending: false }).limit(FORM_MAPS),
+  ]);
+  const rows: StatRow[] = [...(lobby.data ?? []), ...(cup.data ?? [])].sort((a, b) => b.updated_at.localeCompare(a.updated_at)).slice(0, FORM_MAPS);
+  if (!rows.length) return null;
+  const sum = (k: keyof Omit<StatRow, "updated_at">) => rows.reduce((a, r) => a + (Number(r[k]) || 0), 0);
+  const kills = sum("kills"), rounds = sum("rounds_played");
+  const games = [...new Set((lobby.data ?? []).map((r) => r.game_id))];
+  const { data: done } = games.length ? await db().from("lobby_games").select("id, maps").in("id", games) : { data: [] };
+  const byId = new Map((done ?? []).map((g) => [g.id, Array.isArray(g.maps) ? (g.maps as { winner?: number | null }[]) : []]));
+  const last: ("W" | "L")[] = [];
+  for (const r of lobby.data ?? []) {
+    const w = byId.get(r.game_id)?.[r.map_number - 1]?.winner;
+    if (w === 1 || w === 2) last.push(w === r.team ? "W" : "L");
+  }
+  return {
+    maps: rows.length,
+    kd: Math.round((kills / Math.max(1, sum("deaths"))) * 100) / 100,
+    adr: Math.round(sum("damage") / Math.max(1, rounds)),
+    hs: kills ? Math.round((sum("headshot_kills") / kills) * 100) : 0,
+    last: last.slice(0, 5),
+  };
+}
 
 /*
  * Худы для стрима. CS2 игрока сама шлёт состояние игры (Game State Integration) на /api/gsi — по файлу настройки
@@ -56,14 +90,20 @@ async function refreshMeta(id: string, r: Room, steams: string[]) {
   try {
     const { data: me } = await db().from("players").select("id, steam_id, nickname, avatar_url, faceit_elo").eq("id", id).maybeSingle();
     if (!me) return;
-    const [rating, { data: ten }] = await Promise.all([
+    const [rating, form, promo, { data: ten }] = await Promise.all([
       ratingOf(me),
+      me.steam_id ? formOf(me.steam_id).catch(() => null) : null,
+      getStreamPromo().catch(() => ({ news: "", sponsor: null })),
       steams.length ? db().from("players").select("steam_id, nickname, avatar_url").in("steam_id", steams) : Promise.resolve({ data: [] as { steam_id: string; nickname: string; avatar_url: string | null }[] }),
     ]);
     const meta: HudMeta = {
       me: { nick: me.nickname, avatar: me.avatar_url },
-      rating: { fp: rating.fp, games: rating.games, calibrated: rating.calibrated, tier: rating.tier },
+      rating: { fp: rating.fp, games: rating.games, calibrated: rating.calibrated, tier: rating.tier, need: CALIBRATION_GAMES },
       day: r.day,
+      // значок — только когда Guard реально работает (отметка «пускать без Guard» не в счёт)
+      guard: guardLive().some((l) => l.steam === me.steam_id && l.status === "ok"),
+      form,
+      promo: { ref: me.nickname, ...promo },
       avatars: Object.fromEntries((ten ?? []).filter((p) => p.avatar_url).map((p) => [p.steam_id, p.avatar_url as string])),
     };
     r.meta = JSON.stringify(meta);

@@ -2,6 +2,8 @@
 .hx {
   --t: #ff7a1f;
   --ct: #3f9dff;
+  /* акцент плашек стримера: ?c=… в ссылке OBS */
+  --acc: var(--hx-acc, #ff7a1f);
   --ink: #101215;
   --panel: #14171bf2;
   color: #fff;
@@ -54,7 +56,7 @@
   animation: hx-pop 0.3s cubic-bezier(0.2, 1.4, 0.4, 1);
 }
 .hx-pop .hx-ace {
-  background: var(--t);
+  background: var(--acc);
   color: var(--ink);
 }
 @keyframes hx-pop {
@@ -66,7 +68,7 @@
 .hx-self-top {
   display: flex;
   height: 88px;
-  background: linear-gradient(106deg, var(--t) 0 112px, #fff 113px);
+  background: linear-gradient(106deg, var(--acc) 0 112px, #fff 113px);
   color: var(--ink);
   clip-path: polygon(0 0, 100% 0, calc(100% - 26px) 100%, 0 100%);
 }
@@ -1166,4 +1168,615 @@
 .hx-scene h2 strong.hx-t,
 .hx-scene h2 strong.hx-ct {
   color: var(--c);
+}
+
+/* ── плашки стримера: щит Guard, калибровка ── */
+.hx-guard {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  color: #52d699;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.hx-guard svg {
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+}
+.hx-guard svg path + path {
+  stroke: var(--ink);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.hx-self-top > .hx-guard {
+  align-self: center;
+  margin-right: 34px;
+  color: #17a866;
+}
+.hx-self-top > .hx-guard svg {
+  width: 30px;
+  height: 30px;
+}
+.hx-self-top > .hx-guard svg path + path {
+  stroke: #fff;
+}
+.hx-self-top div:has(+ .hx-guard) {
+  padding-right: 8px;
+}
+.hx-calib {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.hx-calib > span {
+  display: inline-flex;
+  gap: 3px;
+}
+.hx-calib i {
+  width: 9px;
+  height: 12px;
+  background: #0002;
+  transform: skewX(-18deg);
+}
+.hx-calib i.hx-on {
+  background: var(--acc);
+}
+
+/* ── мини-полоска ── */
+.hx-mini {
+  display: flex;
+  width: 420px;
+  height: 64px;
+  filter: drop-shadow(0 4px 12px #0007);
+}
+.hx-mini-ava {
+  display: grid;
+  width: 76px;
+  height: 64px;
+  flex: none;
+  place-items: center;
+  object-fit: cover;
+  background: var(--acc);
+  color: var(--ink);
+  font-size: 32px;
+  font-weight: 800;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 16px) 100%, 0 100%);
+}
+.hx-mini-name {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  margin-left: -14px;
+  padding: 0 26px 0 28px;
+  background: #fff;
+  color: var(--ink);
+  clip-path: polygon(16px 0, 100% 0, calc(100% - 16px) 100%, 0 100%);
+}
+.hx-mini-name strong {
+  overflow: hidden;
+  font-size: 25px;
+  font-weight: 800;
+  line-height: 1.1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hx-mini-name .hx-guard {
+  color: #17a866;
+  font-size: 11px;
+}
+.hx-mini-name .hx-guard svg {
+  width: 14px;
+  height: 14px;
+}
+.hx-mini-name .hx-guard svg path + path {
+  stroke: #fff;
+}
+.hx-mini-day {
+  display: flex;
+  width: 112px;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin-left: -14px;
+  padding-left: 10px;
+  background: var(--panel);
+  clip-path: polygon(16px 0, 100% 0, calc(100% - 16px) 100%, 0 100%);
+}
+.hx-mini-day dd {
+  font-size: 26px;
+}
+.hx-mini-day dt {
+  color: #a9adb6;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+/* ── форма ── */
+.hx-form {
+  width: 460px;
+  filter: drop-shadow(0 6px 16px #0008);
+}
+.hx-form-top {
+  display: flex;
+  height: 80px;
+  align-items: center;
+  background: linear-gradient(106deg, var(--acc) 0 96px, #fff 97px);
+  color: var(--ink);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 22px) 100%, 0 100%);
+}
+.hx-form-top > img,
+.hx-form-top > em {
+  display: grid;
+  width: 96px;
+  height: 80px;
+  flex: none;
+  place-items: center;
+  object-fit: cover;
+  background: #23262c;
+  color: #fff;
+  font-size: 40px;
+  font-weight: 800;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 22px) 100%, 0 100%);
+}
+.hx-form-top div {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 7px;
+  padding: 0 10px 0 12px;
+}
+.hx-form-top strong {
+  overflow: hidden;
+  font-size: 29px;
+  font-weight: 800;
+  line-height: 1.1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hx-form-top p {
+  color: #4b5059;
+  font-size: 15px;
+  font-weight: 600;
+}
+.hx-form-top p b {
+  color: var(--ink);
+  font-size: 19px;
+}
+.hx-form-top p i {
+  margin-left: 6px;
+  padding: 2px 10px;
+  background: var(--ink);
+  color: #fff;
+  font-style: normal;
+  font-weight: 800;
+}
+.hx-form-top .hx-calib i {
+  margin: 0;
+  padding: 0;
+  background: #0002;
+}
+.hx-form-top .hx-calib i.hx-on {
+  background: var(--acc);
+}
+.hx-form-top > .hx-guard {
+  margin-right: 34px;
+  color: #17a866;
+}
+.hx-form-top > .hx-guard svg {
+  width: 30px;
+  height: 30px;
+}
+.hx-form-top > .hx-guard svg path + path {
+  stroke: #fff;
+}
+.hx-form-body {
+  width: 438px;
+  padding: 12px 0 14px;
+  background: var(--panel);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 20px) 100%, 0 100%);
+}
+.hx-form-body h3 {
+  padding: 0 16px 8px;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.hx-form-body h3 span {
+  margin-left: 6px;
+  color: #a9adb6;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.hx-form-body dl {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr) 1.1fr;
+  border-block: 1px solid #ffffff14;
+}
+.hx-form-body dl div {
+  padding: 10px 4px;
+  text-align: center;
+}
+.hx-form-body dd {
+  font-size: 28px;
+}
+.hx-form-body dt {
+  margin-top: 5px;
+  color: #a9adb6;
+  font-size: 12px;
+  font-weight: 600;
+}
+.hx-form-body .hx-hot dd {
+  color: var(--acc);
+}
+.hx-form-body .hx-day {
+  margin-right: 18px;
+  background: #23272e;
+  clip-path: polygon(12px 0, 100% 0, 100% 100%, 0 100%);
+}
+.hx-form-last {
+  display: flex;
+  min-height: 30px;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 16px 0;
+}
+.hx-form-last span {
+  display: grid;
+  width: 30px;
+  height: 26px;
+  place-items: center;
+  font-size: 14px;
+  font-weight: 800;
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+}
+.hx-form-last .hx-w {
+  background: #52d699;
+  color: var(--ink);
+}
+.hx-form-last .hx-l {
+  background: #ff6a83;
+  color: var(--ink);
+}
+.hx-form-last em {
+  color: #a9adb6;
+  font-size: 13px;
+}
+.hx-streak {
+  margin-left: auto;
+  padding-right: 10px;
+  color: var(--acc);
+  font-size: 14px;
+  text-transform: uppercase;
+}
+
+/* ── живой матч ── */
+.hx-match {
+  width: 640px;
+  filter: drop-shadow(0 6px 16px #0008);
+}
+.hx-match.hx-t {
+  --side: var(--t);
+}
+.hx-match.hx-ct {
+  --side: var(--ct);
+}
+.hx-match-pop {
+  height: 46px;
+}
+.hx-match-pop span {
+  margin-left: 220px;
+}
+.hx-match-row {
+  display: flex;
+  height: 76px;
+}
+.hx-match-map {
+  display: flex;
+  width: 168px;
+  flex: none;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 28px 0 18px;
+  background: #fff;
+  color: var(--ink);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 18px) 100%, 0 100%);
+}
+.hx-match-map strong {
+  font-size: 24px;
+  font-weight: 800;
+}
+.hx-match-map span {
+  color: #4b5059;
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.hx-match-score {
+  position: relative;
+  display: flex;
+  width: 190px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-left: -18px;
+  padding-bottom: 12px;
+  background: var(--ink);
+  clip-path: polygon(18px 0, 100% 0, calc(100% - 18px) 100%, 0 100%);
+}
+.hx-match-score b {
+  font-size: 40px;
+}
+.hx-match-score b.hx-us {
+  color: var(--side);
+}
+.hx-match-score i {
+  color: #a9adb6;
+  font-size: 30px;
+  font-style: normal;
+}
+.hx-match-score span {
+  position: absolute;
+  bottom: 8px;
+  color: var(--side);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.hx-match-me {
+  display: flex;
+  flex: 1;
+  align-items: stretch;
+  margin-left: -18px;
+  padding-left: 18px;
+  background: var(--panel);
+  clip-path: polygon(18px 0, 100% 0, calc(100% - 18px) 100%, 0 100%);
+}
+.hx-match-me > div {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+.hx-match-me dd {
+  font-size: 26px;
+}
+.hx-match-me dt {
+  color: #a9adb6;
+  font-size: 12px;
+  font-weight: 600;
+}
+.hx-match-me .hx-match-who {
+  position: relative;
+  flex: none;
+  width: 70px;
+}
+.hx-match-who img,
+.hx-match-who em {
+  display: grid;
+  width: 52px;
+  height: 52px;
+  place-items: center;
+  object-fit: cover;
+  border: 2px solid var(--side);
+  background: #23262c;
+  font-size: 24px;
+  font-weight: 800;
+}
+.hx-match-who .hx-guard {
+  position: absolute;
+  right: 4px;
+  bottom: 6px;
+}
+.hx-match-who .hx-guard svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* ── выбор вида на /stream ── */
+.hx-pick {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+}
+.hx-pick button {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid #ffffff1f;
+  border-radius: 10px;
+  background: #ffffff08;
+  text-align: left;
+}
+.hx-pick button[aria-pressed="true"] {
+  border-color: var(--color-accent, #ff7a1f);
+  background: #ff7a1f14;
+}
+.hx-pick strong {
+  font-size: 15px;
+}
+.hx-pick span {
+  font-size: 13px;
+  opacity: 0.7;
+}
+.hx-calib {
+  white-space: nowrap;
+}
+.hx-self-top .hx-calib i {
+  width: 9px;
+  height: 12px;
+  margin: 0;
+  padding: 0;
+  background: #0002;
+  clip-path: none;
+}
+.hx-self-top .hx-calib i.hx-on {
+  background: var(--acc);
+}
+
+/* ── цель стрима, строка «Играй со мной», начало и итог матча ── */
+.hx-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.hx-goal {
+  position: relative;
+  display: flex;
+  width: 330px;
+  height: 44px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 26px 6px 16px;
+  background: var(--panel);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 16px) 100%, 0 100%);
+  filter: drop-shadow(0 4px 12px #0007);
+}
+.hx-goal span {
+  flex: 1;
+  color: #a9adb6;
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.hx-goal b {
+  font-size: 22px;
+}
+.hx-goal em {
+  color: #a9adb6;
+  font-size: 14px;
+  font-weight: 600;
+}
+.hx-goal > i {
+  position: absolute;
+  right: 22px;
+  bottom: 6px;
+  left: 16px;
+  height: 4px;
+  background: #ffffff1a;
+}
+.hx-goal > i i {
+  display: block;
+  height: 100%;
+  background: var(--acc);
+  transition: width 0.6s ease;
+}
+.hx-goal.hx-done span,
+.hx-goal.hx-done b {
+  color: var(--acc);
+}
+.hx-promo {
+  display: flex;
+  height: 40px;
+  align-items: center;
+  gap: 12px;
+  padding: 0 30px 0 0;
+  background: #fff;
+  color: var(--ink);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 16px) 100%, 0 100%);
+  animation: hx-promo 0.5s cubic-bezier(0.2, 1.2, 0.4, 1);
+}
+.hx-promo b {
+  display: flex;
+  height: 100%;
+  align-items: center;
+  padding: 0 22px 0 14px;
+  background: var(--acc);
+  color: var(--ink);
+  font-family: var(--font-exo), sans-serif;
+  font-size: 16px;
+  font-weight: 800;
+  text-transform: uppercase;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
+}
+.hx-promo span {
+  font-size: 16px;
+  font-weight: 700;
+}
+@keyframes hx-promo {
+  from {
+    transform: translateX(-40px);
+    opacity: 0;
+  }
+}
+.hx-match-soon {
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 0;
+}
+.hx-match-soon strong {
+  font-size: 17px;
+  letter-spacing: 0.02em;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+.hx-match-soon span {
+  position: static;
+}
+.hx-match-win {
+  background: #0f3a26;
+}
+.hx-match-loss {
+  background: #3d1520;
+}
+.hx-match-win span {
+  color: #52d699;
+}
+.hx-match-loss span {
+  color: #ff6a83;
+}
+.hx-pop .hx-match-end {
+  text-transform: uppercase;
+}
+.hx-promo-news b {
+  background: #fff;
+  color: var(--ink);
+  box-shadow: inset -4px 0 0 var(--acc);
+}
+.hx-promo-news {
+  background: var(--ink);
+  color: #fff;
+}
+.hx-promo-sponsor b {
+  background: #ffd23f;
+}
+.hx-match-rounds {
+  display: flex;
+  width: 600px;
+  gap: 3px;
+  padding: 6px 10px 0 4px;
+}
+.hx-match-rounds i {
+  height: 8px;
+  flex: 0 1 18px;
+  transform: skewX(-18deg);
+}
+.hx-match-rounds .hx-r-ct {
+  background: var(--ct);
+}
+.hx-match-rounds .hx-r-t {
+  background: var(--t);
+}
+.hx-match-rounds .hx-r-half {
+  margin-right: 9px;
 }
