@@ -135,11 +135,11 @@ export async function guardEvent(e: { device: string | null; player: string | nu
 }
 
 /** Настройки античита в app_settings (пульт → «Античит» → «Настройки») */
-export const GUARD_SETTINGS = { tg: "GUARD_TG", shots: "GUARD_SHOTS", require: "GUARD_REQUIRE" } as const;
+export const GUARD_SETTINGS = { tg: "GUARD_TG", shots: "GUARD_SHOTS", require: "GUARD_REQUIRE", lobby: "GUARD_LOBBY", lobbyStrict: "GUARD_LOBBY_STRICT" } as const;
 /** что можно требовать от ПК игрока для игры с античитом */
 export const SECURITY_KEYS = ["sb", "tpm", "hvci"] as const;
 export type SecurityKey = (typeof SECURITY_KEYS)[number];
-let settingsCache: { at: number; v: { tg: boolean; shots: "off" | "request" | "random"; require: SecurityKey[] } } | null = null;
+let settingsCache: { at: number; v: { tg: boolean; shots: "off" | "request" | "random"; require: SecurityKey[]; lobby: boolean; lobbyStrict: boolean } } | null = null;
 export async function guardSettings() {
   if (settingsCache && Date.now() - settingsCache.at < 30_000) return settingsCache.v;
   const { data } = await db().from("app_settings").select("key, value").in("key", Object.values(GUARD_SETTINGS));
@@ -147,7 +147,9 @@ export async function guardSettings() {
   const raw = m.get(GUARD_SETTINGS.shots);
   const shots: "off" | "request" | "random" = raw === "request" || raw === "random" ? raw : "off";
   const require = (m.get(GUARD_SETTINGS.require) ?? "").split(",").filter((k): k is SecurityKey => (SECURITY_KEYS as readonly string[]).includes(k));
-  const v = { tg: m.get(GUARD_SETTINGS.tg) !== "off", shots, require };
+  // античит во всех лобби — только из пульта (по умолчанию включён), хост лобби его не меняет
+  const lobby = m.get(GUARD_SETTINGS.lobby) !== "off";
+  const v = { tg: m.get(GUARD_SETTINGS.tg) !== "off", shots, require, lobby, lobbyStrict: lobby && m.get(GUARD_SETTINGS.lobbyStrict) === "on" };
   settingsCache = { at: Date.now(), v };
   return v;
 }
@@ -290,6 +292,8 @@ type Payload = {
   sec?: { sb?: boolean; tpm?: boolean; hvci?: boolean; ts?: boolean; dbg?: boolean };
   /** игра запущена от администратора: Guard не видит её изнутри */
   bl?: boolean;
+  /** как Guard определил Steam на ПК или почему не смог (1.3.2+) */
+  sh?: string;
 };
 
 /**
@@ -435,7 +439,7 @@ export async function beat(input: BeatIn, rawIp: string | null) {
   // журнал: смена состояния, Steam на ПК, внешнего адреса, новые находки проверок
   const was = hub.last.get(id);
   const now = { status, steam, ip: ip && IPV4.test(ip) ? ip : null, flags: [...flags].sort().join(",") };
-  if (!was || was.status !== now.status || was.steam !== now.steam) await guardEvent({ device: id, player: d.player_id, steam, kind: "status", detail: { status, version, lan }, ip: now.ip });
+  if (!was || was.status !== now.status || was.steam !== now.steam) await guardEvent({ device: id, player: d.player_id, steam, kind: "status", detail: { status, version, lan, ...(typeof p.sh === "string" ? { steamHow: p.sh.slice(0, 200) } : {}) }, ip: now.ip });
   else if (was.ip !== now.ip && now.ip) await guardEvent({ device: id, player: d.player_id, steam, kind: "ip", ip: now.ip });
   // находка пишется один раз на устройство: после перезапуска Guard (пока он заново ищет) та же находка — не новая
   // после перезапуска сайта память пуста — берём уже записанные находки устройства из журнала, чтобы не повторять

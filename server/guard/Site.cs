@@ -18,7 +18,7 @@ internal sealed record BeatOut(string? nonce, int? every, string? status, string
 /// <param name="pr">ответ на проверку целостности Guard</param><param name="gf">суммы файлов игры</param>
 internal sealed record SecState(bool sb, bool tpm, bool hvci, bool ts, bool dbg);
 /// <param name="bl">игра запущена от администратора: Guard не видит её модули и мышь — сайту «не вижу», а не «чисто»</param>
-internal sealed record Payload(string? steam, bool cs2, string v, List<string> lan, List<string> flags, string? act, string? rv, long? mc, long? mi, string? pr, GameReport? gf, SecState? sec, bool? bl);
+internal sealed record Payload(string? steam, bool cs2, string v, List<string> lan, List<string> flags, string? act, string? rv, long? mc, long? mi, string? pr, GameReport? gf, SecState? sec, bool? bl, string? sh = null);
 internal sealed record Saved(string deviceId, string key);
 
 [JsonSerializable(typeof(RegisterIn))]
@@ -218,7 +218,7 @@ internal sealed class Site
             if (Program.Debug && Input.Listening) Program.Log($"мышь: устройства {mc}, программы {mi}");
             var gf = GameFiles.Take();
             var p = new Payload(Probe.SteamId(), Probe.Cs2Running(), Version, Probe.LanAddresses(), Checks.Flags().Concat(Sweep.Flags()).Distinct().Take(20).ToList(), sentAct, Sweep.Version,
-                Input.Listening && !blind ? mc : null, Input.Listening && !blind ? mi : null, probeAnswer, gf, Sec(), blind ? true : null);
+                Input.Listening && !blind ? mc : null, Input.Listening && !blind ? mi : null, probeAnswer, gf, Sec(), blind ? true : null, Probe.SteamHow is { Length: > 0 } h ? h[..Math.Min(h.Length, 200)] : null);
             payload = JsonSerializer.Serialize(p, Json.Default.Payload);
             sig = Convert.ToBase64String(key!.SignData(Encoding.UTF8.GetBytes($"{nonce}.{payload}"), HashAlgorithmName.SHA256));
         }

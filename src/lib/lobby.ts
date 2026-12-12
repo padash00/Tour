@@ -111,8 +111,21 @@ export async function systemMessage(lobbyId: string, body: string) {
   await db().from("lobby_messages").insert({ lobby_id: lobbyId, player_id: null, body: body.slice(0, 300) });
 }
 
+/** Античит лобби — из пульта (Античит → Настройки), не из настроек хоста */
+async function withGuard<S extends LobbySettings>(s: S): Promise<S> {
+  const { guardSettings } = await import("./guard");
+  const g = await guardSettings();
+  return { ...s, guard: g.lobby, guard_strict: g.lobbyStrict };
+}
+
 /** Строка lobbies → Lobby: jsonb-поля приводятся к доменным типам, настройки нормализуются */
-function parseLobby<R extends Tables<"lobbies">>(row: R | null): (Omit<R, keyof Lobby> & Lobby) | null {
+async function parseLobby<R extends Tables<"lobbies">>(row: R | null): Promise<(Omit<R, keyof Lobby> & Lobby) | null> {
+  const l = parseRow(row);
+  return l && { ...l, settings: await withGuard(l.settings) };
+}
+
+/** То же без античита из пульта (для списка лобби: пульт читается один раз на весь список) */
+function parseRow<R extends Tables<"lobbies">>(row: R | null): (Omit<R, keyof Lobby> & Lobby) | null {
   if (!row) return null;
   const bots = row.bots as Partial<Lobby["bots"]> | null;
   return {
@@ -148,7 +161,7 @@ export async function getGame(id: string) {
   const { data } = await db().from("lobby_games").select("*").eq("id", id).maybeSingle().throwOnError();
   if (!data) return null;
   const g = data as LobbyGame;
-  g.settings = normalizeSettings(g.settings);
+  g.settings = await withGuard(normalizeSettings(g.settings));
   return g;
 }
 
@@ -657,7 +670,7 @@ export async function lobbyTick() {
     .select("*")
     .neq("status", "closed")
     .or(`draft.not.is.null,ready_check_until.lt.${new Date(now).toISOString()}`);
-  for (const row of due ?? []) await lobbyTimeouts(parseLobby(row)!);
+  for (const row of due ?? []) await lobbyTimeouts((await parseLobby(row))!);
   await lobbyGameWatchdog();
   await closeAbandonedLobbies(now);
 }
@@ -671,7 +684,7 @@ async function closeAbandonedLobbies(now: number) {
   const cutoff = new Date(now - ABANDONED_MS).toISOString();
   const { data: stale } = await db().from("lobbies").select("*").eq("status", "waiting").lt("updated_at", cutoff).limit(50);
   for (const row of stale ?? []) {
-    const lobby = parseLobby(row)!;
+    const lobby = (await parseLobby(row))!;
     const { data: fresh } = await db().from("lobby_members").select("player_id").eq("lobby_id", lobby.id).gte("last_seen_at", cutoff).limit(1);
     if (fresh?.length) continue;
     await closeLobby(lobby, "Лобби закрыто — все ушли со страницы");
@@ -1257,9 +1270,11 @@ export async function listOpenLobbies(opts: { admin?: boolean } = {}): Promise<L
     .in("visibility", opts.admin ? ["public", "closed", "private"] : ["public", "closed"])
     .order("created_at", { ascending: false })
     .limit(60);
+  const g = await withGuard(normalizeSettings({}));
   return (data ?? [])
     .map((r) => {
-      const l = parseLobby(r)!;
+      const p = parseRow(r)!;
+      const l = { ...p, settings: { ...p.settings, guard: g.guard, guard_strict: g.guard_strict } };
       const inTeams = r.members.filter((m) => isTeamSlot(m.slot));
       const maps = (r.game?.maps ?? []) as GameMap[];
       return {

@@ -287,12 +287,14 @@ export function AdvancedSettings({
           <Row icon={Icon.tv()} label="GOTV" hint={t("Зрители смотрят матч через GOTV (порт сервера + 5)")}>
             <Toggle on={s.gotv} disabled={ro} onChange={(v) => patch({ gotv: v })} />
           </Row>
-          <Row icon={Icon.shield()} label={t("Только с F16 Guard")} hint={t("Античит включён во всех лобби: без запущенного F16 Guard сервер не пустит игрока в матч")}>
-            <Toggle on disabled onChange={() => {}} />
+          <Row icon={Icon.shield()} label={t("Только с F16 Guard")} hint={t("Античит лобби включает администратор сайта: без запущенного F16 Guard сервер не пустит игрока в матч")}>
+            <Toggle on={s.guard} disabled onChange={() => {}} />
           </Row>
-          <Row icon={Icon.shield()} label={t("Строгий античит")} hint={t("Ещё и защита Windows, как у FACEIT: Secure Boot, TPM 2.0, «Целостность памяти». Старые ПК могут не пройти")}>
-            <Toggle on={s.guard_strict} disabled={ro} onChange={(v) => patch({ guard_strict: v })} />
-          </Row>
+          {s.guard && (
+            <Row icon={Icon.shield()} label={t("Строгий античит")} hint={t("Ещё и защита Windows, как у FACEIT: Secure Boot, TPM 2.0, «Целостность памяти». Старые ПК могут не пройти")}>
+              <Toggle on={s.guard_strict} disabled onChange={() => {}} />
+            </Row>
+          )}
         </Section>
 
         <Section title={t("Карты")}>

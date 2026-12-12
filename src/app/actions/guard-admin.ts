@@ -115,14 +115,18 @@ export async function guardSettingsAction(_prev: ActionResult, formData: FormDat
   const shotsRaw = String(formData.get("shots") ?? "off");
   const shots = shotsRaw === "request" || shotsRaw === "random" ? shotsRaw : "off";
   const require = SECURITY_KEYS.filter((k) => formData.get(`req_${k}`) === "on").join(",");
+  const lobby = formData.get("lobby") === "on" ? "on" : "off";
+  const lobbyStrict = formData.get("lobby_strict") === "on" ? "on" : "off";
   const now = new Date().toISOString();
   await db().from("app_settings").upsert([
     { key: GUARD_SETTINGS.tg, value: tg, updated_by: admin.id, updated_at: now },
     { key: GUARD_SETTINGS.shots, value: shots, updated_by: admin.id, updated_at: now },
     { key: GUARD_SETTINGS.require, value: require, updated_by: admin.id, updated_at: now },
+    { key: GUARD_SETTINGS.lobby, value: lobby, updated_by: admin.id, updated_at: now },
+    { key: GUARD_SETTINGS.lobbyStrict, value: lobbyStrict, updated_by: admin.id, updated_at: now },
   ]);
   forgetGuardSettings();
-  await audit(admin.id, "guard.settings", undefined, { tg, shots, require });
+  await audit(admin.id, "guard.settings", undefined, { tg, shots, require, lobby, lobbyStrict });
   revalidatePath("/admin/guard/settings");
   return { success: "Сохранено" };
 }

@@ -40,24 +40,68 @@ internal static class Probe
     private static string? SteamIdNow()
     {
         var running = RunningSteam();
-        if (running.Count == 0) return null;
-        // Steam нашего пользователя Windows — реестр точный: 0 значит «на экране входа», аккаунта нет
+        if (running.Count == 0) { SteamHow = "нет steam.exe"; return null; }
+        var how = new List<string>();
+        // Steam нашего пользователя Windows — реестр точный: 0 значит «на экране входа» (но тогда ещё сверяем журнал входов)
         if (running.Any(r => r.mine))
         {
             try
             {
                 using var key = Registry.CurrentUser.OpenSubKey(@"Software\Valve\Steam\ActiveProcess");
-                if (key?.GetValue("ActiveUser") is int account) return account != 0 ? (SteamBase + (uint)account).ToString() : null;
+                object? v = key?.GetValue("ActiveUser");
+                if (v is int account && account != 0) { SteamHow = "реестр"; return (SteamBase + (uint)account).ToString(); }
+                how.Add(v == null ? "реестр: нет" : "реестр: 0");
             }
-            catch { }
+            catch { how.Add("реестр: ошибка"); }
         }
-        // Steam другого пользователя (клуб) — по файлу входов самого запущенного Steam: только вход после запуска steam.exe,
-        // иначе на экране входа отдали бы аккаунт прошлого игрока
-        foreach (var r in running.Where(r => !r.mine))
+        // журнал соединений самого Steam: «[Logged On, …] [U:1:N]» пишется при каждом входе, «Logged Off» — при выходе.
+        // Надёжно и в клубных оболочках, и когда Steam сам перезапустился после обновления
+        // бездисковый клуб: файлы Steam приходят с образа сервера с его старыми входами. Время запуска чужого steam.exe
+        // бывает не узнать — тогда хотя бы «после включения этого ПК»: всё, что раньше, — записи сервера, не этого ПК
+        long boot = DateTimeOffset.UtcNow.ToUnixTimeSeconds() - Environment.TickCount64 / 1000;
+        foreach (var r in running)
         {
-            try { if (RecentSteamId(r.dir, r.started) is { } id) return id; } catch { }
+            try { if (LoggedOnSteamId(r.dir, r.started > 0 ? r.started : boot) is { } id) { SteamHow = "журнал Steam"; return id; } how.Add("журнал: нет входа"); }
+            catch (Exception e) { how.Add("журнал: " + e.GetType().Name); }
         }
+        // запасной путь — файл входов (вход после запуска этого steam.exe, иначе на экране входа отдали бы прошлого игрока)
+        foreach (var r in running)
+        {
+            try { if (RecentSteamId(r.dir, r.started > 0 ? r.started : boot) is { } id) { SteamHow = "loginusers"; return id; } how.Add("loginusers: нет"); }
+            catch (Exception e) { how.Add("loginusers: " + e.GetType().Name); }
+        }
+        SteamHow = $"steam.exe {running.Count} (свой {running.Count(r => r.mine)}): " + string.Join(", ", how.Distinct());
         return null;
+    }
+
+    /// <summary>Как Guard определил Steam (или почему не смог) — уходит на сайт для разбора «висит на проверке Steam»</summary>
+    public static string SteamHow { get; private set; } = "";
+
+    /// <summary>
+    /// Аккаунт из logs\connection_log.txt запущенного Steam: последняя строка о входе/выходе. Вход — если после запуска
+    /// steam.exe (с запасом 2 минуты) или время запуска неизвестно. Читаем только хвост файла, не мешая Steam писать
+    /// </summary>
+    private static string? LoggedOnSteamId(string dir, long started)
+    {
+        string f = Path.Combine(dir, "logs", "connection_log.txt");
+        if (!File.Exists(f)) return null;
+        string text;
+        using (var fs = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+        {
+            long len = fs.Length, from = Math.Max(0, len - 256 * 1024);
+            fs.Seek(from, SeekOrigin.Begin);
+            var buf = new byte[len - from];
+            int n = 0, k;
+            while (n < buf.Length && (k = fs.Read(buf, n, buf.Length - n)) > 0) n += k;
+            text = Encoding.UTF8.GetString(buf, 0, n);
+        }
+        var ms = System.Text.RegularExpressions.Regex.Matches(text, @"^\[(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)\] \[(Logged On|Logged Off|Logging Off)[^\]]*\] \[U:1:(\d+)\]", System.Text.RegularExpressions.RegexOptions.Multiline);
+        if (ms.Count == 0) return null;
+        var last = ms[ms.Count - 1];
+        if (last.Groups[2].Value != "Logged On") return null;
+        if (started > 0 && DateTime.TryParseExact(last.Groups[1].Value, "yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeLocal, out var at)
+            && new DateTimeOffset(at).ToUnixTimeSeconds() < started - 120) return null;
+        return uint.TryParse(last.Groups[3].Value, out var acc) && acc != 0 ? (SteamBase + acc).ToString() : null;
     }
 
     /// <summary>Запущенные steam.exe: папка и запущен ли он тем же пользователем Windows, что и Guard</summary>

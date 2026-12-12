@@ -14,7 +14,7 @@ const SHOTS = [
   { value: "random", title: "По запросу и случайно в матче", text: "Плюс случайные снимки во время живого матча на наших серверах — в среднем 3–4 за карту. Ловит ESP глазами." },
 ];
 
-/** Пульт → «Античит» → «Настройки»: Telegram админам, снимки окна игры */
+/** Пульт → «Античит» → «Настройки»: античит в лобби, Telegram админам, защита Windows, снимки окна игры */
 export default async function AdminGuardSettingsPage() {
   await requireAdmin("/admin/guard");
   const s = await guardSettings();
@@ -22,6 +22,25 @@ export default async function AdminGuardSettingsPage() {
     <div className="space-y-6">
       <AdminHeader title="Настройки античита" back={{ href: "/admin/guard", label: "Античит" }} />
       <ActionForm action={guardSettingsAction} className="space-y-5">
+        <Panel title="Античит в лобби">
+          <div className="space-y-3">
+            <label className="flex items-start gap-3 text-[15px]">
+              <input type="checkbox" name="lobby" defaultChecked={s.lobby} className="mt-0.5 size-5 accent-[var(--color-accent)]" />
+              <span>
+                <span className="font-semibold text-fg">Только с F16 Guard — во всех лобби</span>
+                <span className="block text-fg-2">Без запущенного Guard, вошедшего в аккаунт игрока, нельзя занять место, нажать «Готов» и зайти на сервер. Касается и «Микса» 20/30/40. Хост лобби это не меняет.</span>
+              </span>
+            </label>
+            <label className="flex items-start gap-3 text-[15px]">
+              <input type="checkbox" name="lobby_strict" defaultChecked={s.lobbyStrict} className="mt-0.5 size-5 accent-[var(--color-accent)]" />
+              <span>
+                <span className="font-semibold text-fg">Строгий античит в лобби</span>
+                <span className="block text-fg-2">Ещё и защита Windows из блока ниже. Старые ПК могут не пройти. Работает, только если включён пункт выше.</span>
+              </span>
+            </label>
+          </div>
+          <p className="mt-3 text-[13px] text-fg-3">Действует на все лобби сразу (через полминуты). Турниры — своей галочкой в настройках турнира. «Быстрая игра» всегда с Guard.</p>
+        </Panel>
         <Panel title="Сообщения админам в Telegram">
           <label className="flex items-start gap-3 text-[15px]">
             <input type="checkbox" name="tg" defaultChecked={s.tg} className="mt-0.5 size-5 accent-[var(--color-accent)]" />

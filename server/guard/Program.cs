@@ -79,6 +79,8 @@ internal static unsafe class Program
     {
         // проверка на тестовом сервере (F16GUARD_URL, F16GUARD_HOME): три отметки без установки, итог в selftest.txt
         if (args.Contains("--selftest")) return SelfTest();
+        // проверка определения Steam без сети: пишет аккаунт и способ в steam-test.txt рядом с данными Guard
+        if (args.Contains("--steam-test")) { Directory.CreateDirectory(Home); File.WriteAllText(Path.Combine(Home, "steam-test.txt"), $"{Probe.SteamId() ?? "нет"} | {Probe.SteamHow}"); return 0; }
         if (args.Contains("--uninstall")) return Uninstall();
         if (args.Contains("--selftest-checks"))
         {
