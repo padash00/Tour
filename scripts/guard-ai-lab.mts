@@ -1,7 +1,7 @@
 // Лабораторная проверка F16 Guard AI Engine (п. 16 ТЗ): наши собственные образцы → описание (F16Guard.exe --describe) →
 // разбор в OpenAI. Образцы попадают в пульт «Античит → Файлы» с пометкой «лабораторный образец», без игрока.
 // Запуск: node --env-file=.env.local --conditions=react-server --import=tsx scripts/guard-ai-lab.mts <папка с describe-*.json>
-// Нужен OPENAI_API_KEY в .env.local. Расход идёт в общий лимит ($5 в месяц, $30 всего).
+// Нужен OPENAI_API_KEY в .env.local. Расход идёт в общий лимит ($20 в месяц, $30 всего).
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { aiSpend, runAnalysis, sanitizeMeta, storeArtifact } from "../src/lib/guard-ai";
