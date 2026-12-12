@@ -14,8 +14,8 @@ internal static unsafe class Checks
 {
     private static readonly object gate = new();
     private static List<string> flags = new();
-    private static long modulesAt, windowsAt, handlesAt, driversAt;
-    private static List<string> moduleFlags = new(), windowFlags = new(), handleFlags = new(), driverFlags = new();
+    private static long modulesAt, windowsAt, handlesAt, driversAt, execAt;
+    private static List<string> moduleFlags = new(), windowFlags = new(), handleFlags = new(), driverFlags = new(), execFlags = new();
     private static readonly Dictionary<string, bool> signedCache = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Проверка на стенде: проверки сразу, без расписания</summary>
@@ -64,6 +64,7 @@ internal static unsafe class Checks
                 windowFlags.Clear();
                 handleFlags.Clear();
                 driverFlags.Clear();
+                execFlags.Clear();
                 flags = new();
                 snapshot = flags;
                 return flags;
@@ -73,7 +74,9 @@ internal static unsafe class Checks
             if (now - windowsAt > 10_000) { windowsAt = now; windowFlags = ScanWindows(game.Value); }
             if (now - handlesAt > 120_000) { handlesAt = now; handleFlags = ScanHandles(game.Value); }
             if (now - driversAt > 60_000) { driversAt = now; driverFlags = ScanDrivers(); }
-            flags = driverFlags.Concat(handleFlags).Concat(moduleFlags).Concat(windowFlags).Distinct().Take(20).ToList();
+            if (now - execAt > 60_000) { execAt = now; execFlags = ScanExec(game.Value); }
+            var vm = VirtualMachine() is { } v ? new List<string> { v } : new List<string>();
+            flags = vm.Concat(driverFlags).Concat(handleFlags).Concat(execFlags).Concat(moduleFlags).Concat(windowFlags).Distinct().Take(20).ToList();
             snapshot = flags;
             return flags;
         }
@@ -265,6 +268,7 @@ internal static unsafe class Checks
                 if ((int)e[i].Pid == self && e[i].Handle == mine) { procType = e[i].Type; break; }
             if (procType == 0) return outp;
             var seen = new HashSet<int>();
+            var elevated = new HashSet<int>();
             var names = new Dictionary<int, string?>();
             for (long i = 0; i < n; i++)
             {
@@ -272,7 +276,9 @@ internal static unsafe class Checks
                 int pid = (int)x.Pid;
                 if (x.Type != procType || pid == self || pid == gamePid || pid <= 4 || (x.Access & 0x38) == 0 || seen.Contains(pid)) continue; // VM_OPERATION|VM_READ|VM_WRITE
                 nint owner = OpenProcess(0x40 | 0x1000, false, pid); // PROCESS_DUP_HANDLE
-                if (owner == 0) continue; // запущена от администратора — без драйвера не проверить
+                // запущена от администратора: чей описатель — без драйвера не узнать (Windows 11 прячет адреса объектов
+                // от обычных программ). Запоминаем, если это право чтения памяти — разберём после цикла
+                if (owner == 0) { if ((x.Access & 0x10) != 0) elevated.Add(pid); continue; }
                 try
                 {
                     if (!DuplicateHandle(owner, x.Handle, GetCurrentProcess(), out nint dup, 0x1000, false, 0)) continue;
@@ -286,6 +292,17 @@ internal static unsafe class Checks
                 }
                 finally { CloseHandle(owner); }
             }
+            // программы от администратора в сеансе игрока (службы Windows — в другом сеансе) с правом чтения памяти
+            // какого-то процесса, неподписанные и не из Windows/Program Files. Почти все внешние читы просят «запустить
+            // от имени администратора» — так они прятались от проверки выше. Слабая находка: на разбор, не в Telegram
+            ProcessIdToSessionId(gamePid, out uint gameSession);
+            foreach (int pid in elevated)
+            {
+                if (seen.Contains(pid) || !ProcessIdToSessionId(pid, out uint sess) || sess != gameSession) continue;
+                string? path = GameFiles.ExePath(pid);
+                if (path == null || IsTrustedModule(path) || SignedOnce(path)) continue;
+                outp.Add($"admin:{Path.GetFileName(path)}");
+            }
         }
         finally
         {
@@ -293,6 +310,84 @@ internal static unsafe class Checks
             CloseHandle(mine);
         }
         return outp;
+    }
+
+    [DllImport("kernel32.dll")] private static extern bool ProcessIdToSessionId(int pid, out uint session);
+
+    // ── код в игре без файла: DLL, загруженная в обход списка модулей (manual map) ──
+
+    /// <summary>
+    /// Исполняемая память игры, за которой нет файла (MEM_PRIVATE с правом исполнения). Оверлеи (Steam, Discord, NVIDIA)
+    /// ставят перехваты — это страницы по 4–64 КБ; DLL чита, загруженная вручную, — сотни килобайт и больше
+    /// </summary>
+    public static List<string> ScanExec(int gamePid)
+    {
+        var outp = new List<string>();
+        nint h = OpenProcess(0x0400, false, gamePid); // PROCESS_QUERY_INFORMATION
+        if (h == 0) return outp;
+        try
+        {
+            var byAlloc = new Dictionary<nint, long>();
+            nint addr = 0;
+            int guard = 0;
+            while (guard++ < 200_000 && VirtualQueryEx(h, addr, out var m, (nint)sizeof(MEMORY_BASIC_INFORMATION)) != 0)
+            {
+                // MEM_COMMIT, MEM_PRIVATE, PAGE_EXECUTE | _READ | _READWRITE | _WRITECOPY
+                if (m.State == 0x1000 && m.Type == 0x20000 && (m.Protect & 0xF0) != 0)
+                    byAlloc[m.AllocationBase] = byAlloc.GetValueOrDefault(m.AllocationBase) + (long)m.RegionSize;
+                long next = (long)m.BaseAddress + (long)m.RegionSize;
+                if (next <= (long)addr) break;
+                addr = (nint)next;
+            }
+            if (byAlloc.Values.Any(v => v >= 512 * 1024)) outp.Add("exec:в игре исполняемый код без файла (DLL в обход списка модулей)");
+        }
+        finally { CloseHandle(h); }
+        return outp;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MEMORY_BASIC_INFORMATION { public nint BaseAddress, AllocationBase; public uint AllocationProtect; public ushort PartitionId; public nint RegionSize; public uint State, Protect, Type; }
+    [DllImport("kernel32.dll")] private static extern nint VirtualQueryEx(nint h, nint addr, out MEMORY_BASIC_INFORMATION info, nint len);
+
+    // ── виртуальная машина: игра внутри ВМ, а чит читает её память снаружи (memflow/KVM, DMA без платы) ──
+
+    private static string? vmCache;
+    private static bool vmDone;
+
+    /// <summary>
+    /// Гипервизор по CPUID (кроме Hyper-V самой Windows — он есть у всех с «Целостностью памяти») и производитель из
+    /// SMBIOS. Изнутри ВМ чит снаружи не виден — значит, игра в ВМ сама по себе находка
+    /// </summary>
+    public static string? VirtualMachine()
+    {
+        if (vmDone) return vmCache;
+        vmDone = true;
+        try
+        {
+            if (System.Runtime.Intrinsics.X86.X86Base.IsSupported)
+            {
+                var (_, _, ecx, _) = System.Runtime.Intrinsics.X86.X86Base.CpuId(1, 0);
+                if ((ecx & (1 << 31)) != 0)
+                {
+                    var (_, b, c, d) = System.Runtime.Intrinsics.X86.X86Base.CpuId(0x40000000, 0);
+                    string vendor = System.Text.Encoding.ASCII.GetString([.. BitConverter.GetBytes(b), .. BitConverter.GetBytes(c), .. BitConverter.GetBytes(d)]).TrimEnd('\0').Trim();
+                    if (vendor.Length > 0 && vendor != "Microsoft Hv") vmCache = $"vm:гипервизор {vendor}";
+                }
+            }
+        }
+        catch { }
+        if (vmCache == null)
+        {
+            try
+            {
+                using var k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"HARDWARE\DESCRIPTION\System\BIOS");
+                string bios = $"{k?.GetValue("SystemManufacturer")} {k?.GetValue("SystemProductName")} {k?.GetValue("BIOSVendor")}";
+                foreach (var w in new[] { "QEMU", "VMware", "VirtualBox", "innotek", "Xen", "Bochs", "KVM", "Parallels", "Standard PC (Q35", "Standard PC (i440FX" })
+                    if (bios.Contains(w, StringComparison.OrdinalIgnoreCase)) { vmCache = $"vm:{bios.Trim()}"[..Math.Min(80, $"vm:{bios.Trim()}".Length)]; break; }
+            }
+            catch { }
+        }
+        return vmCache;
     }
 
     [StructLayout(LayoutKind.Sequential)]

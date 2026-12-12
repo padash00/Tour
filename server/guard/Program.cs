@@ -115,6 +115,8 @@ internal static unsafe class Program
                 $"подпись выпуска: {ReleaseCheck()}",
                 $"защита: {string.Join(", ", Probe.Security().Select(f => $"{f.name} {(f.ok ? "да" : "нет")}"))}",
                 $"подпись ядра: тестовая {(Probe.CodeIntegrity().testSign ? "ВКЛ" : "нет")}, отладка {(Probe.CodeIntegrity().debug ? "ВКЛ" : "нет")}",
+                $"виртуальная машина: {Checks.VirtualMachine() ?? "нет"}",
+                $"код без файла в игре: {(Checks.GamePid() is { } gp ? (Checks.ScanExec(gp) is { Count: > 0 } ex ? ex[0] : "нет") : "игра не запущена")}",
                 $"драйверы: {(Checks.ScanDrivers() is { Count: > 0 } dr ? string.Join(", ", dr) : "опасных нет")}",
                 $"устройства: {devMs} мс", .. devs,
                 $"удалённый доступ: {(remote.Count == 0 ? "нет" : string.Join(", ", remote))}",
@@ -432,22 +434,60 @@ internal static unsafe class Program
         Shell_NotifyIconW(NIM_MODIFY, ref icon);
     }
 
+    private const int CmdLogin = 4, CmdPlay = 5, CmdProfile = 6;
+
+    /// <summary>Меню в трее — тёмное, как окно Guard: состояние, аккаунт, быстрые ссылки на сайт</summary>
     private static void ShowMenu()
     {
+        DarkMenus();
         var menu = CreatePopupMenu();
-        AppendMenuW(menu, MF_STRING | MF_GRAYED, 0, tip);
+        AppendMenuW(menu, MF_STRING | MF_GRAYED, 0, $"{tip}   ·   {Site.Version}");
+        var acc = Site.Account;
+        AppendMenuW(menu, MF_STRING | MF_GRAYED, 0, acc != null ? $"Аккаунт: {acc.nickname}" : "Не вошли в аккаунт — без этого в матч не пустит");
         AppendMenuW(menu, MF_SEPARATOR, 0, null);
+        if (acc == null) AppendMenuW(menu, MF_STRING, CmdLogin, "Войти в аккаунт F16 Arena…");
         AppendMenuW(menu, MF_STRING, CmdOpen, "Открыть окно F16 Guard");
-        AppendMenuW(menu, MF_STRING, CmdSite, "Открыть сайт F16 Arena");
+        AppendMenuW(menu, MF_SEPARATOR, 0, null);
+        AppendMenuW(menu, MF_STRING, CmdPlay, "Найти игру");
+        if (acc != null) AppendMenuW(menu, MF_STRING, CmdProfile, "Мой профиль");
+        AppendMenuW(menu, MF_STRING, CmdSite, "Сайт F16 Arena");
+        // главный пункт жирным: «Войти», пока не вошли, иначе — окно
+        SetMenuDefaultItem(menu, acc == null ? CmdLogin : CmdOpen, 0);
         // выключить Guard игрок не может — только удалить через «Приложения»: античит работает всегда, пока стоит
         GetCursorPos(out var p);
         SetForegroundWindow(window);
         int cmd = TrackPopupMenu(menu, TPM_RIGHTBUTTON | TPM_RETURNCMD, p.x, p.y, 0, window, 0);
         DestroyMenu(menu);
         if (cmd == CmdOpen) Ui.Show();
+        if (cmd == CmdLogin) { Login(); Ui.Show(); }
+        if (cmd == CmdPlay) OpenUrl($"{Site.Home}/quick");
+        if (cmd == CmdProfile && acc != null) OpenUrl($"{Site.Home}/players/{acc.steam}");
         if (cmd == CmdSite) OpenUrl(Site.Home);
         if (cmd == CmdQuit) { Log("выход из меню в трее"); PostMessageW(window, WM_DESTROY, 0, 0); }
     }
+
+    private static bool darkTried;
+    /// <summary>
+    /// Тёмные меню, как у Проводника в тёмной теме: uxtheme SetPreferredAppMode(ForceDark) и FlushMenuThemes — функции
+    /// без имени (номера 135 и 136), есть в Windows 10 1903+ и 11. Нет их — меню остаётся обычным
+    /// </summary>
+    private static void DarkMenus()
+    {
+        if (darkTried) return;
+        darkTried = true;
+        try
+        {
+            nint ux = LoadLibraryW("uxtheme.dll");
+            if (ux == 0) return;
+            nint setMode = GetProcAddress(ux, 135), flush = GetProcAddress(ux, 136);
+            if (setMode != 0) ((delegate* unmanaged<int, int>)setMode)(2); // ForceDark
+            if (flush != 0) ((delegate* unmanaged<void>)flush)();
+        }
+        catch { }
+    }
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern nint LoadLibraryW(string name);
+    [DllImport("kernel32.dll")] private static extern nint GetProcAddress(nint module, nint ordinal);
+    [DllImport("user32.dll")] private static extern bool SetMenuDefaultItem(nint menu, int item, int byPos);
 
     /// <summary>Проводник перезапустился (в клубах оболочка так делает) — значок трея пропал, ставим заново</summary>
     private static readonly uint WM_TASKBARCREATED = RegisterWindowMessageW("TaskbarCreated");

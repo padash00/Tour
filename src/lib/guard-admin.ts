@@ -348,6 +348,12 @@ export function flagText(f: string): string {
       return `«читерский» заголовок окна (${what})`;
     case "mem":
       return `программа открыла память игры: ${what}`;
+    case "admin":
+      return `во время игры запущена неподписанная программа от администратора с доступом к памяти программ: ${what}`;
+    case "exec":
+      return what;
+    case "vm":
+      return `игра запущена в виртуальной машине (${what}) — чит может читать её память снаружи`;
     case "aim":
     case "inject":
     case "tamper":

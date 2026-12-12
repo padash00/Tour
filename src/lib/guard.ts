@@ -462,7 +462,7 @@ export async function beat(input: BeatIn, rawIp: string | null) {
     await guardEvent({ device: id, player: d.player_id, steam, kind: "flag", detail: { flags: fresh }, ip: now.ip });
     // удалённый доступ (в клубах на всех ПК) — без сообщения админам
     // в Telegram — только сильные находки (подмена Guard, память игры, мышь программой, прицел без мыши, файлы игры, устройства)
-    const loud = fresh.filter((f) => ["tamper", "mem", "aim", "gamefile", "hw", "kernel", "driver"].includes(f.split(":")[0]));
+    const loud = fresh.filter((f) => ["tamper", "mem", "aim", "gamefile", "hw", "kernel", "driver", "vm"].includes(f.split(":")[0]));
     if (loud.length) void guardAlert(d.player_id, steam, "flag", `Находка проверки: ${loud.join("; ")}`);
   }
   hub.last.set(id, now);
@@ -580,7 +580,7 @@ export function guardOnline(): number {
 // ───────────────────────── проверки, которые делает сайт
 
 /** виды находок, которые присылает сам Guard */
-const CLIENT_FLAGS = ["dll", "overlay", "hidden", "tool", "title", "mem", "site", "file", "hash", "hw", "remote", "driver"];
+const CLIENT_FLAGS = ["dll", "overlay", "hidden", "tool", "title", "mem", "site", "file", "hash", "hw", "remote", "driver", "admin", "exec", "vm"];
 
 /** Guard не прошёл проверку целостности — столько не пускаем (статус tampered) */
 const TAMPER_MS = 10 * 60_000;
