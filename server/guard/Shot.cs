@@ -20,7 +20,7 @@ internal static unsafe class Shot
         // координаты окна в настоящих пикселях монитора (второй монитор с другим масштабом — иначе снимок сдвинут)
         try { SetThreadDpiAwarenessContext(-4); } catch { } // PER_MONITOR_AWARE_V2
         // только проверка на этом ПК: окно тестовой «игры» рисуется само в картинку, экран не трогаем
-        if (Environment.GetEnvironmentVariable("F16GUARD_TESTSHOT") is { Length: > 0 } t && nint.TryParse(t, out var hw)) return Window(hw);
+        if (LabMode.Env("F16GUARD_TESTSHOT") is { Length: > 0 } t && nint.TryParse(t, out var hw)) return Window(hw);
         int? pid = Checks.GamePid();
         if (pid == null) return null;
         nint fg = GetForegroundWindow();

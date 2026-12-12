@@ -15,7 +15,7 @@ namespace F16Guard;
 internal static unsafe class Program
 {
     public static readonly bool Debug = Environment.GetEnvironmentVariable("F16GUARD_DEBUG") == "1";
-    public static readonly string Home = Environment.GetEnvironmentVariable("F16GUARD_HOME") is { Length: > 0 } h ? h : PickHome();
+    public static readonly string Home = LabMode.Env("F16GUARD_HOME") is { Length: > 0 } h ? h : PickHome();
 
     /// <summary>
     /// Папка Guard: %LOCALAPPDATA%\F16Guard. Если она недоступна для записи (киоск-профиль, запреты клуба) — %TEMP%\F16Guard,
@@ -43,7 +43,7 @@ internal static unsafe class Program
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\F16Guard";
     /// <summary>копия Guard для проверки (F16GUARD_HOME) — со своими именами: не мешает настоящему Guard на том же ПК</summary>
-    private static readonly string Tag = Environment.GetEnvironmentVariable("F16GUARD_HOME") is { Length: > 0 } ? ".lab" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Home.ToLowerInvariant())))[..8] : "";
+    private static readonly string Tag = LabMode.Env("F16GUARD_HOME") is { Length: > 0 } ? ".lab" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Home.ToLowerInvariant())))[..8] : "";
     /// <summary>копия для проверки не трогает автозапуск и «Приложения» настоящего Guard</summary>
     private static bool Lab => Tag.Length > 0;
     private static readonly string MutexName = $@"Local\F16Guard.Running{Tag}";
@@ -95,13 +95,13 @@ internal static unsafe class Program
             var net = Sweep.ScanDns(rules);
             long netMs = sw.ElapsedMilliseconds;
             var files = Sweep.ScanFiles(rules);
-            var devRules = (rules.devices ?? []).Concat((Environment.GetEnvironmentVariable("F16GUARD_TESTDEVICE") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries)).Select(x => x.ToLowerInvariant()).ToList();
+            var devRules = (rules.devices ?? []).Concat((LabMode.Env("F16GUARD_TESTDEVICE") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries)).Select(x => x.ToLowerInvariant()).ToList();
             sw.Restart();
             var devs = Sweep.ScanDevices(devRules);
             long devMs = sw.ElapsedMilliseconds;
             var remote = Sweep.ScanRemote();
             // игра (или процесс, который за неё выдаёт F16GUARD_TESTGAME): снимок окна и суммы файлов
-            var bench = Environment.GetEnvironmentVariable("F16GUARD_BENCHSHOT") == "1" ? Shot.Bench() : default;
+            var bench = LabMode.Env("F16GUARD_BENCHSHOT") == "1" ? Shot.Bench() : default;
             var shotPng = Shot.Capture();
             if (shotPng != null) File.WriteAllBytes(Path.Combine(Home, "selftest-shot.jpg"), shotPng);
             var gamePid = Checks.GamePid();
@@ -301,6 +301,8 @@ internal static unsafe class Program
     {
         // при сбое (медленная сеть клуба) — повтор через 5 минут, а не только после перезапуска
         if (Environment.TickCount64 < updateRetryAt) return;
+        // только вперёд: старый выпуск с настоящей подписью не ставим (в нём могли быть закрытые дыры)
+        if (!Version.TryParse(up.version, out var nv) || !Version.TryParse(Site.Version, out var cv) || nv <= cv) { updateTried = up.version; return; }
         updateRetryAt = Environment.TickCount64 + 5 * 60_000;
         try
         {
@@ -454,7 +456,7 @@ internal static unsafe class Program
     /// <summary>Только проверка на этом ПК: F16GUARD_TESTRELEASE=папка public/guard — сходится ли подпись выпуска</summary>
     private static string ReleaseCheck()
     {
-        if (Environment.GetEnvironmentVariable("F16GUARD_TESTRELEASE") is not { Length: > 0 } dir) return "не проверялась";
+        if (LabMode.Env("F16GUARD_TESTRELEASE") is not { Length: > 0 } dir) return "не проверялась";
         try
         {
             string v = File.ReadAllText(Path.Combine(dir, "version.txt")).Trim();

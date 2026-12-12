@@ -57,7 +57,7 @@ export function latestClient() {
 
 export type GuardStatus = "ok" | "logged_out" | "no_steam" | "wrong_steam" | "banned" | "outdated" | "tampered" | "insecure";
 type Device = { id: string; public_key: string; player_id: string | null; banned: boolean; ban_reason: string | null };
-type Account = { id: string; steam_id: string; nickname: string; avatar_url: string | null; created_at: string };
+type Account = { id: string; steam_id: string; nickname: string; avatar_url: string | null; created_at: string; is_banned?: boolean | null };
 type Live = { deviceId: string; at: number; status: GuardStatus; cs2: boolean; flags: string[]; ips: string[]; version: string; blind?: boolean; missing?: string[] };
 
 type Hub = {
@@ -225,7 +225,7 @@ async function account(playerId: string | null): Promise<Account | null> {
   if (!playerId) return null;
   const c = hub.accounts.get(playerId);
   if (c && Date.now() - c.at < 120_000) return c.a;
-  const { data } = await db().from("players").select("id, steam_id, nickname, avatar_url, created_at").eq("id", playerId).maybeSingle();
+  const { data } = await db().from("players").select("id, steam_id, nickname, avatar_url, created_at, is_banned").eq("id", playerId).maybeSingle();
   hub.accounts.set(playerId, { a: data ?? null, at: Date.now() });
   return data ?? null;
 }
@@ -396,7 +396,9 @@ export async function beat(input: BeatIn, rawIp: string | null) {
   // суммы файлов игры — только от устройств, вошедших в аккаунт (иначе пустые устройства «накрутили» бы большинство)
   if (d.player_id && p.gf?.f && typeof p.gf.b === "string") for (const f of await gameFiles(id, p.gf.b.slice(0, 20), p.gf.f)) siteFlag(id, f);
 
-  const status: GuardStatus = d.banned
+  // аккаунт заблокирован (вердикт «Бан» в разборе): новый Guard с другим отпечатком железа бан не обходит
+  const accBan = acc?.is_banned ? "аккаунт заблокирован" : null;
+  const status: GuardStatus = d.banned || accBan
     ? "banned"
     : tampered
       ? "tampered"
@@ -499,7 +501,7 @@ export async function beat(input: BeatIn, rawIp: string | null) {
     shot,
     gf: gfAsk || null,
     status,
-    ban: d.banned ? d.ban_reason : null,
+    ban: d.banned ? d.ban_reason : accBan,
     login,
     account: acc ? { nickname: acc.nickname, avatar: acc.avatar_url, since: acc.created_at, steam: acc.steam_id } : null,
     update: (() => {
@@ -509,7 +511,7 @@ export async function beat(input: BeatIn, rawIp: string | null) {
   };
 }
 
-export type GuardCheck = { ok: boolean; reason: GuardStatus | "offline"; ips: string[] };
+export type GuardCheck = { ok: boolean; reason: GuardStatus | "offline" | "no_game"; ips: string[] };
 
 /** Для сервера матча: у этих Steam (аккаунтов сайта) сейчас живой чистый Guard и с каких адресов. Адрес сверяет сам сервер */
 /** Сайт только что запущен (выкладка): Guard игроков ещё не успели отметиться — не судим, пока не пройдёт минута */
@@ -517,7 +519,9 @@ export function guardWarming(): boolean {
   return Date.now() - hub.startedAt < 60_000;
 }
 
-export function guardState(steamIds: string[], opts: { strict?: boolean } = {}): Record<string, GuardCheck> {
+/** game — проверка сервера матча: игрок уже в игре, значит на ПК с этим Guard должна быть запущена CS2 (иначе чистый Guard
+ * на соседнем ПК клуба с тем же внешним адресом прикрывал бы игру с читом на другом) */
+export function guardState(steamIds: string[], opts: { strict?: boolean; game?: boolean } = {}): Record<string, GuardCheck> {
   const out: Record<string, GuardCheck> = {};
   void refreshAllow();
   for (const s of steamIds) {
@@ -530,6 +534,7 @@ export function guardState(steamIds: string[], opts: { strict?: boolean } = {}):
     else if (allowed && (l.status === "no_steam" || l.status === "wrong_steam")) out[s] = { ok: true, reason: "ok", ips: l.ips };
     // строгий античит (лобби или турнир): ещё и защита Windows
     else if (opts.strict && l.status === "ok" && (l.missing?.length ?? 0) > 0) out[s] = { ok: false, reason: "insecure", ips: l.ips };
+    else if (opts.game && l.status === "ok" && !l.cs2) out[s] = { ok: false, reason: "no_game", ips: l.ips };
     else out[s] = { ok: l.status === "ok", reason: l.status, ips: l.ips };
   }
   return out;

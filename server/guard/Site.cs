@@ -45,7 +45,7 @@ internal sealed class Site
     /// <summary>сайт для игрока — кнопки «Открыть F16 Arena» (всегда настоящий, даже при проверке на тестовом сервере)</summary>
     public const string Home = "https://tournament.f16-arena.kz";
     /// <summary>адрес сайта для отметок; F16GUARD_URL — только для проверки на тестовом сервере</summary>
-    public static readonly string Url = Environment.GetEnvironmentVariable("F16GUARD_URL") is { Length: > 0 } u ? u.TrimEnd('/') : "https://tournament.f16-arena.kz";
+    public static readonly string Url = LabMode.Env("F16GUARD_URL") is { Length: > 0 } u ? u.TrimEnd('/') : "https://tournament.f16-arena.kz";
     public static readonly string Version = typeof(Site).Assembly.GetName().Version is { } v ? $"{v.Major}.{v.Minor}.{v.Build}" : "1.0.0";
 
     /// <summary>для снимков: отправка неспешная, ей нужно больше 10 секунд</summary>

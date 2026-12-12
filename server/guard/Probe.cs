@@ -117,7 +117,7 @@ internal static class Probe
                 // путь чужого процесса может не открыться — тогда папка Steam из общей части реестра
                 string? exe = GameFiles.ExePath(p.Id) ?? MachineSteamExe();
                 // F16GUARD_TESTCLUB — только проверка на этом ПК: считать Steam запущенным другим пользователем (как в клубе)
-                if (exe != null) outp.Add((Path.GetDirectoryName(exe)!, SameUser(p.Id) && Environment.GetEnvironmentVariable("F16GUARD_TESTCLUB") != "1", started));
+                if (exe != null) outp.Add((Path.GetDirectoryName(exe)!, SameUser(p.Id) && LabMode.Env("F16GUARD_TESTCLUB") != "1", started));
             }
             catch { }
             finally { p.Dispose(); }

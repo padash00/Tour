@@ -13,7 +13,8 @@ export async function GET(request: NextRequest) {
   if (guardWarming()) return NextResponse.json({ error: "warming" }, { status: 503 });
   await refreshAllow();
   // strict=1 — строгий античит матча (лобби или турнир): ещё и защита Windows
-  return NextResponse.json(guardState(ids, { strict: request.nextUrl.searchParams.get("strict") === "1" }));
+  // game — игрок уже на сервере: CS2 должна быть запущена на ПК с этим Guard
+  return NextResponse.json(guardState(ids, { strict: request.nextUrl.searchParams.get("strict") === "1", game: true }));
 }
 
 /** Сервер матча отключил игрока без Guard — запись в журнал античита игрока (пульт → «Античит») */

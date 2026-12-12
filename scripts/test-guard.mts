@@ -365,6 +365,7 @@ assert.deepEqual(await G.registerDevice(d.spki, "a".repeat(64), "1.0.0"), { devi
 }
 
 // ── настоящий клиент: подпись .NET (ECDSA P-256, IEEE P1363) проверяется кодом сайта
+// GUARD_EXE — сборка для стенда (dotnet publish -p:Lab=1): в обычной F16GUARD_URL/F16GUARD_HOME не работают
 const exe = process.env.GUARD_EXE;
 if (exe) {
   const server = createServer(async (req, res) => {

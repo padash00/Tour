@@ -95,7 +95,7 @@ internal static unsafe class Checks
     private static int? GamePidNow()
     {
         // только для проверки на этом ПК: процесс с этим номером считается игрой
-        if (int.TryParse(Environment.GetEnvironmentVariable("F16GUARD_TESTGAME"), out int test)) return test;
+        if (int.TryParse(LabMode.Env("F16GUARD_TESTGAME"), out int test)) return test;
         var list = Process.GetProcessesByName("cs2");
         int? found = null;
         foreach (var p in list)
@@ -135,9 +135,8 @@ internal static unsafe class Checks
 
     private static string[] BuildTrustedDirs()
     {
+        // только Windows: папку Steam пользователь пишет сам — её DLL проверяются подписью (IsTrustedModule)
         var list = new List<string> { Environment.GetFolderPath(Environment.SpecialFolder.Windows) };
-        string? steam = Probe.SteamDir();
-        if (steam != null) list.Add(steam);
         return list.Select(d => d.TrimEnd('\\') + "\\").ToArray();
     }
 
@@ -170,18 +169,30 @@ internal static unsafe class Checks
     /// <summary>DLL, которые подкладывают в папку игры вместо системных (прокси): в папке игры их быть не должно</summary>
     private static readonly string[] ProxyNames = ["dxgi.dll", "d3d11.dll", "d3d9.dll", "version.dll", "winmm.dll", "dinput8.dll", "winhttp.dll", "xinput1_3.dll", "opengl32.dll"];
 
+    /// <summary>Места внутри Windows, куда может писать обычный пользователь: доверия по папке не получают</summary>
+    private static readonly string[] WritableInWindows =
+    [
+        @"\windows\temp\", @"\windows\tasks\", @"\windows\tracing\", @"\windows\debug\", @"\windows\registration\crmlog\",
+        @"\system32\tasks\", @"\syswow64\tasks\", @"\system32\spool\drivers\color\", @"\system32\microsoft\crypto\rsa\machinekeys\",
+        @"\syswow64\com\dmp\", @"\system32\com\dmp\", @"\system32\fxstmp\", @"\syswow64\fxstmp\", @"\windows\servicing\packages\",
+    ];
+
+    /// <summary>
+    /// DLL, которую не нужно проверять на подпись. Доверяем только местам, куда обычный пользователь писать не может:
+    /// Windows (кроме записываемых папок) и Program Files у известных производителей. Папка Steam, AppData и ProgramData
+    /// пишутся без прав администратора — оттуда DLL проверяется подписью (Steam, Discord, NVIDIA свои DLL подписывают).
+    /// Папка игры — файлы игры (их сверяет GameFiles), но не прокси-DLL
+    /// </summary>
     public static bool IsTrustedModule(string path)
     {
         if (string.IsNullOrEmpty(path)) return true;
         string low = path.ToLowerInvariant();
-        // записываемые пользователем места внутри Windows доверия не получают
-        if (low.Contains(@"\windows\temp\") || low.Contains(@"\windows\tasks\")) return false;
-        foreach (var d in TrustedDirs) if (path.StartsWith(d, StringComparison.OrdinalIgnoreCase)) return true;
-        // сама игра — кроме прокси-DLL
+        // сама игра (в любой библиотеке Steam) — кроме прокси-DLL. Проверяем раньше папки Steam: игра лежит внутри неё
         if (low.Contains(@"\steamapps\common\counter-strike global offensive\")) return !ProxyNames.Contains(Path.GetFileName(low));
-        // производитель — только папкой сразу под Program Files / ProgramData / AppData, а не любым словом в пути
-        // («C:\Users\Hamdi\…» не проходит как «amd», «Загрузки\Discord\cheat.dll» — как Discord)
-        var m = System.Text.RegularExpressions.Regex.Match(low, @"\\(program files[^\\]*|programdata|appdata\\(?:local|roaming))\\([^\\]+)\\");
+        foreach (var w in WritableInWindows) if (low.Contains(w)) return false;
+        foreach (var d in TrustedDirs) if (path.StartsWith(d, StringComparison.OrdinalIgnoreCase)) return true;
+        // производитель — только папкой сразу под Program Files (туда без администратора не положить)
+        var m = System.Text.RegularExpressions.Regex.Match(low, @"^[a-z]:\\(program files[^\\]*)\\([^\\]+)\\");
         if (m.Success) foreach (var v in KnownVendors) if (m.Groups[2].Value.Contains(v.Trim())) return true;
         return false;
     }
@@ -294,13 +305,13 @@ internal static unsafe class Checks
     private static readonly string[] BadDrivers = ["capcom", "kdmapper", "physmem", "iqvw64e"];
 
     /// <summary>только проверка на этом ПК: какие ещё имена считать опасными</summary>
-    private static readonly string[] TestDrivers = (Environment.GetEnvironmentVariable("F16GUARD_TESTDRIVER") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries);
+    private static readonly string[] TestDrivers = (LabMode.Env("F16GUARD_TESTDRIVER") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries);
 
     /// <summary>Загруженные драйверы (диспетчер служб, без прав администратора) — «driver:имя» для известных опасных</summary>
     public static List<string> ScanDrivers()
     {
         var outp = new List<string>();
-        nint scm = OpenSCManagerW(null, null, 0x0004); // SC_MANAGER_ENUMERATE_SERVICE
+        nint scm = OpenSCManagerW(null, null, 0x0005); // SC_MANAGER_CONNECT | SC_MANAGER_ENUMERATE_SERVICE
         if (scm == 0) return outp;
         try
         {
@@ -317,12 +328,83 @@ internal static unsafe class Checks
                     var e = (ENUM_SERVICE_STATUS_PROCESSW*)(b + i * sizeof(ENUM_SERVICE_STATUS_PROCESSW));
                     string name = new string(e->ServiceName).ToLowerInvariant();
                     foreach (var bad in BadDrivers.Concat(TestDrivers)) if (name == bad) outp.Add($"driver:{name}");
+                    // имя службы читер меняет как хочет — смотрим и сам файл драйвера
+                    try { if (DriverFileFlag(scm, name) is { } f) outp.Add(f); } catch { }
                 }
             }
         }
         finally { CloseServiceHandle(scm); }
         return outp;
     }
+
+    /// <summary>Исходные имена файлов уязвимых драйверов (из сведений о версии внутри файла — переименование их не меняет)</summary>
+    private static readonly string[] BadOriginalNames = ["iqvw64e.sys", "iqvw64.sys", "capcom.sys", "kdmapper", "physmem.sys", "gdrv.sys", "dbutil_2_3.sys", "winring0.sys", "winring0x64.sys", "asrdrv10.sys", "atillk64.sys"];
+
+    private static readonly Dictionary<string, (long size, long time, string? flag)> driverCache = new();
+
+    /// <summary>
+    /// Файл драйвера службы: из папки пользователя или временной (kdmapper и подобные кладут уязвимый драйвер в %TEMP%),
+    /// файл удалён при работающем драйвере (так заметают следы), исходное имя файла — известный уязвимый драйвер,
+    /// SHA-256 — в списке сайта (пульт → «Что ищет Guard» → суммы файлов)
+    /// </summary>
+    private static string? DriverFileFlag(nint scm, string name)
+    {
+        nint svc = OpenServiceW(scm, name, 0x0001); // SERVICE_QUERY_CONFIG
+        if (svc == 0) return null;
+        string? bin;
+        try
+        {
+            QueryServiceConfigW(svc, null, 0, out uint need);
+            if (need == 0 || need > 64 * 1024) return null;
+            var buf = new byte[need];
+            fixed (byte* b = buf)
+            {
+                if (!QueryServiceConfigW(svc, b, need, out _)) return null;
+                char* p = ((QUERY_SERVICE_CONFIGW*)b)->BinaryPathName;
+                bin = p == null ? null : new string(p);
+            }
+        }
+        finally { CloseServiceHandle(svc); }
+        if (string.IsNullOrWhiteSpace(bin)) return null;
+        string path = bin.Trim().Trim('"');
+        string win = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+        if (path.StartsWith(@"\SystemRoot\", StringComparison.OrdinalIgnoreCase)) path = win + path[11..];
+        else if (path.StartsWith(@"\??\")) path = path[4..];
+        else if (path.StartsWith(@"system32\", StringComparison.OrdinalIgnoreCase)) path = Path.Combine(win, path);
+        string low = path.ToLowerInvariant();
+        string where = Path.GetFileName(path);
+        if (low.Contains(@"\users\") || low.Contains(@"\windows\temp\") || low.Contains(@"\appdata\")) return $"driver:{name} загружен из папки пользователя ({where})";
+        var fi = new FileInfo(path);
+        if (!fi.Exists) return low.EndsWith(".sys") && Path.IsPathRooted(path) ? $"driver:{name} работает, а файла {where} уже нет" : null;
+        long t = fi.LastWriteTimeUtc.Ticks;
+        if (driverCache.TryGetValue(path, out var c) && c.size == fi.Length && c.time == t) return c.flag;
+        string? flag = null;
+        try
+        {
+            var vi = System.Diagnostics.FileVersionInfo.GetVersionInfo(path);
+            string orig = (vi.OriginalFilename ?? "").Trim().ToLowerInvariant();
+            if (orig.Length > 0 && BadOriginalNames.Any(b => orig == b || orig.StartsWith(b))) flag = $"driver:{name} — это {orig}";
+        }
+        catch { }
+        if (flag == null && fi.Length < 8 * 1024 * 1024)
+        {
+            var hashes = Sweep.Hashes();
+            if (hashes.Count > 0)
+            {
+                using var f = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                string sum = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(f)).ToLowerInvariant();
+                if (hashes.Contains(sum)) flag = $"driver:{name} — файл из списка ({where})";
+            }
+        }
+        if (driverCache.Count > 2000) driverCache.Clear();
+        driverCache[path] = (fi.Length, t, flag);
+        return flag;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct QUERY_SERVICE_CONFIGW { public uint ServiceType, StartType, ErrorControl; public char* BinaryPathName, LoadOrderGroup; public uint TagId; public char* Dependencies, ServiceStartName, DisplayName; }
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode)] private static extern nint OpenServiceW(nint scm, string name, uint access);
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode)] private static extern bool QueryServiceConfigW(nint svc, byte* buf, uint size, out uint need);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct ENUM_SERVICE_STATUS_PROCESSW { public char* ServiceName; public char* DisplayName; public uint Type, State, Controls, Win32Exit, SpecificExit, CheckPoint, WaitHint, ProcessId, Flags; }

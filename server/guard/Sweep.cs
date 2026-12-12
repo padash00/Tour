@@ -46,6 +46,9 @@ internal static unsafe class Sweep
         try { return JsonSerializer.Deserialize(File.ReadAllText(RulesFile), Json.Default.Rules) ?? Empty; } catch { return Empty; }
     }
 
+    /// <summary>Суммы SHA-256 из списка сайта (для проверки файлов драйверов)</summary>
+    public static HashSet<string> Hashes() { lock (gate) return rules.hashes.ToHashSet(); }
+
     /// <summary>Сайт прислал новые списки</summary>
     public static void SetRules(Rules r)
     {

@@ -40,7 +40,7 @@ internal static unsafe class Input
     /// <summary>Слушаем мышь только пока идёт игра: в остальное время Guard о движениях мыши не знает вовсе</summary>
     private static void Sync()
     {
-        bool want = Checks.GamePid() != null || Environment.GetEnvironmentVariable("F16GUARD_TESTINPUT") == "1";
+        bool want = Checks.GamePid() != null || LabMode.Env("F16GUARD_TESTINPUT") == "1";
         if (want == registered) return;
         var dev = new RAWINPUTDEVICE { usUsagePage = 1, usUsage = 2, dwFlags = want ? RIDEV_INPUTSINK : RIDEV_REMOVE, hwndTarget = want ? window : 0 };
         if (RegisterRawInputDevices(&dev, 1, (uint)sizeof(RAWINPUTDEVICE))) registered = want;
